@@ -105,11 +105,23 @@ export default class WorldScene extends Phaser.Scene {
         this.app.persist();
         this.busy = false;
         this.scene.resume();
+        this.openPendingFiles();
       });
+    } else {
+      this.time.delayedCall(300, () => this.openPendingFiles());
     }
   }
 
   // ------------------------------------------------------------ helpers
+
+  /** Study files picked on the slot screen go straight into the Add-material screen. */
+  openPendingFiles() {
+    const files = this.app.pendingStudyFiles;
+    if (!files) return;
+    this.app.pendingStudyFiles = null;
+    // wait a frame so a just-resumed scene counts as active
+    this.time.delayedCall(150, () => this.app.openMenu('add', files));
+  }
 
   tileAt(x, y) {
     return [Math.floor(x / TS), Math.floor(y / TS)];

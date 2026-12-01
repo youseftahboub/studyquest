@@ -97,7 +97,8 @@ export function showSlots(app) {
   const node = mountScreen(h(`<div class="menu-screen">
     <div class="panel wide">
       <h2>Choose a save slot</h2>
-      <p class="hint">Each slot keeps its own hero, decks and progress — e.g. one per class.</p>
+      <p class="hint">Each slot keeps its own hero, decks and progress — e.g. one per class.<br>
+      📄 <b>Adding PDFs or PowerPoints?</b> Play a slot, then tap <b>📚</b> in the top-right corner.</p>
       <div class="slots"></div>
       <div class="row"><button class="ghost" data-act="settings">⚙ Settings</button></div>
     </div>
@@ -150,6 +151,24 @@ export function pickFile(accept) {
   });
 }
 
+/** True for PDFs, Office files and anything else that clearly isn't a JSON save. */
+async function isStudyFile(f) {
+  const head = String.fromCharCode(...new Uint8Array(await f.slice(0, 4).arrayBuffer()));
+  if (head.startsWith('%PDF') || head.startsWith('PK') || head.charCodeAt(0) === 0xd0) return true;
+  return /\.(pdf|pptx?|docx?|key|txt|csv|tsv|md)$/i.test(f.name);
+}
+
+/** Someone picked study material on the save screen: offer to put it in a deck instead. */
+async function redirectStudyFile(app, n, save, f) {
+  const msg = `"${f.name}" is study material, not a save file. The Transfer screen only moves game saves between devices.\n\n` +
+    (save ? `Want to add it to ${save.name}'s study decks instead?` : 'Want to start a new game in this slot and add it to your decks?');
+  const c = await dialog(msg, [save ? 'Add to my decks' : 'Start new game with it', 'Cancel']);
+  if (c !== 0) return;
+  app.pendingStudyFiles = [f];
+  if (save) app.startGame(loadSlot(n));
+  else showAvatarCreator(app, { slot: n });
+}
+
 function showBackup(app, n, save) {
   const json = save ? JSON.stringify(save) : '';
   const node = mountScreen(h(`<div class="menu-screen">
@@ -194,6 +213,7 @@ function showBackup(app, n, save) {
     if (act === 'file') {
       const f = await pickFile('');
       if (!f) return;
+      if (await isStudyFile(f)) return redirectStudyFile(app, n, save, f);
       status(`Reading ${f.name}…`);
       try { await restore(await f.text()); } catch (err) { status('⚠ ' + err.message); }
     }
@@ -504,7 +524,7 @@ function showDeck(app, deck, back) {
   node.querySelector('[data-act=back]').addEventListener('click', back);
 }
 
-function showAddMaterial(app, back) {
+export function showAddMaterial(app, back, initialFiles = null) {
   const st = app.settings;
   let pending = []; // [{ name, source, items }]
   let files = []; // [{ file, base, res?, error? }]
@@ -615,10 +635,7 @@ function showAddMaterial(app, back) {
     $('.file-actions').hidden = !ok.length || files.some((f) => !f.res && !f.error);
   };
 
-  $('input[type=file]').addEventListener('change', async (e) => {
-    const picked = [...(e.target.files || [])];
-    e.target.value = '';
-    if (!picked.length) return;
+  const loadFiles = async (picked) => {
     files = picked.map((file) => ({ file, base: file.name.replace(/\.[^.]+$/, '') }));
     $('.preview').hidden = true;
     renderFiles();
@@ -627,7 +644,13 @@ function showAddMaterial(app, back) {
       catch (err) { f.error = err.message; }
       renderFiles();
     }
+  };
+  $('input[type=file]').addEventListener('change', (e) => {
+    const picked = [...(e.target.files || [])];
+    e.target.value = '';
+    if (picked.length) loadFiles(picked);
   });
+  if (initialFiles?.length) loadFiles(initialFiles);
 
   const groupName = (list) => (list.length === 1 ? list[0].base : `Combined (${list.length} files)`);
 

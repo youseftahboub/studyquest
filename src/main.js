@@ -4,7 +4,7 @@ import WorldScene from './scenes/WorldScene.js';
 import BattleScene from './scenes/BattleScene.js';
 import { audio } from './audio.js';
 import { loadSettings, saveSlot, derivedStats } from './state.js';
-import { showTitle, showHud, hideHud, showMenu, showLibrary, updateHud, toast } from './ui.js';
+import { showTitle, showHud, hideHud, showMenu, showLibrary, showAddMaterial, updateHud, toast } from './ui.js';
 
 class Boot extends Phaser.Scene {
   constructor() {
@@ -17,6 +17,7 @@ class Boot extends Phaser.Scene {
 
 const app = {
   save: null,
+  pendingStudyFiles: null,
   settings: loadSettings(),
   game: null,
 
@@ -37,7 +38,7 @@ const app = {
     showHud(this);
   },
 
-  openMenu(sub) {
+  openMenu(sub, files = null) {
     const world = this.game.scene.getScene('World');
     if (!world || !this.game.scene.isActive('World')) return;
     world.busy = true;
@@ -50,6 +51,7 @@ const app = {
       updateHud(this);
     };
     if (sub === 'library') showLibrary(this, close);
+    else if (sub === 'add') showAddMaterial(this, () => showLibrary(this, close), files);
     else showMenu(this, close);
   },
 
@@ -64,6 +66,7 @@ const app = {
     this.game.scene.stop('Battle');
     this.game.scene.stop('World');
     this.save = null;
+    this.pendingStudyFiles = null;
     hideHud();
     audio.play('title');
     showTitle(this);
