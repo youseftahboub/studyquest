@@ -1,0 +1,88 @@
+import Phaser from 'phaser';
+import './style.css';
+import WorldScene from './scenes/WorldScene.js';
+import BattleScene from './scenes/BattleScene.js';
+import { audio } from './audio.js';
+import { loadSettings, saveSlot, derivedStats } from './state.js';
+import { showTitle, showHud, hideHud, showMenu, showLibrary, updateHud, toast } from './ui.js';
+
+class Boot extends Phaser.Scene {
+  constructor() {
+    super('Boot');
+  }
+  create() {
+    this.cameras.main.setBackgroundColor('#1b1b2a');
+  }
+}
+
+const app = {
+  save: null,
+  settings: loadSettings(),
+  game: null,
+
+  persist() {
+    if (this.save && !saveSlot(this.save)) toast('⚠ Could not save — browser storage may be full.');
+    updateHud(this);
+  },
+
+  startGame(save) {
+    this.save = save;
+    const st = derivedStats(save);
+    if (save.hp <= 0 || save.hp > st.maxHp) save.hp = st.maxHp;
+    document.getElementById('ui').querySelectorAll('.screen').forEach((n) => n.remove());
+    const sm = this.game.scene;
+    if (sm.isActive('Battle')) sm.stop('Battle');
+    sm.stop('World');
+    sm.start('World');
+    showHud(this);
+  },
+
+  openMenu(sub) {
+    const world = this.game.scene.getScene('World');
+    if (!world || !this.game.scene.isActive('World')) return;
+    world.busy = true;
+    world.player?.setVelocity(0);
+    this.game.scene.pause('World');
+    const close = () => {
+      document.getElementById('ui').querySelectorAll('.screen').forEach((n) => n.remove());
+      world.busy = false;
+      this.game.scene.resume('World');
+      updateHud(this);
+    };
+    if (sub === 'library') showLibrary(this, close);
+    else showMenu(this, close);
+  },
+
+  refreshPlayerLook() {
+    this.game.scene.getScene('World')?.refreshLook();
+  },
+
+  quitToTitle() {
+    const world = this.game.scene.getScene('World');
+    world?.persistPos?.();
+    this.persist();
+    this.game.scene.stop('Battle');
+    this.game.scene.stop('World');
+    this.save = null;
+    hideHud();
+    audio.play('title');
+    showTitle(this);
+  },
+};
+
+audio.setVolumes(app.settings.musicVol, app.settings.sfxVol);
+
+app.game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game',
+  pixelArt: true,
+  backgroundColor: '#1b1b2a',
+  physics: { default: 'arcade', arcade: { debug: false } },
+  scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
+  input: { keyboard: { capture: [] } },
+  scene: [Boot, WorldScene, BattleScene],
+});
+app.game.registry.set('app', app);
+window.studyquest = app;
+
+showTitle(app);
