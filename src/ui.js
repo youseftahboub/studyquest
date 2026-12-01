@@ -111,36 +111,93 @@ export function showSlots(app) {
         <div class="slot-info"><b>${esc(s.name)}</b> · Lv ${s.level}<br>
         <small>${s.decks.length} deck${s.decks.length === 1 ? '' : 's'} · ${s.decks.reduce((a, d) => a + d.items.length, 0)} cards<br>
         Played ${new Date(s.updatedAt).toLocaleDateString()}</small></div>
-        <div class="slot-btns"><button data-act="play">Play</button><button class="ghost" data-act="export" title="Download a backup">⤓</button><button class="ghost danger" data-act="delete" title="Delete">✕</button></div>`
+        <div class="slot-btns"><button data-act="play">Play</button><button class="ghost" data-act="backup">Backup</button><button class="ghost danger" data-act="delete" title="Delete">✕</button></div>`
       : `<div class="slot-info empty">Empty</div>
-        <div class="slot-btns"><button data-act="new">New game</button><button class="ghost" data-act="import" title="Load a backup file">⤒ Import</button></div>`}
+        <div class="slot-btns"><button data-act="new">New game</button><button class="ghost" data-act="import">Restore backup</button></div>`}
     </div>`);
     if (s) card.querySelector('canvas').getContext('2d').drawImage(drawCharacterPreview(s.look, 0, 0, 3), 0, 0);
     card.addEventListener('click', async (e) => {
       const act = e.target.closest('button')?.dataset.act;
       if (act === 'play') app.startGame(loadSlot(n));
       if (act === 'new') showAvatarCreator(app, { slot: n });
-      if (act === 'export') exportSave(s);
+      if (act === 'backup') showBackup(app, n, s);
       if (act === 'delete') {
         const c = await dialog(`Delete slot ${n} (${s.name}, Lv ${s.level})? This removes its decks and progress on this device.`, ['Cancel', 'Delete']);
         if (c === 1) { deleteSlot(n); showSlots(app); }
       }
-      if (act === 'import') {
-        const inp = h('<input type="file" accept=".json,application/json" hidden>');
-        inp.addEventListener('change', async () => {
-          try {
-            importSaveInto(n, await inp.files[0].text());
-            toast('Save imported!');
-            showSlots(app);
-          } catch (err) { toast(err.message); }
-        });
-        inp.click();
-      }
+      if (act === 'import') showBackup(app, n, null);
     });
     wrap.appendChild(card);
   });
   node.querySelector('[data-act=settings]').addEventListener('click', () => showSettings(app, () => showSlots(app)));
   return SLOT_COUNT;
+}
+
+// ------------------------------------------------------------- backups
+
+/** Opens the system file picker. The input stays attached to the page: iOS Safari ignores detached inputs. */
+export function pickFile(accept) {
+  return new Promise((resolve) => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = accept;
+    inp.style.cssText = 'position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(inp);
+    const done = (f) => { inp.remove(); resolve(f); };
+    inp.addEventListener('change', () => done(inp.files?.[0] || null), { once: true });
+    inp.addEventListener('cancel', () => done(null), { once: true });
+    inp.click();
+  });
+}
+
+function showBackup(app, n, save) {
+  const json = save ? JSON.stringify(save) : '';
+  const node = mountScreen(h(`<div class="menu-screen">
+    <div class="panel wide">
+      <h2>Slot ${n} backup</h2>
+      ${save ? `<h3>Save a copy</h3>
+        <p class="hint">Copy this text and keep it somewhere safe (Notes, email to yourself), or download it as a file. Use it to move ${esc(save.name)} to another device.</p>
+        <textarea rows="4" readonly class="bk-out"></textarea>
+        <div class="row"><button class="ghost" data-act="dl">Download file</button><button data-act="copy">Copy text</button></div>` : ''}
+      <h3>${save ? 'Replace this slot from a backup' : 'Restore a backup into this slot'}</h3>
+      <p class="hint">Choose a backup file, or paste backup text below.</p>
+      <div class="row" style="justify-content:flex-start"><button class="ghost" data-act="file">📄 Choose backup file</button></div>
+      <textarea rows="4" class="bk-in" placeholder="Paste backup text here…"></textarea>
+      <div class="bk-status hint"></div>
+      <div class="row"><button class="ghost" data-act="back">Back</button><button data-act="restore">Restore</button></div>
+    </div>
+  </div>`));
+  const $ = (q) => node.querySelector(q);
+  const status = (t) => ($('.bk-status').textContent = t);
+  if (save) $('.bk-out').value = json;
+  const restore = async (text) => {
+    if (!text.trim()) return status('Paste backup text or choose a file first.');
+    if (save && (await dialog(`Replace ${save.name} (Lv ${save.level}) in slot ${n} with this backup?`, ['Cancel', 'Replace'])) !== 1) return;
+    try {
+      const data = importSaveInto(n, text.trim());
+      toast(`Restored ${data.name} (Lv ${data.level}) into slot ${n}!`);
+      showSlots(app);
+    } catch (err) {
+      status('⚠ ' + (err instanceof SyntaxError ? 'That text isn\u2019t a complete backup. Make sure you copied all of it.' : err.message));
+    }
+  };
+  node.addEventListener('click', async (e) => {
+    const act = e.target.closest('button')?.dataset.act;
+    if (act === 'back') showSlots(app);
+    if (act === 'copy') {
+      const ta = $('.bk-out');
+      try { await navigator.clipboard.writeText(json); toast('Copied!'); }
+      catch { ta.focus(); ta.select(); toast('Text selected — use Copy from your keyboard menu.'); }
+    }
+    if (act === 'dl') { exportSave(save); toast('If nothing downloaded, use Copy text instead.'); }
+    if (act === 'file') {
+      const f = await pickFile('.json,application/json,text/plain');
+      if (!f) return;
+      status(`Reading ${f.name}…`);
+      try { await restore(await f.text()); } catch (err) { status('⚠ ' + err.message); }
+    }
+    if (act === 'restore') restore($('.bk-in').value);
+  });
 }
 
 // ------------------------------------------------------------------ avatar
@@ -465,7 +522,7 @@ function showAddMaterial(app, back) {
 
       <div class="tab" data-tab="file" hidden>
         <p class="hint">Upload a <b>.pptx</b> (or .txt/.csv). With an API key, Claude writes exam-style questions from your slides and speaker notes. Without one, terms are pulled from “Term: definition” bullets and slide titles.</p>
-        <input type="file" accept=".pptx,.txt,.csv,.tsv,.md">
+        <label class="filebtn">📄 Choose a file<input type="file" accept=".pptx,.txt,.csv,.tsv,.md,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,text/tab-separated-values"></label>
         <div class="file-status hint"></div>
         <div class="row file-actions" hidden>
           <button data-act="ai">✨ Make questions with AI</button>
@@ -544,10 +601,10 @@ function showAddMaterial(app, back) {
   $('[data-act=parse]').addEventListener('click', () => showPreview(parsePairsText($('[data-tab=paste] textarea').value), 'Quizlet set', 'Pasted / Quizlet'));
 
   $('input[type=file]').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    const file = e.target.files?.[0];
     const status = $('.file-status');
-    status.textContent = 'Reading…';
+    if (!file) { status.textContent = 'No file selected.'; return; }
+    status.textContent = `Reading ${file.name}…`;
     $('.file-actions').hidden = true;
     try {
       const res = await readStudyFile(file);

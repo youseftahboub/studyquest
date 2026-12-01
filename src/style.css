@@ -188,3 +188,7 @@ body.in-battle .hud-right, body.in-battle .hud-left { display: none; }
 @media (orientation: portrait) {
   body.in-battle #battle-ui { max-height: 58%; top: calc(40% + 4px); bottom: auto; }
 }
+.filebtn { position: relative; display: inline-block; font: 700 15px var(--body); background: var(--accent); color: var(--ink); border: 2px solid var(--ink); border-radius: 5px; padding: 10px 14px; box-shadow: 0 3px 0 #b58f3b; cursor: pointer; overflow: hidden; }
+.filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 100px; }
+.file-status { font-weight: 600; color: var(--text); }
+.bk-status { color: #ff8a80; }
