@@ -10,7 +10,7 @@ Answer correctly to strike back. Miss, and they hit you. The only way to level u
 
 - **Bring your own material**
   - **Quizlet sets**: export a set (⋯ → Export → Copy text) and paste it in
-  - **PowerPoint (.pptx)**: slides and speaker notes are read in the browser
+  - **PowerPoint (.pptx) and PDF**: slides, speaker notes and PDF text are read in the browser. You can pick several files at once and merge them into one deck or keep one deck per file. Scanned PDFs (images only) are detected and flagged.
     - With a Claude API key, Claude writes exam-style multiple-choice questions and key-term cards
     - Without one, terms are pulled from `Term: definition` bullets and slide titles
   - **Notes → AI**: paste lecture notes or a study guide and get questions back
@@ -20,7 +20,7 @@ Answer correctly to strike back. Miss, and they hit you. The only way to level u
 - **RPG progression**: XP comes only from correct answers. Levels give stat points (Vitality, Strength, Guard, Wisdom).
   - Four zones gated by level: Meadow, Whisper Forest (Lv 3), Sunscorch Desert (Lv 6) and Exam Castle (Lv 10)
   - Each zone has a crowned guardian boss
-- **3 save slots**: one per class or exam, each with its own hero, decks and progress. Saves can be exported and imported as JSON backups to move between devices.
+- **3 save slots**: one per class or exam, each with its own hero, decks and progress. Progress saves automatically; **Transfer** copies a save as text or a file so you can move it to another device.
 - **Avatar creator**: skin, hair style and color, outfit and accessories
 - **Chiptune soundtrack**: original looping tracks per zone, battle and boss themes, and sound effects, all synthesized with the Web Audio API
 
@@ -75,7 +75,7 @@ src/
 
 ## Roadmap ideas
 
-- PDF and Google Slides import
+- Google Slides import and OCR for scanned PDFs
 - Study Hall mode (flashcards with no combat)
 - More zones, equipment and a shop that sells gear
 - Cloud sync between devices
