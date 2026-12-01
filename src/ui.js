@@ -140,7 +140,7 @@ export function pickFile(accept) {
   return new Promise((resolve) => {
     const inp = document.createElement('input');
     inp.type = 'file';
-    inp.accept = accept;
+    if (accept) inp.accept = accept; // left empty on purpose for most pickers: phones grey out files they can't map to a type
     inp.style.cssText = 'position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0';
     document.body.appendChild(inp);
     const done = (f) => { inp.remove(); resolve(f); };
@@ -192,7 +192,7 @@ function showBackup(app, n, save) {
     }
     if (act === 'dl') { exportSave(save); toast('If nothing downloaded, use Copy text instead.'); }
     if (act === 'file') {
-      const f = await pickFile('.json,application/json,text/plain');
+      const f = await pickFile('');
       if (!f) return;
       status(`Reading ${f.name}…`);
       try { await restore(await f.text()); } catch (err) { status('⚠ ' + err.message); }
@@ -515,7 +515,7 @@ function showAddMaterial(app, back) {
 
       <div class="tab" data-tab="file">
         <p class="hint">Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. With an API key, Claude writes exam-style questions from them. Without one, terms are pulled from “Term: definition” lines and slide titles.</p>
-        <label class="filebtn">📄 Choose files<input type="file" multiple accept=".pptx,.pdf,.txt,.csv,.tsv,.md,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,text/tab-separated-values"></label>
+        <label class="filebtn">📄 Choose files<input type="file" multiple></label>
         <ul class="file-list"></ul>
         <label class="field check merge-opt" hidden><input type="checkbox" checked class="merge"> Merge into one deck (e.g. everything for one exam)</label>
         <div class="row file-actions" hidden>

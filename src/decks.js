@@ -295,7 +295,16 @@ export async function extractPdf(file) {
 
 /** Returns { kind: 'pptx'|'pdf'|'text', slides?, text?, count, unit }. */
 export async function readStudyFile(file) {
-  const name = file.name.toLowerCase();
+  let name = file.name.toLowerCase();
+  // Sniff the first bytes too, in case the phone passed a file without its usual extension.
+  const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+  const magic = String.fromCharCode(...head);
+  if (magic.startsWith('%PDF') && !name.endsWith('.pdf')) name += '.pdf';
+  if (magic.startsWith('PK') && !/\.pptx$/.test(name)) {
+    if (/\.(docx|xlsx|zip)$/.test(name)) throw new Error('That looks like a Word/Excel/zip file. Use a PowerPoint (.pptx) or PDF.');
+    name += '.pptx';
+  }
+  if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('This is an old-format Office file (.ppt/.doc). In PowerPoint, use File → Save As → .pptx, or export it as a PDF.');
   if (name.endsWith('.pptx')) {
     const slides = await extractPptx(file);
     return { kind: 'pptx', slides, count: slides.length, unit: 'slide' };
@@ -309,7 +318,7 @@ export async function readStudyFile(file) {
     const text = await file.text();
     return { kind: 'text', text, count: text.split('\n').filter((l) => l.trim()).length, unit: 'line' };
   }
-  throw new Error('Supported files: .pptx, .pdf, .txt, .csv, .tsv');
+  throw new Error('Not a supported file. Use PowerPoint (.pptx), PDF, or a .txt/.csv list.');
 }
 
 /** Text to send to the AI for one file. */
