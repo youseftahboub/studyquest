@@ -101,10 +101,10 @@ export async function extractPptx(file) {
   return slides;
 }
 
-export function slidesToText(slides) {
+export function slidesToText(slides, label = 'Slide') {
   return slides
     .map((s) => {
-      let t = `## Slide ${s.n}: ${s.title || '(untitled)'}\n` + s.lines.map((l) => `- ${l}`).join('\n');
+      let t = `## ${label} ${s.n}: ${s.title || '(untitled)'}\n` + s.lines.map((l) => `- ${l}`).join('\n');
       if (s.notes.length) t += `\nSpeaker notes: ${s.notes.join(' ')}`;
       return t;
     })
@@ -129,7 +129,7 @@ export function slidesToPairsOffline(slides) {
       const m = /^(.{2,60}?)\s*(?::|\s[-–—]\s)\s*(.{8,})$/.exec(l);
       if (m) { add(m[1], m[2]); used = true; }
     }
-    const titleSlide = s.n === 1 && s.lines.join(' ').length < 80;
+    const titleSlide = s.n === 1 && !s.isPdf && s.lines.join(' ').length < 80;
     if (!used && !titleSlide && s.title && s.lines.length && !/^(agenda|outline|questions\??|summary|references|thank you)/i.test(s.title)) {
       add(s.title, s.lines.slice(0, 4).join('; '));
     }
@@ -188,7 +188,7 @@ function parseJsonLoose(text) {
 }
 
 function chunkText(text, size = 24000) {
-  const parts = text.split(/\n(?=## Slide )/);
+  const parts = text.split(/\n(?=## (?:Slide|Page) )/);
   const chunks = [];
   let cur = '';
   for (const p of parts) {
@@ -246,12 +246,94 @@ export async function testApiKey(apiKey, model) {
   throw new Error(msg);
 }
 
+// -------------------------------------------------------------------- PDF
+
+let pdfjsPromise = null;
+async function loadPdfjs() {
+  if (!pdfjsPromise) {
+    pdfjsPromise = (async () => {
+      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.min.mjs');
+      const { default: PdfWorker } = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&inline');
+      pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
+      return pdfjs;
+    })();
+  }
+  return pdfjsPromise;
+}
+
+/** Reads a text-based PDF in the browser. Each page becomes a "slide": { n, title, lines, notes }. */
+export async function extractPdf(file) {
+  const pdfjs = await loadPdfjs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const pages = [];
+  let chars = 0;
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const content = await page.getTextContent();
+    const lines = [];
+    let cur = '';
+    for (const it of content.items) {
+      if (typeof it.str !== 'string') continue;
+      cur += it.str;
+      if (it.hasEOL) { lines.push(cur); cur = ''; }
+    }
+    if (cur) lines.push(cur);
+    const clean = lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l && !/^(page\s*)?\d+(\s*(of|\/)\s*\d+)?$/i.test(l));
+    chars += clean.join('').length;
+    if (clean.length) pages.push({ n, title: clean[0], lines: clean.slice(1), notes: [], isPdf: true });
+    page.cleanup();
+  }
+  const pageCount = doc.numPages;
+  await doc.destroy();
+  if (chars < 30 * pageCount) {
+    throw new Error('This PDF looks like a scan (pictures of pages with no real text), so there is nothing to read. Try the original slides, or a PDF exported from PowerPoint/Word.');
+  }
+  return { pages, pageCount };
+}
+
 // ------------------------------------------------------------- file entry
 
+/** Returns { kind: 'pptx'|'pdf'|'text', slides?, text?, count, unit }. */
 export async function readStudyFile(file) {
   const name = file.name.toLowerCase();
-  if (name.endsWith('.pptx')) return { type: 'slides', slides: await extractPptx(file) };
+  if (name.endsWith('.pptx')) {
+    const slides = await extractPptx(file);
+    return { kind: 'pptx', slides, count: slides.length, unit: 'slide' };
+  }
+  if (name.endsWith('.pdf') || file.type === 'application/pdf') {
+    const { pages, pageCount } = await extractPdf(file);
+    return { kind: 'pdf', slides: pages, count: pageCount, unit: 'page' };
+  }
   if (name.endsWith('.ppt')) throw new Error('Old .ppt files are not supported. In PowerPoint, use File → Save As → .pptx.');
-  if (/\.(txt|csv|tsv|md)$/.test(name)) return { type: 'text', text: await file.text() };
-  throw new Error('Supported files: .pptx, .txt, .csv, .tsv');
+  if (/\.(txt|csv|tsv|md)$/.test(name)) {
+    const text = await file.text();
+    return { kind: 'text', text, count: text.split('\n').filter((l) => l.trim()).length, unit: 'line' };
+  }
+  throw new Error('Supported files: .pptx, .pdf, .txt, .csv, .tsv');
+}
+
+/** Text to send to the AI for one file. */
+export function fileToText(res) {
+  if (res.kind === 'text') return res.text;
+  return slidesToText(res.slides, res.kind === 'pdf' ? 'Page' : 'Slide');
+}
+
+/** Offline extraction for one file. */
+export function fileToItemsOffline(res) {
+  if (res.kind === 'text') return parsePairsText(res.text);
+  return slidesToPairsOffline(res.slides);
+}
+
+/** Merges item lists, dropping repeated terms and questions. */
+export function mergeItems(lists) {
+  const seen = new Set();
+  const out = [];
+  for (const list of lists)
+    for (const it of list) {
+      const key = it.kind === 'pair' ? 'p:' + it.term.toLowerCase().trim() : 'q:' + it.q.toLowerCase().trim();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(it);
+    }
+  return out;
 }

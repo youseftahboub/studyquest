@@ -5,7 +5,7 @@ import {
   listSlots, newSave, saveSlot, deleteSlot, exportSave, importSaveInto, loadSlot,
   derivedStats, xpToNext, deckMastery, saveSettings, SLOT_COUNT,
 } from './state.js';
-import { parsePairsText, readStudyFile, slidesToPairsOffline, slidesToText, aiGenerate, testApiKey } from './decks.js';
+import { parsePairsText, readStudyFile, fileToText, fileToItemsOffline, mergeItems, aiGenerate, testApiKey } from './decks.js';
 import { weakSpots } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
 
@@ -111,9 +111,9 @@ export function showSlots(app) {
         <div class="slot-info"><b>${esc(s.name)}</b> · Lv ${s.level}<br>
         <small>${s.decks.length} deck${s.decks.length === 1 ? '' : 's'} · ${s.decks.reduce((a, d) => a + d.items.length, 0)} cards<br>
         Played ${new Date(s.updatedAt).toLocaleDateString()}</small></div>
-        <div class="slot-btns"><button data-act="play">Play</button><button class="ghost" data-act="backup">Backup</button><button class="ghost danger" data-act="delete" title="Delete">✕</button></div>`
+        <div class="slot-btns"><button data-act="play">Play</button><button class="ghost" data-act="backup">Transfer</button><button class="ghost danger" data-act="delete" title="Delete">✕</button></div>`
       : `<div class="slot-info empty">Empty</div>
-        <div class="slot-btns"><button data-act="new">New game</button><button class="ghost" data-act="import">Restore backup</button></div>`}
+        <div class="slot-btns"><button data-act="new">New game</button><button class="ghost" data-act="import">Load save</button></div>`}
     </div>`);
     if (s) card.querySelector('canvas').getContext('2d').drawImage(drawCharacterPreview(s.look, 0, 0, 3), 0, 0);
     card.addEventListener('click', async (e) => {
@@ -154,31 +154,32 @@ function showBackup(app, n, save) {
   const json = save ? JSON.stringify(save) : '';
   const node = mountScreen(h(`<div class="menu-screen">
     <div class="panel wide">
-      <h2>Slot ${n} backup</h2>
-      ${save ? `<h3>Save a copy</h3>
-        <p class="hint">Copy this text and keep it somewhere safe (Notes, email to yourself), or download it as a file. Use it to move ${esc(save.name)} to another device.</p>
+      <h2>Transfer save — slot ${n}</h2>
+      <p class="hint">Progress saves automatically on this device. Use this to move a save to another phone or computer, or to keep a spare copy.</p>
+      ${save ? `<h3>Send this save to another device</h3>
+        <p class="hint">Copy this text (or download it), send it to yourself, then open StudyQuest on the other device and use <b>Load save</b>.</p>
         <textarea rows="4" readonly class="bk-out"></textarea>
         <div class="row"><button class="ghost" data-act="dl">Download file</button><button data-act="copy">Copy text</button></div>` : ''}
-      <h3>${save ? 'Replace this slot from a backup' : 'Restore a backup into this slot'}</h3>
-      <p class="hint">Choose a backup file, or paste backup text below.</p>
-      <div class="row" style="justify-content:flex-start"><button class="ghost" data-act="file">📄 Choose backup file</button></div>
-      <textarea rows="4" class="bk-in" placeholder="Paste backup text here…"></textarea>
+      <h3>${save ? 'Replace this slot with a save from another device' : 'Load a save from another device'}</h3>
+      <p class="hint">Choose the save file, or paste the save text below.</p>
+      <div class="row" style="justify-content:flex-start"><button class="ghost" data-act="file">📄 Choose save file</button></div>
+      <textarea rows="4" class="bk-in" placeholder="Paste save text here…"></textarea>
       <div class="bk-status hint"></div>
-      <div class="row"><button class="ghost" data-act="back">Back</button><button data-act="restore">Restore</button></div>
+      <div class="row"><button class="ghost" data-act="back">Back</button><button data-act="restore">Load</button></div>
     </div>
   </div>`));
   const $ = (q) => node.querySelector(q);
   const status = (t) => ($('.bk-status').textContent = t);
   if (save) $('.bk-out').value = json;
   const restore = async (text) => {
-    if (!text.trim()) return status('Paste backup text or choose a file first.');
-    if (save && (await dialog(`Replace ${save.name} (Lv ${save.level}) in slot ${n} with this backup?`, ['Cancel', 'Replace'])) !== 1) return;
+    if (!text.trim()) return status('Paste the save text or choose a file first.');
+    if (save && (await dialog(`Replace ${save.name} (Lv ${save.level}) in slot ${n} with this save?`, ['Cancel', 'Replace'])) !== 1) return;
     try {
       const data = importSaveInto(n, text.trim());
-      toast(`Restored ${data.name} (Lv ${data.level}) into slot ${n}!`);
+      toast(`Loaded ${data.name} (Lv ${data.level}) into slot ${n}!`);
       showSlots(app);
     } catch (err) {
-      status('⚠ ' + (err instanceof SyntaxError ? 'That text isn\u2019t a complete backup. Make sure you copied all of it.' : err.message));
+      status('⚠ ' + (err instanceof SyntaxError ? 'That text isn\u2019t a complete save. Make sure you copied all of it.' : err.message));
     }
   };
   node.addEventListener('click', async (e) => {
@@ -505,29 +506,30 @@ function showDeck(app, deck, back) {
 
 function showAddMaterial(app, back) {
   const st = app.settings;
-  let pending = null; // { items, name, source }
-  let slides = null;
+  let pending = []; // [{ name, source, items }]
+  let files = []; // [{ file, base, res?, error? }]
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide">
       <h2>＋ Add study material</h2>
-      <div class="tabs"><button data-tab="paste" class="on">Quizlet / paste</button><button data-tab="file">PowerPoint / file</button><button data-tab="notes">Notes → AI</button></div>
+      <div class="tabs"><button data-tab="file" class="on">Files (PowerPoint, PDF…)</button><button data-tab="paste">Quizlet / paste</button><button data-tab="notes">Notes → AI</button></div>
 
-      <div class="tab" data-tab="paste">
-        <p class="hint"><b>From Quizlet:</b> open your set → <b>⋯</b> menu → <b>Export</b> → <b>Copy text</b>, then paste below.
+      <div class="tab" data-tab="file">
+        <p class="hint">Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. With an API key, Claude writes exam-style questions from them. Without one, terms are pulled from “Term: definition” lines and slide titles.</p>
+        <label class="filebtn">📄 Choose files<input type="file" multiple accept=".pptx,.pdf,.txt,.csv,.tsv,.md,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,text/tab-separated-values"></label>
+        <ul class="file-list"></ul>
+        <label class="field check merge-opt" hidden><input type="checkbox" checked class="merge"> Merge into one deck (e.g. everything for one exam)</label>
+        <div class="row file-actions" hidden>
+          <button class="ghost" data-act="offline">Extract terms offline</button>
+          <button data-act="ai">✨ Make questions with AI</button>
+        </div>
+      </div>
+
+      <div class="tab" data-tab="paste" hidden>
+        <p class="hint"><b>From Quizlet:</b> open your set on quizlet.com → <b>⋯</b> menu → <b>Export</b> → <b>Copy text</b>, then paste below.
         Quizlet doesn’t let other sites read sets from a link, so export is the way in.<br>
         Also works: one card per line as <code>term - definition</code>, <code>term: definition</code> or CSV.</p>
         <textarea rows="7" placeholder="Phishing&#9;A deceptive message that tricks people…&#10;Firewall&#9;Filters network traffic by rules"></textarea>
         <div class="row"><button data-act="parse">Preview cards</button></div>
-      </div>
-
-      <div class="tab" data-tab="file" hidden>
-        <p class="hint">Upload a <b>.pptx</b> (or .txt/.csv). With an API key, Claude writes exam-style questions from your slides and speaker notes. Without one, terms are pulled from “Term: definition” bullets and slide titles.</p>
-        <label class="filebtn">📄 Choose a file<input type="file" accept=".pptx,.txt,.csv,.tsv,.md,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,text/tab-separated-values"></label>
-        <div class="file-status hint"></div>
-        <div class="row file-actions" hidden>
-          <button data-act="ai">✨ Make questions with AI</button>
-          <button class="ghost" data-act="offline">Extract terms offline</button>
-        </div>
       </div>
 
       <div class="tab" data-tab="notes" hidden>
@@ -536,12 +538,7 @@ function showAddMaterial(app, back) {
         <div class="row"><button data-act="ainotes">✨ Make questions with AI</button></div>
       </div>
 
-      <div class="preview" hidden>
-        <h3>Preview</h3>
-        <ul class="items"></ul>
-        <label class="field">Deck name <input class="deck-name-in" maxlength="40"></label>
-        <div class="row"><button data-act="save">Save deck</button></div>
-      </div>
+      <div class="preview" hidden></div>
       <div class="row"><button class="ghost" data-act="back">Back</button></div>
     </div>
   </div>`));
@@ -554,20 +551,44 @@ function showAddMaterial(app, back) {
     })
   );
 
-  const showPreview = (items, name, source) => {
-    if (!items.length) {
-      $('.preview').hidden = true;
-      toast("Couldn't find any cards in that. Check the format and try again.", 4000);
+  const showPreview = (decks) => {
+    decks = decks.filter((d) => d.items.length);
+    const prev = $('.preview');
+    if (!decks.length) {
+      prev.hidden = true;
+      toast("Couldn't find any cards in that. Check the format, or try ✨ AI.", 4000);
       return;
     }
-    pending = { items, source };
-    $('.preview').hidden = false;
-    const pairs = items.filter((i) => i.kind === 'pair').length;
-    const mcqs = items.length - pairs;
-    $('.preview h3').textContent = `Preview — ${pairs} terms${mcqs ? `, ${mcqs} questions` : ''}`;
-    $('.preview .items').innerHTML = items.slice(0, 8).map((it) => `<li><span>${itemHtml(it)}</span></li>`).join('') + (items.length > 8 ? `<li class="hint">…and ${items.length - 8} more</li>` : '');
-    $('.deck-name-in').value = name;
-    $('.preview').scrollIntoView({ behavior: 'smooth' });
+    pending = decks;
+    prev.hidden = false;
+    const total = decks.reduce((a, d) => a + d.items.length, 0);
+    prev.innerHTML = `<h3>Preview — ${decks.length > 1 ? `${decks.length} decks, ` : ''}${total} cards</h3>` +
+      decks.map((d, i) => {
+        const pairs = d.items.filter((x) => x.kind === 'pair').length;
+        const mcqs = d.items.length - pairs;
+        return `<div class="pv-deck">
+          <label class="field">Deck name <input class="deck-name-in" data-i="${i}" maxlength="40" value="${esc(d.name)}"></label>
+          <div class="hint">${pairs} terms${mcqs ? `, ${mcqs} questions` : ''}</div>
+          <ul class="items">${d.items.slice(0, 5).map((it) => `<li><span>${itemHtml(it)}</span></li>`).join('')}${d.items.length > 5 ? `<li class="hint">…and ${d.items.length - 5} more</li>` : ''}</ul>
+        </div>`;
+      }).join('') +
+      `<div class="row"><button data-act="save">Save ${decks.length > 1 ? `${decks.length} decks` : 'deck'}</button></div>`;
+    prev.querySelectorAll('.deck-name-in').forEach((inp) => inp.addEventListener('input', () => (pending[Number(inp.dataset.i)].name = inp.value)));
+    prev.querySelector('[data-act=save]').addEventListener('click', save);
+    prev.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const save = () => {
+    const s = app.save;
+    for (const p of pending) {
+      const deck = { id: uid('d_'), name: p.name.trim() || 'New deck', source: p.source, createdAt: Date.now(), items: p.items };
+      s.decks.push(deck);
+      s.activeDeckIds.push(deck.id);
+    }
+    app.persist();
+    const total = pending.reduce((a, d) => a + d.items.length, 0);
+    toast(pending.length > 1 ? `Saved ${pending.length} decks (${total} cards) — enemies will quiz you on them!` : `Saved "${pending[0].name}" (${total} cards) — enemies will now quiz you on it!`, 3500);
+    back();
   };
 
   const needKey = () => {
@@ -578,69 +599,89 @@ function showAddMaterial(app, back) {
     return true;
   };
 
-  const runAi = async (text, name, source, btn) => {
+  const aiErr = (err) => {
+    const msg = /Failed to fetch|NetworkError|Load failed/i.test(err.message)
+      ? "Couldn't reach the Claude API from here. If you're playing inside a preview window, open the game in its own browser tab."
+      : err.message;
+    toast('AI error: ' + msg, 6000);
+  };
+
+  // ---------------- files
+  const renderFiles = () => {
+    const ok = files.filter((f) => f.res);
+    $('.file-list').innerHTML = files.map((f) => `<li><span>${f.res ? '✔' : f.error ? '⚠' : '⏳'} <b>${esc(f.file.name)}</b></span>
+      <small class="${f.error ? 'err' : ''}">${f.error ? esc(f.error) : f.res ? `${f.res.count} ${f.res.unit}${f.res.count === 1 ? '' : 's'}` : 'reading…'}</small></li>`).join('');
+    $('.merge-opt').hidden = ok.length < 2;
+    $('.file-actions').hidden = !ok.length || files.some((f) => !f.res && !f.error);
+  };
+
+  $('input[type=file]').addEventListener('change', async (e) => {
+    const picked = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!picked.length) return;
+    files = picked.map((file) => ({ file, base: file.name.replace(/\.[^.]+$/, '') }));
+    $('.preview').hidden = true;
+    renderFiles();
+    for (const f of files) {
+      try { f.res = await readStudyFile(f.file); }
+      catch (err) { f.error = err.message; }
+      renderFiles();
+    }
+  });
+
+  const groupName = (list) => (list.length === 1 ? list[0].base : `Combined (${list.length} files)`);
+
+  const buildDecks = async (perFile, label) => {
+    const ok = files.filter((f) => f.res);
+    const results = [];
+    for (let i = 0; i < ok.length; i++) results.push(await perFile(ok[i], i, ok.length));
+    if ($('.merge').checked && ok.length > 1) {
+      return [{ name: groupName(ok), source: `${ok.map((f) => f.file.name).join(', ')}${label}`, items: mergeItems(results) }];
+    }
+    return ok.map((f, i) => ({ name: f.base, source: f.file.name + label, items: results[i] }));
+  };
+
+  $('[data-act=offline]').addEventListener('click', async () => {
+    showPreview(await buildDecks(async (f) => fileToItemsOffline(f.res), ''));
+  });
+
+  $('[data-act=ai]').addEventListener('click', async (e) => {
     if (needKey()) return;
+    const btn = e.target;
     const label = btn.textContent;
     btn.disabled = true;
     try {
-      const items = await aiGenerate({
-        text, apiKey: st.apiKey, model: st.model,
-        onProgress: (i, n) => (btn.textContent = n > 1 ? `Thinking… part ${Math.min(i + 1, n)}/${n}` : 'Thinking…'),
-      });
-      showPreview(items, name, source);
-    } catch (err) {
-      const msg = /Failed to fetch|NetworkError|Load failed/i.test(err.message)
-        ? "Couldn't reach the Claude API from here. If you're playing inside a preview window, open the game in its own browser tab."
-        : err.message;
-      toast('AI error: ' + msg, 6000);
-    }
+      const decks = await buildDecks(async (f, i, n) => {
+        // Text files that already are term/definition lists don't need the AI.
+        if (f.res.kind === 'text') { const direct = parsePairsText(f.res.text); if (direct.length) return direct; }
+        return aiGenerate({
+          text: fileToText(f.res), apiKey: st.apiKey, model: st.model,
+          onProgress: (p, parts) => (btn.textContent = `Thinking… ${n > 1 ? `file ${i + 1}/${n}` : ''}${parts > 1 ? ` part ${Math.min(p + 1, parts)}/${parts}` : ''}`),
+        });
+      }, ' (AI)');
+      showPreview(decks);
+    } catch (err) { aiErr(err); }
     btn.disabled = false;
     btn.textContent = label;
-  };
-
-  $('[data-act=parse]').addEventListener('click', () => showPreview(parsePairsText($('[data-tab=paste] textarea').value), 'Quizlet set', 'Pasted / Quizlet'));
-
-  $('input[type=file]').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    const status = $('.file-status');
-    if (!file) { status.textContent = 'No file selected.'; return; }
-    status.textContent = `Reading ${file.name}…`;
-    $('.file-actions').hidden = true;
-    try {
-      const res = await readStudyFile(file);
-      const base = file.name.replace(/\.[^.]+$/, '');
-      if (res.type === 'text') {
-        const items = parsePairsText(res.text);
-        status.textContent = items.length ? `Found ${items.length} cards.` : 'No term/definition lines found — try the Notes → AI tab instead.';
-        if (items.length) showPreview(items, base, file.name);
-        slides = null;
-      } else {
-        slides = { list: res.slides, name: base, file: file.name };
-        const words = slidesToText(res.slides).split(/\s+/).length;
-        status.textContent = `${res.slides.length} slides, about ${words.toLocaleString()} words.`;
-        $('.file-actions').hidden = false;
-      }
-    } catch (err) {
-      status.textContent = '⚠ ' + err.message;
-    }
   });
-  $('[data-act=offline]').addEventListener('click', () => slides && showPreview(slidesToPairsOffline(slides.list), slides.name, slides.file));
-  $('[data-act=ai]').addEventListener('click', (e) => slides && runAi(slidesToText(slides.list), slides.name, `${slides.file} (AI)`, e.target));
-  $('[data-act=ainotes]').addEventListener('click', (e) => {
+
+  // ---------------- paste & notes
+  $('[data-act=parse]').addEventListener('click', () =>
+    showPreview([{ name: 'Quizlet set', source: 'Pasted / Quizlet', items: parsePairsText($('[data-tab=paste] textarea').value) }])
+  );
+  $('[data-act=ainotes]').addEventListener('click', async (e) => {
     const t = $('.notes').value.trim();
     if (t.length < 40) return toast('Paste a bit more text first.');
-    runAi(t, 'My notes', 'Notes (AI)', e.target);
+    if (needKey()) return;
+    const btn = e.target;
+    btn.disabled = true;
+    try {
+      const items = await aiGenerate({ text: t, apiKey: st.apiKey, model: st.model, onProgress: () => (btn.textContent = 'Thinking…') });
+      showPreview([{ name: 'My notes', source: 'Notes (AI)', items }]);
+    } catch (err) { aiErr(err); }
+    btn.disabled = false;
+    btn.textContent = '✨ Make questions with AI';
   });
 
-  $('[data-act=save]').addEventListener('click', () => {
-    if (!pending) return;
-    const s = app.save;
-    const deck = { id: uid('d_'), name: $('.deck-name-in').value.trim() || 'New deck', source: pending.source, createdAt: Date.now(), items: pending.items };
-    s.decks.push(deck);
-    s.activeDeckIds.push(deck.id);
-    app.persist();
-    toast(`Saved "${deck.name}" (${deck.items.length} cards) — enemies will now quiz you on it!`, 3500);
-    back();
-  });
   $('[data-act=back]').addEventListener('click', back);
 }
