@@ -8,7 +8,7 @@ import { makeQuestion, recordAnswer, checkTyped, needsFixMessage } from '../quiz
 import { known, learnedBetween, MAX_FOCUS } from '../abilities.js';
 import { updateHud, toast, wipe } from '../ui.js';
 import { escapeHtml as esc, rand, randInt } from '../util.js';
-import { frameOf } from '../art.js';
+import { buildHeroTexture } from '../textures.js';
 
 const GW = 400, GH = 240;
 
@@ -112,15 +112,17 @@ export default class BattleScene extends Phaser.Scene {
     this.enemySprite = this.add.sprite(this.enemyBase.x, this.enemyBase.y, key, 0).setScale(this.enemyBase.scale);
     this.enemySprite.play(`${key}-idle`);
     this.enemyShadow = this.add.ellipse(285, 100, 60, 12, 0x000000, 0.25);
-    this.playerBase = { x: 110, y: 112, scale: 3 };
-    this.playerSprite = this.add.sprite(this.playerBase.x, this.playerBase.y, 'player', frameOf(3, 0)).setScale(this.playerBase.scale);
-    this.playerSprite.play('player-idle-3');
+    // The hero, drawn large and facing the monster, holding the weapon from the shop.
+    buildHeroTexture(this, this.save.look, this.save.gear?.weapon || 0);
+    this.playerBase = { x: 114, y: 104, scale: 1.7 };
+    this.playerSprite = this.add.sprite(this.playerBase.x, this.playerBase.y, 'hero-battle', 0).setScale(this.playerBase.scale);
+    this.playerSprite.play('hero-idle');
     // Both sides slide in from off-screen.
     this.enemySide = this.add.container(0, 0, [platform(285, 99, 134, 22), this.enemyShadow, this.enemySprite]);
     this.playerSide = this.add.container(0, 0, [platform(110, 149, 144, 24), this.playerSprite]);
     this.enemySide.x = 420;
     this.playerSide.x = -420;
-    this.shieldBubble = this.add.circle(this.playerBase.x, this.playerBase.y + 2, 42, 0x74b9ff, 0.22).setStrokeStyle(2, 0xbfe3ff, 0.9).setVisible(false);
+    this.shieldBubble = this.add.circle(this.playerBase.x - 4, this.playerBase.y + 4, 44, 0x74b9ff, 0.22).setStrokeStyle(2, 0xbfe3ff, 0.9).setVisible(false);
     this.playerSide.add(this.shieldBubble);
 
     // Name/HP/Focus boxes live in the page (crisp text at any zoom), not on the canvas.
@@ -233,7 +235,9 @@ export default class BattleScene extends Phaser.Scene {
       p.clearTint();
     }
     await this.tween({ targets: p, x: b.x - 10, y: b.y + 4, duration: 110, ease: 'Quad.easeOut' }); // wind-up
-    await this.tween({ targets: p, x: 205, y: 88, duration: 120, ease: 'Quad.easeIn' }); // dash
+    p.anims.stop();
+    p.setFrame(2); // sword thrust
+    await this.tween({ targets: p, x: 200, y: 82, duration: 120, ease: 'Quad.easeIn' }); // dash
     this.stopIdle();
     this.slash(e.x - 6, e.y, kind === 'fury' ? 0xff9f43 : big ? 0xf7d794 : 0xffffff, big);
     this.burst(e.x, e.y, [0xffffff, 0xf7d794, 0xffe08a], big ? 16 : 10, big ? 60 : 40);
@@ -244,6 +248,7 @@ export default class BattleScene extends Phaser.Scene {
     await this.wait(160);
     e.clearTint();
     await this.wait(130);
+    p.play('hero-idle');
     this.startIdle();
   }
 
@@ -256,9 +261,12 @@ export default class BattleScene extends Phaser.Scene {
     this.cameras.main.shake(180, 0.01);
     this.cameras.main.flash(90, 255, 80, 80);
     p.setTint(0xff6b6b);
+    p.anims.stop();
+    p.setFrame(3); // flinch
     this.tweens.add({ targets: p, x: this.playerBase.x - 12, duration: 70, yoyo: true, repeat: 1 });
     await this.tween({ targets: e, x: b.x, y: b.y, duration: 280, ease: 'Cubic.easeOut' });
     p.clearTint();
+    p.play('hero-idle');
     this.startIdle();
   }
 
@@ -305,8 +313,10 @@ export default class BattleScene extends Phaser.Scene {
     this.ring(e.x, e.y, 0xffffff, 6, 50, 400);
     e.setVisible(false);
     this.enemyShadow.setVisible(false);
-    // hero celebrates with two hops
+    // hero raises the sword and hops twice
     const p = this.playerSprite, b = this.playerBase;
+    p.anims.stop();
+    p.setFrame(4);
     await this.tween({ targets: p, y: b.y - 14, duration: 160, yoyo: true, ease: 'Quad.easeOut' });
     await this.tween({ targets: p, y: b.y - 10, duration: 140, yoyo: true, ease: 'Quad.easeOut' });
   }
@@ -314,8 +324,9 @@ export default class BattleScene extends Phaser.Scene {
   async playerDownAnim() {
     const p = this.playerSprite;
     p.anims.stop();
+    p.setFrame(3);
     p.setTint(0xb2bec3);
-    await this.tween({ targets: p, angle: -90, y: this.playerBase.y + 22, duration: 500, ease: 'Bounce.easeOut' });
+    await this.tween({ targets: p, angle: -90, y: this.playerBase.y + 34, duration: 500, ease: 'Bounce.easeOut' });
     await this.tween({ targets: p, alpha: 0.25, duration: 400 });
   }
 
@@ -566,7 +577,7 @@ export default class BattleScene extends Phaser.Scene {
       audio.sfxPlay('heal');
       this.setPanel('Your turn', `<p>${choice === 'potion' ? '🧪 You drink a potion.' : '💚 Recall! You remember why you’re here.'}</p>`);
       this.healAnim();
-      this.floatText(110, 80, `+${heal}`, '#2ecc71');
+      this.floatText(114, 56, `+${heal}`, '#2ecc71');
       this.refreshBars();
       await this.wait(700);
       return;
@@ -609,7 +620,7 @@ export default class BattleScene extends Phaser.Scene {
       await this.blockAnim();
       this.shielded = false;
       audio.sfxPlay('gate');
-      this.floatText(110, 80, 'BLOCKED', '#74b9ff');
+      this.floatText(114, 56, 'BLOCKED', '#74b9ff');
       this.refreshBars();
       await this.wait(450);
       return;
@@ -618,7 +629,7 @@ export default class BattleScene extends Phaser.Scene {
     await this.enemyAttackAnim();
     audio.sfxPlay('hurt');
     this.save.hp = Math.max(0, this.save.hp - dmg);
-    this.floatText(110, 80, `-${dmg}`, '#ff6b6b');
+    this.floatText(114, 56, `-${dmg}`, '#ff6b6b');
     this.refreshBars();
     await this.wait(450);
   }
@@ -630,7 +641,7 @@ export default class BattleScene extends Phaser.Scene {
 
   levelUpFx(levels, before) {
     audio.sfxPlay('levelup');
-    this.floatText(110, 66, 'LEVEL UP!', '#f7d794');
+    this.floatText(114, 44, 'LEVEL UP!', '#f7d794');
     this.levelUpRings();
     const learned = learnedBetween(before, this.save.level);
     toast(`🎉 Level ${this.save.level}! HP restored. +${STAT_POINTS_PER_LEVEL * levels} stat point${STAT_POINTS_PER_LEVEL * levels > 1 ? 's' : ''}.${learned.length ? ` New ability: ${learned.map((a) => a.icon + ' ' + a.name).join(', ')}!` : ''}`, 5000);

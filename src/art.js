@@ -567,3 +567,139 @@ export const VILLAGER_LOOKS = [
   { skin: '#5c3a21', hairStyle: 'short', hair: '#2b1d14', shirt: '#f7b731', pants: '#2d3436', accessory: 'headband' },
   { skin: '#ffdbb5', hairStyle: 'spiky', hair: '#8e44ad', shirt: '#eb3b5a', pants: '#795548', accessory: 'glasses' },
 ];
+
+// ------------------------------------------------------------- battle hero ---
+// A larger (32x48) three-quarter view of the player's avatar, facing right toward the monster.
+// Frames: 0 idle, 1 idle breathing, 2 attack, 3 hurt, 4 victory.
+export const HERO_W = 42, HERO_H = 54, HERO_FRAMES = 5; // body sits in the left 32x48, with room for the sword
+const WEAPON_COLORS = [
+  { blade: '#d9b26f', edge: '#a47a3c', hilt: '#6d4c41' }, // wooden ruler
+  { blade: '#d48a4a', edge: '#9c5a25', hilt: '#5d4037' }, // bronze
+  { blade: '#cfd8dc', edge: '#90a4ae', hilt: '#4e342e' }, // iron
+  { blade: '#8ef0e6', edge: '#2bb3a6', hilt: '#37474f' }, // mythril
+  { blade: '#ffe27a', edge: '#e0a800', hilt: '#6a1b9a' }, // valedictorian's edge
+];
+
+function drawHeroFrame(look, pose, weaponTier = 0) {
+  const [c, ctx] = makeCanvas(HERO_W, HERO_H);
+  const TOP = 5; // headroom for a raised sword
+  const p = (x, y, col, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y) + TOP, w, h); };
+  const skin = look.skin, skinSh = shade(skin, -0.18), skinHi = shade(skin, 0.15);
+  const hair = look.hair, hairSh = shade(hair, -0.3), hairHi = shade(hair, 0.32);
+  const shirt = look.shirt, shirtSh = shade(shirt, -0.26), shirtHi = shade(shirt, 0.22);
+  const pants = look.pants, pantsSh = shade(pants, -0.3), pantsHi = shade(pants, 0.15);
+  const shoe = '#3b2a20', shoeHi = '#6d4c41', eye = '#1a1a2e', white = '#ffffff';
+  const blush = mix(skin, '#ff6f6f', 0.38);
+  const capCol = shade(shirt, -0.08), capSh = shade(shirt, -0.32);
+  const W = WEAPON_COLORS[Math.min(weaponTier, WEAPON_COLORS.length - 1)];
+
+  const breathe = pose === 1 ? 1 : 0;
+  const lean = pose === 2 ? 2 : pose === 3 ? -2 : 0; // attack leans forward, hurt leans back
+  const ox = lean, oy = breathe + (pose === 4 ? -1 : 0); // upper body offset
+  const U = (x, y, col, w, h) => p(x + ox, y + oy, col, w, h);
+
+  // ------------------------------------------------ legs (planted stance)
+  p(11, 34, pants, 5, 10); p(11, 34, pantsSh, 1, 10); p(14, 35, pantsSh, 2, 8);
+  p(18, 34, pants, 5, 10); p(22, 34, pantsSh, 1, 10); p(19, 35, pantsHi, 1, 6);
+  p(10, 44, shoe, 6, 2); p(10, 44, shoeHi, 2, 1);
+  p(18, 44, shoe, 7, 2); p(18, 44, shoeHi, 2, 1);
+
+  // ------------------------------------------------ back arm (far side)
+  if (pose === 4) { U(8, 14, shirtSh, 3, 8); U(8, 11, skinSh, 3, 3); } // arm up in victory
+  else { U(8, 23, shirtSh, 3, 7); U(8, 30, skinSh, 3, 3); }
+
+  // ------------------------------------------------ torso
+  U(10, 22, shirt, 13, 12);
+  U(11, 21, shirt, 11, 1);
+  U(10, 22, shirtSh, 3, 12);
+  U(19, 23, shirtHi, 2, 8);
+  U(14, 21, skinSh, 4, 2); // collar opening
+  U(13, 22, shirtHi, 1, 2); U(18, 22, shirtHi, 1, 2);
+  U(10, 33, pantsSh, 13, 1); // belt
+  U(17, 33, '#d4ac0d', 3, 1);
+
+  // ------------------------------------------------ head (3/4 view, facing right)
+  const rows = [[4, 11, 20], [5, 9, 22], [6, 8, 23], [17, 9, 22], [18, 10, 21], [19, 12, 19]];
+  for (let y = 6; y <= 16; y++) U(8, y, skin, 16, 1);
+  for (const [y, a, b] of rows) U(a, y, skin, b - a + 1, 1);
+  U(8, 7, skinSh, 2, 10); U(9, 17, skinSh, 2, 1); // shaded back of head
+  U(20, 7, skinHi, 2, 3);
+  U(15, 20, skinSh, 4, 1); // neck
+  U(10, 12, skinSh, 2, 3); U(11, 13, skin, 1, 1); // ear
+  // face
+  if (pose === 3) {
+    // hurt: squeezed eyes
+    U(13, 12, eye, 3, 1); U(14, 13, eye, 1, 1); U(19, 12, eye, 3, 1); U(20, 13, eye, 1, 1);
+    U(18, 16, '#7a3b2e', 3, 1);
+  } else {
+    U(13, 11, eye, 2, 3); U(13, 11, white, 1, 1); // far eye
+    U(19, 11, eye, 2, 3); U(19, 11, white, 1, 1); // near eye
+    U(13, 9, hairSh, 2, 1); U(19, 9, hairSh, 3, 1); // brows
+    if (pose === 4 || pose === 2) { U(18, 16, '#7a3b2e', 3, 1); U(19, 17, '#c0392b', 1, 1); } // open smile / shout
+    else U(18, 16, '#7a3b2e', 2, 1);
+  }
+  U(23, 13, skinSh, 1, 2); // nose
+  U(12, 15, blush, 2, 1); U(20, 15, blush, 2, 1);
+
+  // ------------------------------------------------ hair
+  const hs = look.hairStyle;
+  const H = (x, y, w, h, col = hair) => U(x, y, col, w, h);
+  if (hs === 'cap') {
+    H(8, 2, 17, 6, capCol); H(10, 2, 6, 1, shade(capCol, 0.22)); H(8, 6, 4, 2, capSh);
+    H(18, 7, 10, 2, capSh); H(19, 7, 8, 1, capCol); // brim forward
+    H(7, 8, 4, 8); H(7, 14, 3, 2, hairSh); // hair under cap
+  } else if (hs === 'buzz') {
+    H(9, 4, 14, 3); H(8, 6, 4, 6); H(10, 4, 5, 1, hairHi); H(8, 10, 2, 2, hairSh);
+  } else {
+    H(10, 2, 11, 2); H(8, 3, 15, 3); H(7, 5, 17, 3); // crown
+    H(11, 3, 6, 1, hairHi); H(9, 5, 4, 1, hairHi);
+    H(7, 8, 5, 8); H(7, 14, 3, 3, hairSh); // back
+    H(12, 8, 3, 2); H(15, 8, 4, 1); H(19, 8, 3, 2); H(22, 7, 2, 3); // fringe
+    H(23, 7, 1, 3, hairSh);
+    if (hs === 'long') { H(6, 10, 6, 20); H(6, 26, 6, 4, hairSh); H(10, 16, 2, 10, hairSh); }
+    if (hs === 'spiky') { H(9, 0, 2, 3); H(13, -1 + 1, 2, 3); H(17, 0, 2, 3); H(21, 1, 3, 3); H(5, 6, 3, 2); H(6, 10, 2, 2); }
+    if (hs === 'ponytail') { H(2, 9, 6, 4); H(1, 12, 5, 10); H(2, 21, 3, 3, hairSh); H(6, 9, 2, 2, '#e74c3c'); }
+  }
+
+  // ------------------------------------------------ accessories
+  const acc = look.accessory;
+  if (acc === 'glasses') {
+    const lens = mix(skin, '#d6ecff', 0.45), rim = shade(skin, -0.55);
+    U(12, 10, rim, 4, 1); U(18, 10, rim, 5, 1); U(12, 11, lens, 4, 3); U(18, 11, lens, 5, 3); U(16, 11, rim, 2, 1); U(9, 11, rim, 3, 1);
+    if (pose !== 3) { U(13, 11, eye, 2, 3); U(19, 11, eye, 2, 3); }
+  } else if (acc === 'headband') {
+    U(8, 8, '#e74c3c', 16, 2); U(4, 9, '#e74c3c', 4, 1); U(3, 10, '#c0392b', 3, 2);
+  } else if (acc === 'scarf') {
+    U(12, 20, '#e84393', 11, 3); U(12, 22, '#b83275', 11, 1); U(6, 22, '#e84393', 6, 2); U(4, 24, '#b83275', 4, 3);
+  }
+
+  // ------------------------------------------------ front arm + weapon
+  if (pose === 2) {
+    // attack: arm thrust forward, blade pointing right
+    U(21, 22, shirt, 6, 4); U(21, 25, shirtSh, 6, 1); U(27, 22, skin, 3, 3);
+    p(30 + ox - 2, 21 + oy, W.hilt, 2, 5);
+    for (let i = 0; i < 9; i++) p(31 + ox - 2 + i, 22 + oy, W.blade, 1, 2);
+    p(30 + ox - 2 + 9, 23 + oy, W.edge, 1, 1);
+  } else if (pose === 4) {
+    // victory: arm raised, blade pointing up
+    U(22, 20, shirt, 4, 3); U(25, 12, shirt, 4, 10); U(28, 12, shirtSh, 1, 10); U(25, 9, skin, 4, 3);
+    U(24, 8, W.hilt, 6, 1); U(26, 6, W.hilt, 2, 2);
+    for (let i = 0; i < 10; i++) U(26, -4 + i, W.blade, 2, 1);
+    U(26, -5, W.edge, 2, 1);
+  } else {
+    // idle / hurt: arm down at the side, blade angled up and forward
+    U(20, 23, shirt, 4, 7); U(23, 23, shirtSh, 1, 7); U(20, 30, skin, 4, 3);
+    U(21, 29, W.hilt, 2, 5);
+    for (let i = 0; i < 10; i++) U(23 + i * 0.7 | 0, 28 - i, W.blade, 2, 1);
+    U(30, 18, W.edge, 1, 1);
+  }
+
+  return outline(c);
+}
+
+/** Sheet of HERO_FRAMES battle frames. */
+export function drawHeroSheet(look, weaponTier = 0) {
+  const [c, ctx] = makeCanvas(HERO_W * HERO_FRAMES, HERO_H);
+  for (let f = 0; f < HERO_FRAMES; f++) ctx.drawImage(drawHeroFrame(look, f, weaponTier), f * HERO_W, 0);
+  return c;
+}
