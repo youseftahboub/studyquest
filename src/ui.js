@@ -76,7 +76,7 @@ export function showTitle(app) {
     <div class="title-sub">Every battle is a quiz. Every level is earned.</div>
     <canvas class="title-hero" width="64" height="96"></canvas>
     <button class="big blink">▶ Press Start</button>
-    <div class="title-foot">Arrow keys / WASD or tap to move</div>
+    <div class="title-foot">WASD to move · E to talk</div>
   </div>`));
   const cv = node.querySelector('canvas');
   let f = 0;
@@ -969,7 +969,7 @@ export function showAbilities(app, back) {
 // ---------------------------------------------------------------- how to play
 
 const HOWTO = [
-  ['🕹 Moving', 'Desktop: arrow keys or WASD, and E (or Space) to talk to whoever you\u2019re facing. Phone: the D-pad in the bottom-left corner and the 💬 Talk button on the right. Walk into doors to go inside.'],
+  ['🕹 Moving', 'Desktop: W, A, S, D to walk, and E (or Space) to talk to whoever you\u2019re facing. Phone: the D-pad in the bottom-left corner and the 💬 Talk button on the right. Walk into doors to go inside.'],
   ['⚔ Battles', 'Touch a monster to fight. It asks a multiple-choice question from your decks. Right answer: you get a turn to attack. Wrong answer: it hits you, and you see the correct answer so you learn it.'],
   ['✨ Focus & abilities', 'Correct answers fill your Focus (◆). Spend it on abilities like 💡 Hint, ✨ Brain Blast and 🛡 Mind Shield. You learn new ones as you level up. Answer fast for critical hits and bonus Focus.'],
   ['📚 Your decks', 'Monsters only ask about the decks you check. Add Quizlet sets, PowerPoints, PDFs or notes in the Great Library or with the 📚 button.'],

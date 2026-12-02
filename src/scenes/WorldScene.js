@@ -112,7 +112,7 @@ export default class WorldScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.scale.off('resize', fitZoom));
 
     // --- input
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE,ENTER');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,E,SPACE,ENTER');
     this.input.keyboard.clearCaptures();
     // Catch even very quick taps of the interact keys.
     this.talkQueued = false;
@@ -291,7 +291,7 @@ export default class WorldScene extends Phaser.Scene {
     await showStory(save.name);
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
     const lines = [
-      `Welcome to Studyville, ${save.name}! I’m Sage Mira. ${touch ? 'Use the D-pad in the bottom-left corner to walk.' : 'Use the arrow keys or WASD to walk.'} Walk up to people and ${touch ? 'tap 💬 Talk' : 'press E'} to talk. Walk into doors to go inside.`,
+      `Welcome to Studyville, ${save.name}! I’m Sage Mira. ${touch ? 'Use the D-pad in the bottom-left corner to walk.' : 'Use W, A, S and D to walk.'} Walk up to people and ${touch ? 'tap 💬 Talk' : 'press E'} to talk. Walk into doors to go inside.`,
       'Out past the village, monsters attack with questions from your study decks. Answer right and you strike. Answer wrong and they strike you, but you’ll see the right answer, so you learn either way.',
       'Correct answers build Focus ◆. Spend it on abilities: you start with Attack, learn 💡 Hint at level 2, ✨ Brain Blast at level 3, and more as you grow.',
       'Our buildings: the Clinic heals you for free, the Shop sells potions and gear, the Great Library keeps your decks, and my Training Hall has flashcards and practice battles.',
@@ -572,10 +572,11 @@ export default class WorldScene extends Phaser.Scene {
     }
     const k = this.keys;
     let vx = 0, vy = 0;
-    if (k.LEFT.isDown || k.A.isDown) vx -= 1;
-    if (k.RIGHT.isDown || k.D.isDown) vx += 1;
-    if (k.UP.isDown || k.W.isDown) vy -= 1;
-    if (k.DOWN.isDown || k.S.isDown) vy += 1;
+    // WASD only (arrow keys don't move the hero)
+    if (k.A.isDown) vx -= 1;
+    if (k.D.isDown) vx += 1;
+    if (k.W.isDown) vy -= 1;
+    if (k.S.isDown) vy += 1;
 
     const pad = this.app.dpad;
     if (pad) {

@@ -32,7 +32,7 @@ Answer correctly to strike back. Miss, and they hit you. The only way to level u
 
 | | Desktop | Phone |
 |---|---|---|
-| Move | Arrow keys / WASD | On-screen D-pad |
+| Move | W A S D | On-screen D-pad |
 | Talk | Face someone and press E / Space | Face someone and tap 💬 Talk |
 | Enter buildings | Walk into a door | Walk into a door |
 | Answer | Click, or keys `1`–`4` | Tap |
