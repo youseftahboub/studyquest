@@ -48,21 +48,38 @@ export function shorten(text, max) {
  * capital and ends with a period. Long text is cut at a sentence, then a clause, boundary.
  */
 export function asSentence(text, max = MAX_DEF_CHOICE) {
-  let t = cleanLine(text).replace(/\s*[;:,–—-]+\s*$/, '').replace(/\s+/g, ' ').trim();
+  let t = fixDangling(cleanLine(text)).replace(/\s+/g, ' ').trim();
   if (!t) return t;
   if (t.length > max) {
+    // Never cut mid-sentence: drop parenthetical asides, then keep the whole first sentence.
+    const noParens = t.replace(/\s*\([^)]*\)/g, '').trim();
+    if (noParens.length >= 15) t = noParens;
     const first = t.match(/^.{15,}?[.!?](?=\s|$)/)?.[0];
-    if (first && first.length <= max) t = first;
-    else {
-      const head = t.slice(0, max);
-      const cut = Math.max(head.lastIndexOf('; '), head.lastIndexOf(', '), head.lastIndexOf(' – '), head.lastIndexOf(' - '));
-      t = cut > max * 0.45 ? head.slice(0, cut) : head.replace(/\s+\S*$/, '');
+    if (first) t = first;
+    else if (t.length > max * 2) {
+      // one very long sentence: end it at a semicolon or dash clause, which stands on its own
+      const cut = Math.max(t.lastIndexOf('; ', max * 1.5), t.lastIndexOf(' — ', max * 1.5));
+      if (cut > 20) t = t.slice(0, cut);
     }
   }
   t = t.replace(/\s*[;:,–—-]+$/, '');
   t = t.charAt(0).toUpperCase() + t.slice(1);
   if (!/[.!?]$/.test(t)) t += '.';
   return t;
+}
+
+/** Removes an unclosed "(…" tail, e.g. "into plaintext (also". */
+function fixDangling(t) {
+  const open = t.lastIndexOf('('), close = t.lastIndexOf(')');
+  if (open > close) t = t.slice(0, open).trim();
+  return t.replace(/\s*[;:,–—-]+$/, '');
+}
+
+/** A definition that stops mid-thought ("…and", "…of the", unclosed bracket) can't be a fair answer. */
+export function looksIncomplete(def) {
+  const t = fixDangling(cleanLine(def)).replace(/[.;:,\s]+$/, '');
+  if (t.split(/\s+/).length < 3) return true;
+  return /\b(and|or|of|the|to|a|an|with|for|in|on|by|as|also|such|is|are|that|which|from|into|between|than|e\.g|i\.e|aka)$/i.test(t);
 }
 
 /**
@@ -74,7 +91,7 @@ export function usableItem(it) {
   if (it.kind === 'mcq') return it.choices?.length >= 2 && String(it.q).trim().length > 5;
   const term = cleanLine(it.term), def = cleanLine(it.def);
   if (!term || !def || isGenericTerm(term) || isBoilerplate(term)) return false;
-  if (isGenericTerm(def) || isBoilerplate(def)) return false;
+  if (isGenericTerm(def) || isBoilerplate(def) || looksIncomplete(def)) return false;
   if (term.length > 80 || def.length < 10 || def.split(/\s+/).length < 3) return false;
   return true;
 }

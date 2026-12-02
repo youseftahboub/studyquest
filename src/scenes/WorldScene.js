@@ -119,7 +119,7 @@ export default class WorldScene extends Phaser.Scene {
       if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(e?.target?.tagName || '')) return;
       if (!this.busy) this.talkQueued = true;
     });
-    this.safeUntil = this.time.now + 1500;
+    this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 1500);
     this.busy = false;
 
     this.zoneLabel = null;
@@ -127,7 +127,7 @@ export default class WorldScene extends Phaser.Scene {
 
     this.time.addEvent({ delay: 15000, loop: true, callback: () => this.persistPos() });
     this.events.on('wake', (_sys, result) => this.afterBattle(result));
-    this.events.on('resume', () => { this.player.setVelocity(0); this.safeUntil = this.time.now + 600; });
+    this.events.on('resume', () => { this.player.setVelocity(0); this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 600); });
 
     if (!save.seenIntro) {
       this.time.delayedCall(300, () => this.runIntro());
@@ -254,7 +254,7 @@ export default class WorldScene extends Phaser.Scene {
       clearAllScreens();
       exitPos();
       this.doorAt = this.time.now + 800;
-      this.safeUntil = this.time.now + 1200;
+      this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 1200);
       this.scene.resume();
       this.cameras.main.fadeIn(200);
       this.busy = false;
@@ -355,7 +355,7 @@ export default class WorldScene extends Phaser.Scene {
   encounter(e) {
     if (this.busy || this.time.now < this.safeUntil || !e.active) return;
     if (!activeItems(this.app.save).length) {
-      this.safeUntil = this.time.now + 3000;
+      this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 3000);
       toast('Your spellbook is empty! Tap 📚 and check a deck (or add one) so monsters have something to ask.', 4000);
       return;
     }
@@ -364,7 +364,7 @@ export default class WorldScene extends Phaser.Scene {
 
   challengeBoss(b) {
     if (this.busy || this.time.now < this.safeUntil) return;
-    this.safeUntil = this.time.now + 1500;
+    this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 1500);
     const save = this.app.save;
     if (!activeItems(save).length) return toast('Check a deck in 📚 first!');
     const rec = BOSS_LEVEL[b.zone];
@@ -394,10 +394,40 @@ export default class WorldScene extends Phaser.Scene {
     });
   }
 
+  /** A little "!" when a monster spots you. */
+  alert(e) {
+    const t = this.add.text(e.x, e.y - 14, '!', { fontFamily: 'system-ui, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#ffeb3b', stroke: '#1b1b2a', strokeThickness: 3 })
+      .setOrigin(0.5).setDepth(40).setResolution(8);
+    t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    this.tweens.add({ targets: t, y: t.y - 6, alpha: 0, duration: 700, delay: 300, onComplete: () => t.destroy() });
+  }
+
+  /** After any battle: 5 seconds of safety, nearby monsters scatter, and the hero blinks. */
+  graceAfterBattle() {
+    const now = this.time.now;
+    this.safeUntil = now + 5000;
+    this.enemies.children.iterate((e) => {
+      if (!e?.body) return;
+      const d = Phaser.Math.Distance.Between(e.x, e.y, this.player.x, this.player.y);
+      e.chasing = false;
+      if (d < 200) e.chaseCooldown = now + 7000;
+      if (d < 96) {
+        // send it off toward home, or straight away from the player if home is close by
+        const homeD = Phaser.Math.Distance.Between(e.home.x, e.home.y, this.player.x, this.player.y);
+        if (homeD > 96) this.physics.moveTo(e, e.home.x, e.home.y, 45);
+        else { const a = Phaser.Math.Angle.Between(this.player.x, this.player.y, e.x, e.y); e.setVelocity(Math.cos(a) * 45, Math.sin(a) * 45); }
+        e.returnUntil = now + 2500;
+      }
+    });
+    this.tweens.killTweensOf(this.player);
+    this.player.setAlpha(1);
+    this.tweens.add({ targets: this.player, alpha: 0.35, duration: 160, yoyo: true, repeat: 14, onComplete: () => this.player.setAlpha(1) });
+  }
+
   afterBattle(result = {}) {
     this.busy = false;
     this.player.setVelocity(0);
-    this.safeUntil = this.time.now + 2500;
+    this.graceAfterBattle();
     const ref = this.pendingRef;
     this.pendingRef = null;
     if (result.outcome === 'won' && ref) {
@@ -568,7 +598,13 @@ export default class WorldScene extends Phaser.Scene {
         // finishing the trip home
       } else {
         const d = Phaser.Math.Distance.Between(e.x, e.y, this.player.x, this.player.y);
-        const canChase = !safe && pz === e.zone && d < 64 && time > this.safeUntil && time > (e.chaseCooldown || 0);
+        // Monsters notice you only up close (3 tiles) and give up once you're 5 tiles away.
+        const able = !safe && pz === e.zone && time > this.safeUntil && time > (e.chaseCooldown || 0);
+        if (able && !e.chasing && d < 48) { e.chasing = true; this.alert(e); }
+        if (!able || d > 80) {
+          if (e.chasing) { e.chasing = false; e.chaseCooldown = time + 2500; e.setVelocity(0); e.nextMove = time + 800; }
+        }
+        const canChase = e.chasing;
         if (canChase && d < 7) {
           e.setVelocity(0); // arrived: don't twitch on top of the player
         } else if (canChase) {
