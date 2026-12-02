@@ -1,5 +1,5 @@
 // Registers procedurally drawn canvases as Phaser textures + animations.
-import { drawTileset, drawCharacterSheet, drawEnemySheet, ENEMY_TYPES, BOSS_TYPES, NPC_LOOKS, CHAR_W, CHAR_H, frameOf } from './art.js';
+import { drawTileset, drawCharacterSheet, drawEnemySheet, drawHeroSheet, ENEMY_TYPES, BOSS_TYPES, NPC_LOOKS, CHAR_W, CHAR_H, HERO_W, HERO_H, frameOf } from './art.js';
 
 function addSheet(scene, key, canvas, fw, fh) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
@@ -42,6 +42,13 @@ export function buildStaticTextures(scene) {
 export function buildCharTexture(scene, key, look) {
   addSheet(scene, key, drawCharacterSheet(look), CHAR_W, CHAR_H);
   charAnims(scene, key);
+}
+
+/** The big battle version of the hero (poses: 0 idle, 1 breathe, 2 attack, 3 hurt, 4 victory). */
+export function buildHeroTexture(scene, look, weaponTier = 0) {
+  addSheet(scene, 'hero-battle', drawHeroSheet(look, weaponTier), HERO_W, HERO_H);
+  if (scene.anims.exists('hero-idle')) scene.anims.remove('hero-idle');
+  scene.anims.create({ key: 'hero-idle', frames: [0, 0, 1, 1].map((f) => ({ key: 'hero-battle', frame: f })), frameRate: 3, repeat: -1 });
 }
 
 export function buildPlayerTexture(scene, look) {
