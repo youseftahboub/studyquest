@@ -102,14 +102,17 @@ const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const COMMON = new Set('about after against among based between could every other their there these those under using where which while would should system systems process method methods control controls information software security network networks attack attacks access level levels model models type types data first second third'.split(' '));
 
 /** Regex sources for a term: the whole phrase, its parts in parentheses, and stems of its key words. */
-function termPatterns(term) {
+function termPatterns(term, light = false) {
   const t = cleanLine(term);
   const phrases = new Set([t, t.replace(/\s*\([^)]*\)/g, '').trim()]);
   for (const m of t.matchAll(/\(([^)]+)\)/g)) phrases.add(m[1].trim());
   const pats = [...phrases].filter((v) => v.length >= 2).sort((a, b) => b.length - a.length).map((v) => `${reEsc(v)}(?:e?s)?`);
   // key words: "Heterogeneity in defense in depth" -> heterogeneity, defense, depth (matched by stem: heterogene*)
   const words = t.replace(/\([^)]*\)/g, ' ').split(/[^A-Za-z0-9-]+/).filter((w) => w.length >= 5 && !COMMON.has(w.toLowerCase()));
-  if (phrases.size && t.split(/\s+/).length > 1) for (const w of words) pats.push(`${reEsc(w.slice(0, Math.max(5, w.length - 3)))}[A-Za-z-]*`);
+  if (phrases.size && t.split(/\s+/).length > 1) for (const w of words) {
+    // full mode hides word stems (encryption -> encrypt, encrypted); light mode hides only the whole key word
+    pats.push(light ? `${reEsc(w)}(?:e?s)?` : `${reEsc(w.slice(0, Math.max(5, w.length - 3)))}[A-Za-z-]*`);
+  }
   // single-word terms also match their own inflections (hashing -> hash, hashes)
   if (t.split(/\s+/).length === 1 && t.length >= 6) pats.push(`${reEsc(t.slice(0, Math.max(4, t.length - 3)))}[A-Za-z-]*`);
   return pats;
@@ -120,19 +123,48 @@ function termPatterns(term) {
  * "Hashing is a one-way function…" -> "A one-way function…";
  * "Heterogeneity means using…" -> "Using…"; other mentions become "____".
  */
-export function maskTerm(def, term) {
+const SMALL = '(?:of|and|the|for|to|in|on|a|an|&|over|with)';
+/**
+ * Acronym <-> expansion: "HSSI" also hides "High Speed Serial Interface", and
+ * "High Speed Serial Interface" also hides "HSSI". Returns case-sensitive regex sources.
+ */
+function acronymPatterns(term) {
+  const t = cleanLine(term), out = [];
+  const parts = new Set([t, t.replace(/\s*\([^)]*\)/g, '').trim()]);
+  for (const m of t.matchAll(/\(([^)]+)\)/g)) parts.add(m[1].trim());
+  for (const p of parts) {
+    // an acronym -> its spelled-out words, each starting with the next letter (capitalised), small words allowed between
+    const ac = p.replace(/[^A-Za-z]/g, '');
+    if (/^[A-Z][A-Za-z]{1,7}$/.test(p.replace(/[-/&]/g, '')) && (p.match(/[A-Z]/g) || []).length >= Math.max(2, ac.length - 1)) {
+      const letters = ac.split('').filter((c) => /[A-Z]/.test(c));
+      if (letters.length >= 2) out.push(letters.map((c) => `${c}[A-Za-z0-9]*`).join(`(?:[\\s-]+${SMALL})?[\\s/-]+`));
+    }
+    // spelled-out words -> their acronym
+    const words = p.split(/[\s/-]+/).filter((w) => /^[A-Za-z]/.test(w) && !new RegExp(`^${SMALL}$`, 'i').test(w));
+    if (words.length >= 2) {
+      const acr = words.map((w) => w[0].toUpperCase()).join('');
+      if (acr.length >= 3) out.push(`${acr}s?`);
+    }
+  }
+  return out;
+}
+
+export function maskTerm(def, term, light = false) {
   let d = cleanLine(def);
-  const pats = termPatterns(term);
+  const pats = termPatterns(term, light);
   if (!pats.length) return d;
-  const alt = pats.join('|');
+  const acro = acronymPatterns(term);
+  const alt = [...pats, ...acro].join('|');
   // Drop a leading "<term words…> is / are / means / refers to / describes / :" so the sentence starts with what it is.
   const lead = new RegExp(`^(?:(?:the|an?|this|these)\\s+)?(?:\\S+\\s+){0,4}?(?:${alt})(?:\\s*\\([^)]*\\))?(?:\\s+\\S+){0,3}?\\s*(?:is|are|was|were|means|refers to|describes|involves|occurs when|:|–|—)\\s+`, 'i');
   const m = d.match(lead);
   if (m && m[0].split(/\s+/).length <= 9) d = d.slice(m[0].length);
   // "A firewall filters…" -> "Filters…" (the term is the subject of a verb)
-  else d = d.replace(new RegExp(`^(?:(?:the|an?|this)\\s+)?(?:${alt})\\s+(?=[a-z]+s\\b)`, 'i'), '');
-  d = d.replace(new RegExp(`(^|[^A-Za-z0-9])(?:${alt})(?=$|[^A-Za-z0-9])`, 'gi'), '$1____');
+  else d = d.replace(new RegExp(`^(?:(?:the|an?|this)\\s+)?(?:${alt})\\s+(?!(?:that|which|who|whose|where|in|of|for|with|to|and|or|as|by|on|at|from|is|are)\\b)(?=[a-z]+\\b)`, 'i'), '');
+  d = d.replace(new RegExp(`(^|[^A-Za-z0-9])(?:${pats.join('|')})(?=$|[^A-Za-z0-9])`, 'gi'), '$1____');
+  if (acro.length) d = d.replace(new RegExp(`(^|[^A-Za-z0-9])(?:${acro.join('|')})(?=$|[^A-Za-z0-9])`, 'g'), '$1____');
   d = d.replace(/_{2,}(?:[\s-]+(?:of|the|and|an?)?\s*_{2,})+/gi, '____'); // "____ ____" -> one blank
+  d = d.replace(/\s*\(\s*_{2,}\s*\)/g, '').replace(/^(?:also |often )?(?:called|known as) _{2,},?\s*/i, ''); // drop "(____)" asides
   return d.charAt(0).toUpperCase() + d.slice(1);
 }
 
@@ -180,7 +212,19 @@ export function usableItem(it) {
   if ((def.match(/;/g) || []).length >= 2 || /[.:];|\.{3,}|…/.test(def)) return false;
   if (term.length > 80 || def.length < 10 || def.split(/\s+/).length < 3) return false;
   // Once the term is hidden, what's left has to still say something on its own.
-  return answerHoldsUp(def, maskTerm(def, term));
+  return answerFor(def, term) !== null;
+}
+
+/**
+ * The answer text for a card with its term hidden, or null if it can't be done cleanly.
+ * Tries hiding the term and its key words first; if that hollows the sentence out, hides just the full term.
+ */
+export function answerFor(def, term) {
+  for (const light of [false, true]) {
+    const m = maskTerm(def, term, light);
+    if (!revealsTerm(m, term, light) && answerHoldsUp(def, m)) return m;
+  }
+  return null;
 }
 
 const FRAGMENT_START = /^(in|at|on|of|for|by|to|with|from|as|than|and|or|but|also|only|most|more|very|mainly|usually|often|which|that|who|whose|where|when|while)\b/i;
@@ -188,15 +232,23 @@ const FRAGMENT_START = /^(in|at|on|of|for|by|to|with|from|as|than|and|or|but|als
  * A definition with its term hidden must still read as a real answer:
  * "Relational databases are in widest use today" -> "In widest use today" says nothing about what one IS, so the card sits out.
  */
+/** True if an answer still names its term, its acronym or its spelled-out form. */
+export function revealsTerm(answer, term, light = false) {
+  const a = String(answer);
+  const pats = termPatterns(term, light), acro = acronymPatterns(term);
+  if (pats.length && new RegExp(`(^|[^A-Za-z0-9])(?:${pats.join('|')})(?=$|[^A-Za-z0-9])`, 'i').test(a)) return true;
+  if (acro.length && new RegExp(`(^|[^A-Za-z0-9])(?:${acro.join('|')})(?=$|[^A-Za-z0-9])`).test(a)) return true;
+  return false;
+}
+
 export function answerHoldsUp(def, masked) {
   const words = (t) => t.replace(/_{2,}/g, ' ').split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w));
   const left = words(masked), before = words(cleanLine(def));
   const blanks = (masked.match(/_{2,}/g) || []).length;
-  if (blanks > 1) return false; // "TCP ____ ____ in order to…" is too hollowed out to read
+  if (blanks > 1) return false;
+  if (FRAGMENT_START.test(masked) && /^_/.test(masked) === false && left.length < 4) return false; // "TCP ____ ____ in order to…" is too hollowed out to read
   if (FRAGMENT_START.test(masked.replace(/^_{2,}\s*/, '')) && left.length < 10) return false;
   if (left.length < 3) return false;
-  // hiding the term ate most of the sentence
-  if (before.length - left.length >= 3 && left.length < 6) return false;
   if (blanks && left.length < 5) return false;
   return true;
 }
@@ -286,7 +338,7 @@ export function makeQuestion(save, recent = []) {
     mode: 'mc',
     ask: 'What does this mean?',
     prompt: item.term,
-    choices: choices.map((c) => asSentence(maskTerm(c.def, c.term))),
+    choices: choices.map((c) => asSentence(answerFor(c.def, c.term) ?? maskTerm(c.def, c.term))),
     correct: choices.indexOf(item),
     answerText: asSentence(item.def, 400),
     term: item.term,

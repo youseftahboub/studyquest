@@ -178,7 +178,7 @@ function slideText(s, label) {
 /** Text with digits, punctuation and spacing removed, for spotting repeated lines. */
 const skeleton = (l) => String(l).toLowerCase().replace(/[\d\W_]+/g, ' ').trim();
 
-const BOILER = /(\b\d+(st|nd|rd|th)?\s*ed(ition|\.)?\b|\b\d+e\b|\bedition\b|copyright|©|\(c\)\s*\d{4}|all rights reserved|\bcengage\b|\bpearson\b|mcgraw|wiley|o'reilly|\bslide\s*\d+|\bpage\s*\d+|\bchapter\s*\d+\b|\blecture\s*\d+\b|www\.|https?:\/\/|\.(com|edu|org)\b|confidential|proprietary)/i;
+const BOILER = /(\b\d+(st|nd|rd|th)?\s*ed(ition|\.)?\b|\b\d+e\b|\bedition\b|copyright|©|\(c\)\s*\d{4}|all rights reserved|\bcengage\b|\bpearson\b|mcgraw|wiley|o'reilly|\bslide\s*\d+|\bpage\s*\d+|\bchapter\s*\d+\b|\blecture\s*\d+\b|www\.|https?:\/\/|\.(com|edu|org)\b|\bconfidential\b(?!ity)|\bproprietary\b)/i;
 
 /** True for running headers/footers, book titles, page numbers and similar non-content lines. */
 export function isBoilerplate(line) {
