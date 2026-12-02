@@ -3,8 +3,8 @@ import './style.css';
 import WorldScene from './scenes/WorldScene.js';
 import BattleScene from './scenes/BattleScene.js';
 import { audio } from './audio.js';
-import { loadSettings, saveSlot, derivedStats } from './state.js';
-import { showTitle, showHud, hideHud, showMenu, showLibrary, showAddMaterial, updateHud, toast } from './ui.js';
+import { loadSettings, saveSlot, derivedStats, migrateSave } from './state.js';
+import { showTitle, showHud, hideHud, showMenu, showLibrary, showAddMaterial, updateHud, toast, releaseDpad } from './ui.js';
 
 class Boot extends Phaser.Scene {
   constructor() {
@@ -27,7 +27,7 @@ const app = {
   },
 
   startGame(save) {
-    this.save = save;
+    this.save = migrateSave(save);
     const st = derivedStats(save);
     if (save.hp <= 0 || save.hp > st.maxHp) save.hp = st.maxHp;
     document.getElementById('ui').querySelectorAll('.screen').forEach((n) => n.remove());
@@ -42,6 +42,7 @@ const app = {
     const world = this.game.scene.getScene('World');
     if (!world || !this.game.scene.isActive('World')) return;
     world.busy = true;
+    releaseDpad(this);
     world.player?.setVelocity(0);
     this.game.scene.pause('World');
     const close = () => {

@@ -81,11 +81,9 @@ function drawCharFrame(look, dir, frame) {
     p(11, 10 + ra, skin);
     // head
     p(4, 2, skin, 8, 6);
-    p(4, 7, skinDk, 8, 1);
     if (dir === 0) {
       p(6, 5, eye);
       p(9, 5, eye);
-      p(7, 6, skinDk, 2, 1);
     }
   } else {
     // draw facing right, mirror later for left
@@ -107,9 +105,7 @@ function drawCharFrame(look, dir, frame) {
     p(7 + swing, 8, shirtDk, 2, 2);
     p(7 + swing, 10, skin, 2, 1);
     p(5, 2, skin, 7, 6);
-    p(5, 7, skinDk, 7, 1);
     p(10, 5, eye);
-    p(11, 6, skinDk);
   }
 
   // hair
@@ -170,11 +166,14 @@ function drawCharFrame(look, dir, frame) {
   }
 
   if (dir === 1) {
-    // mirror right-facing art for left
+    // mirror right-facing art for left, pixel by pixel (canvas transforms can drop a column)
+    const src = ctx.getImageData(0, 0, 16, 16);
     const [m, mctx] = makeCanvas(16, 16);
-    mctx.translate(16, 0);
-    mctx.scale(-1, 1);
-    mctx.drawImage(c, 0, 0);
+    const dst = mctx.createImageData(16, 16);
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++)
+        for (let k = 0; k < 4; k++) dst.data[(y * 16 + (15 - x)) * 4 + k] = src.data[(y * 16 + x) * 4 + k];
+    mctx.putImageData(dst, 0, 0);
     return outline(m);
   }
   return outline(c);
@@ -501,3 +500,9 @@ export const NPC_LOOKS = {
   librarian: { skin: '#e0ac69', hairStyle: 'buzz', hair: '#d9d9d9', shirt: '#8854d0', pants: '#2c3e50', accessory: 'glasses' },
   sage: { skin: '#8d5524', hairStyle: 'ponytail', hair: '#d9d9d9', shirt: '#0fb9b1', pants: '#218c74', accessory: 'scarf' },
 };
+
+export const VILLAGER_LOOKS = [
+  { skin: '#f1c27d', hairStyle: 'long', hair: '#c0392b', shirt: '#20bf6b', pants: '#4b6584', accessory: 'none' },
+  { skin: '#5c3a21', hairStyle: 'short', hair: '#2b1d14', shirt: '#f7b731', pants: '#2d3436', accessory: 'headband' },
+  { skin: '#ffdbb5', hairStyle: 'spiky', hair: '#8e44ad', shirt: '#eb3b5a', pants: '#795548', accessory: 'glasses' },
+];

@@ -69,6 +69,7 @@ export function newSave(slot, name, look) {
     gold: 20,
     potions: 2,
     pos: null,
+    gear: { weapon: 0, armor: 0 },
     bossesDefeated: [],
     decks: [deck],
     activeDeckIds: [deck.id],
@@ -123,6 +124,29 @@ export function importSaveInto(slot, json) {
 
 export const MAX_LEVEL = 40;
 
+export const WEAPONS = [
+  { name: 'Wooden Ruler', atk: 0, cost: 0 },
+  { name: 'Bronze Quill-Sword', atk: 2, cost: 40 },
+  { name: 'Iron Sword', atk: 4, cost: 120 },
+  { name: 'Mythril Blade', atk: 7, cost: 300 },
+  { name: 'Valedictorian\u2019s Edge', atk: 11, cost: 650 },
+];
+export const ARMORS = [
+  { name: 'School Uniform', def: 0, cost: 0 },
+  { name: 'Leather Vest', def: 1, cost: 35 },
+  { name: 'Chain Mail', def: 3, cost: 110 },
+  { name: 'Scholar Plate', def: 5, cost: 280 },
+  { name: 'Dean\u2019s Aegis', def: 8, cost: 600 },
+];
+
+/** Fills in fields added after a save was created. */
+export function migrateSave(save) {
+  save.gear ??= { weapon: 0, armor: 0 };
+  save.alloc ??= { vit: 0, str: 0, def: 0, wis: 0 };
+  save.totals ??= { answered: 0, correct: 0, battlesWon: 0, bestStreak: 0, streak: 0 };
+  return save;
+}
+
 export function xpToNext(level) {
   return Math.round(25 + level * 12 + Math.pow(level, 1.6) * 3);
 }
@@ -132,8 +156,8 @@ export function derivedStats(save) {
   const a = save.alloc;
   return {
     maxHp: 24 + 4 * (lv - 1) + 5 * a.vit,
-    atk: 5 + Math.floor(1.5 * (lv - 1)) + 2 * a.str,
-    def: 2 + Math.floor(0.8 * (lv - 1)) + a.def,
+    atk: 5 + Math.floor(1.5 * (lv - 1)) + 2 * a.str + (WEAPONS[save.gear?.weapon || 0]?.atk || 0),
+    def: 2 + Math.floor(0.8 * (lv - 1)) + a.def + (ARMORS[save.gear?.armor || 0]?.def || 0),
     wis: a.wis,
   };
 }

@@ -1,13 +1,22 @@
 import Phaser from 'phaser';
-import { T, BLOCKING, ENEMY_TYPES, BOSS_TYPES } from '../art.js';
+import { T, BLOCKING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS } from '../art.js';
 import { audio } from '../audio.js';
-import { buildWorld, ZONES, GATES, NPCS, SPAWN, zoneAt, inTown, W, H } from '../world.js';
-import { buildStaticTextures, buildPlayerTexture } from '../textures.js';
+import { buildWorld, ZONES, GATES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H } from '../world.js';
+import { buildStaticTextures, buildPlayerTexture, buildCharTexture } from '../textures.js';
 import { activeItems, derivedStats } from '../state.js';
-import { dialog, toast, showZoneBanner, updateHud } from '../ui.js';
+import { dialog, toast, showZoneBanner, updateHud, showBuilding, showAddMaterial, showLibrary, showStory, releaseDpad, clearAllScreens } from '../ui.js';
 import { pick } from '../util.js';
 
 const TS = 16;
+const FLYERS = new Set(['bat', 'shadowbat', 'wraith', 'phantom']);
+const VILLAGER_LINES = [
+  'Short study sessions every day beat one giant cram session. Trust me, I tried both.',
+  'Explaining a topic out loud is one of the best ways to remember it. I explain things to my chickens.',
+  'Sleep is when your brain files away what you studied. Go to bed, hero!',
+  'I heard the castle in the south-east only opens for level 10 scholars.',
+  'The Quiz Bats near the pond get really fast at night. Or maybe I just get slower.',
+  'Getting a question wrong isn\u2019t failing. It\u2019s finding out what to review next.',
+];
 const SPEED = 82;
 const BOSS_LEVEL = [2, 5, 9, 13];
 const TIPS = [
@@ -56,10 +65,33 @@ export default class WorldScene extends Phaser.Scene {
       s.body.setSize(14, 14);
     }
     this.physics.add.collider(this.player, this.npcs, (_p, npc) => this.talk(npc.npc));
+    this.npcs.children.iterate((s) => {
+      s.nextLook = 0;
+      s.baseY = s.y;
+      // gentle idle bob (visual only; the static body stays put)
+      this.tweens.add({ targets: s, y: s.y - 1, duration: Phaser.Math.Between(500, 800), yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: Phaser.Math.Between(0, 600) });
+    });
+
+    // --- wandering townsfolk
+    this.villagers = this.physics.add.group();
+    VILLAGER_LOOKS.forEach((look, i) => {
+      buildCharTexture(this, `villager-${i}`, look);
+      const [tx, ty] = [[9, 33], [19, 34], [5, 34]][i];
+      const v = this.villagers.create(tx * TS + 8, ty * TS + 8, `villager-${i}`, 0).setDepth(9);
+      v.body.setSize(10, 7).setOffset(3, 8);
+      v.setPushable(false);
+      v.key = `villager-${i}`;
+      v.facing = 0;
+      v.nextMove = 0;
+    });
+    this.physics.add.collider(this.villagers, this.layer);
+    this.physics.add.collider(this.villagers, this.npcs);
+    this.physics.add.collider(this.player, this.villagers, (_p, v) => this.chat(v));
 
     // --- enemies & bosses
     this.enemies = this.physics.add.group();
-    this.physics.add.collider(this.enemies, this.layer);
+    // flying monsters glide over trees and water; walkers collide with the map
+    this.physics.add.collider(this.enemies, this.layer, null, (e) => !e.flying);
     this.physics.add.overlap(this.player, this.enemies, (_p, e) => this.encounter(e));
     for (const z of ZONES) for (let i = 0; i < (z.id === 0 ? 7 : 8); i++) this.spawnEnemy(z.id);
     this.bosses = this.physics.add.staticGroup();
@@ -92,23 +124,16 @@ export default class WorldScene extends Phaser.Scene {
     this.events.on('resume', () => { this.player.setVelocity(0); this.safeUntil = this.time.now + 600; });
 
     if (!save.seenIntro) {
-      this.time.delayedCall(400, async () => {
-        this.busy = true;
-        this.scene.pause();
-        await dialog(
-          `Welcome to Studyville, ${save.name}! Monsters here don't just fight — they quiz you. Answer correctly to strike; miss and they strike you.\n\n` +
-            `You start with a Cybersecurity deck. Tap 📚 (or visit Librarian Oz) to add your own Quizlet sets, PowerPoints or notes.`,
-          ['Let’s go!'],
-          { speaker: 'Sage Mira' }
-        );
-        save.seenIntro = true;
-        this.app.persist();
-        this.busy = false;
-        this.scene.resume();
-        this.openPendingFiles();
-      });
+      this.time.delayedCall(300, () => this.runIntro());
     } else {
       this.time.delayedCall(300, () => this.openPendingFiles());
+    }
+
+    // building signs
+    for (const b of BUILDINGS) {
+      this.add.text(b.door[0] * TS + 8, b.door[1] * TS - 9, b.sign, {
+        fontFamily: 'monospace', fontSize: '7px', fontStyle: 'bold', color: '#ffffff', stroke: '#1b1b2a', strokeThickness: 2,
+      }).setOrigin(0.5).setResolution(6).setDepth(30);
     }
   }
 
@@ -146,7 +171,10 @@ export default class WorldScene extends Phaser.Scene {
     e.setCollideWorldBounds(true);
     e.etype = type;
     e.zone = zoneId;
+    e.flying = FLYERS.has(type);
+    e.home = { x: e.x, y: e.y };
     e.nextMove = 0;
+    e.lastPos = { x: e.x, y: e.y, t: 0 };
   }
 
   placeBosses() {
@@ -193,6 +221,11 @@ export default class WorldScene extends Phaser.Scene {
   // ------------------------------------------------------------ events
 
   onBump(tile) {
+    if (tile?.index === T.DOOR) {
+      const b = BUILDINGS.find((b) => b.door[0] === tile.x && b.door[1] === tile.y);
+      if (b && this.player.body.blocked.up) this.enterBuilding(b);
+      return;
+    }
     if (tile?.index !== T.GATE) return;
     if (this.time.now < (this.gateMsgAt || 0)) return;
     this.gateMsgAt = this.time.now + 2500;
@@ -203,8 +236,70 @@ export default class WorldScene extends Phaser.Scene {
     }
   }
 
+  enterBuilding(b) {
+    if (this.busy || this.time.now < (this.doorAt || 0)) return;
+    this.busy = true;
+    this.player.setVelocity(0);
+    releaseDpad(this.app);
+    audio.sfxPlay('gate');
+    const exitPos = () => this.player.setPosition(b.door[0] * TS + 8, (b.door[1] + 1) * TS + 9);
+    const leave = (then) => {
+      clearAllScreens();
+      exitPos();
+      this.doorAt = this.time.now + 800;
+      this.safeUntil = this.time.now + 1200;
+      this.scene.resume();
+      this.cameras.main.fadeIn(200);
+      this.busy = false;
+      updateHud(this.app);
+      then?.();
+    };
+    const again = () => showBuilding(this.app, b, actions, () => leave());
+    const actions = {
+      add: () => showAddMaterial(this.app, again),
+      library: () => showLibrary(this.app, again),
+      practice: () => leave(() => this.time.delayedCall(250, () => this.startPractice())),
+    };
+    this.cameras.main.fadeOut(200, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      this.scene.pause();
+      this.cameras.main.resetFX();
+      again();
+    });
+  }
+
+  startPractice() {
+    if (!activeItems(this.app.save).length) return toast('Check a deck in the library first!');
+    this.startBattle({ type: 'slime', zone: 0, boss: false, practice: true, ref: null });
+  }
+
+  async runIntro() {
+    const save = this.app.save;
+    this.busy = true;
+    releaseDpad(this.app);
+    this.scene.pause();
+    await showStory(save.name);
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    const lines = [
+      `Welcome to Studyville, ${save.name}! I’m Sage Mira. ${touch ? 'Use the D-pad in the bottom-left corner to walk.' : 'Use the arrow keys or WASD to walk.'} Walk into people to talk, and into doors to go inside.`,
+      'Out past the village, monsters attack with questions from your study decks. Answer right and you strike. Answer wrong and they strike you, but you’ll see the right answer, so you learn either way.',
+      'Correct answers build Focus ◆. Spend it on abilities: you start with Attack, learn 💡 Hint at level 2, ✨ Brain Blast at level 3, and more as you grow.',
+      'Our buildings: the Clinic heals you for free, the Shop sells potions and gear, the Great Library keeps your decks, and my Training Hall has flashcards and practice battles.',
+      'You start with a Cybersecurity deck. To study your own classes, bring Quizlet sets, PowerPoints or PDFs to the Library, or tap 📚 anytime.',
+    ];
+    for (const l of lines) await dialog(l, ['Next ▶'], { speaker: 'Sage Mira' });
+    const c = await dialog('Want to try a practice battle first? You can’t lose anything.', ['Practice battle!', 'I’ll explore']);
+    save.seenIntro = true;
+    this.app.persist();
+    this.scene.resume();
+    this.busy = false;
+    if (c === 0) this.time.delayedCall(200, () => this.startPractice());
+    else this.openPendingFiles();
+  }
+
   async modal(fn) {
     this.busy = true;
+    releaseDpad(this.app);
     this.player.setVelocity(0);
     this.scene.pause();
     try {
@@ -275,6 +370,7 @@ export default class WorldScene extends Phaser.Scene {
 
   startBattle(info) {
     this.busy = true;
+    releaseDpad(this.app);
     this.pendingRef = info.ref;
     this.player.setVelocity(0);
     this.enemies.setVelocity(0, 0);
@@ -283,7 +379,7 @@ export default class WorldScene extends Phaser.Scene {
     this.cameras.main.flash(250, 255, 255, 255);
     this.time.delayedCall(260, () => {
       this.scene.sleep();
-      this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss });
+      this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss, practice: info.practice });
     });
   }
 
@@ -309,6 +405,10 @@ export default class WorldScene extends Phaser.Scene {
       // nudge the enemy away
       ref.setPosition(ref.x + (ref.x > this.player.x ? 24 : -24), ref.y);
     }
+    if (result.practice && !this.app.save.practiceDone) {
+      this.app.save.practiceDone = true;
+      this.time.delayedCall(300, () => this.modal(() => dialog('Nicely done! Real monsters roam outside the village. Gates open at levels 3, 6 and 10. Come back to the Clinic whenever you’re hurt.', ['Let’s go!'], { speaker: 'Sage Mira' })).then(() => this.openPendingFiles()));
+    }
     this.openGates(true);
     this.zoneId = -1;
     this.checkZone();
@@ -319,6 +419,52 @@ export default class WorldScene extends Phaser.Scene {
   refreshLook() {
     buildPlayerTexture(this, this.app.save.look);
     this.player.setTexture('player', this.facing * 3);
+  }
+
+  updateNpcs(time) {
+    const px = this.player.x, py = this.player.y;
+    const faceToward = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0);
+    this.npcs.children.iterate((s) => {
+      const dx = px - s.x, dy = py - s.baseY;
+      if (Math.hypot(dx, dy) < 40) {
+        s.setFrame(faceToward(dx, dy) * 3);
+      } else if (time > s.nextLook) {
+        s.nextLook = time + Phaser.Math.Between(1500, 4000);
+        s.setFrame(Phaser.Math.Between(0, 3) * 3);
+      }
+    });
+    this.villagers.children.iterate((v) => {
+      if (time > v.nextMove) {
+        v.nextMove = time + Phaser.Math.Between(1200, 3200);
+        if (Math.random() < 0.4) v.setVelocity(0);
+        else {
+          const dir = Phaser.Math.Between(0, 3);
+          const vel = [[0, 1], [-1, 0], [1, 0], [0, -1]][dir];
+          v.setVelocity(vel[0] * 28, vel[1] * 28);
+          v.facing = dir;
+        }
+      }
+      const [tx, ty] = this.tileAt(v.x + v.body.velocity.x * 0.3, v.y + v.body.velocity.y * 0.3);
+      if (!inTown(tx, ty) || v.body.blocked.none === false) {
+        v.setVelocity(0);
+        v.nextMove = Math.min(v.nextMove, time + 400);
+      }
+      if (v.body.velocity.length() > 1) v.anims.play(`${v.key}-walk-${v.facing}`, true);
+      else {
+        v.anims.stop();
+        const dx = px - v.x, dy = py - v.y;
+        v.setFrame((Math.hypot(dx, dy) < 32 ? faceToward(dx, dy) : v.facing) * 3);
+      }
+      v.setDepth(10 + v.y / 1000);
+    });
+  }
+
+  chat(v) {
+    if (this.busy || this.time.now < (this.talkAt || 0)) return;
+    this.talkAt = this.time.now + 900;
+    v.setVelocity(0);
+    this.villagerLine = ((this.villagerLine ?? Phaser.Math.Between(0, 5)) + 1) % VILLAGER_LINES.length;
+    this.modal(() => dialog(VILLAGER_LINES[this.villagerLine], ['Bye'], { speaker: 'Villager' }));
   }
 
   // ------------------------------------------------------------ loop
@@ -332,13 +478,14 @@ export default class WorldScene extends Phaser.Scene {
     if (k.UP.isDown || k.W.isDown) vy -= 1;
     if (k.DOWN.isDown || k.S.isDown) vy += 1;
 
-    const ptr = this.input.activePointer;
-    if (!vx && !vy && ptr.isDown) {
-      const dx = ptr.worldX - this.player.x, dy = ptr.worldY - this.player.y;
-      if (Math.hypot(dx, dy) > 6) {
-        if (Math.abs(dx) > 4) vx = Math.sign(dx) * Math.min(1, Math.abs(dx) / 16);
-        if (Math.abs(dy) > 4) vy = Math.sign(dy) * Math.min(1, Math.abs(dy) / 16);
-      }
+    const pad = this.app.dpad;
+    if (pad) {
+      if (pad.left) vx -= 1;
+      if (pad.right) vx += 1;
+      if (pad.up) vy -= 1;
+      if (pad.down) vy += 1;
+      vx = Math.max(-1, Math.min(1, vx));
+      vy = Math.max(-1, Math.min(1, vy));
     }
 
     const len = Math.hypot(vx, vy);
@@ -359,26 +506,56 @@ export default class WorldScene extends Phaser.Scene {
     const pz = zoneAt(ptx, pty);
     const safe = inTown(ptx, pty);
     this.enemies.children.iterate((e) => {
-      if (!e) return;
+      if (!e?.body) return;
       const [ex, ey] = this.tileAt(e.x, e.y);
-      if (zoneAt(ex, ey) !== e.zone || inTown(ex, ey)) {
-        e.setVelocity(-e.body.velocity.x || 20, -e.body.velocity.y || 20);
-        e.nextMove = time + 600;
-        return;
-      }
-      const d = Phaser.Math.Distance.Between(e.x, e.y, this.player.x, this.player.y);
-      if (!safe && pz === e.zone && d < 64 && time > this.safeUntil) {
-        this.physics.moveToObject(e, this.player, 38);
-      } else if (time > e.nextMove) {
-        e.nextMove = time + Phaser.Math.Between(900, 2200);
-        if (Math.random() < 0.35) e.setVelocity(0);
-        else {
-          const a = Math.random() * Math.PI * 2;
-          e.setVelocity(Math.cos(a) * 24, Math.sin(a) * 24);
+      const strayed = zoneAt(ex, ey) !== e.zone || inTown(ex, ey);
+
+      if (strayed) {
+        // head back home instead of bouncing at the border
+        this.physics.moveTo(e, e.home.x, e.home.y, 40);
+        e.returnUntil = time + 1200;
+        e.chaseCooldown = time + 2500;
+      } else if (time < (e.returnUntil || 0)) {
+        // finishing the trip home
+      } else {
+        const d = Phaser.Math.Distance.Between(e.x, e.y, this.player.x, this.player.y);
+        const canChase = !safe && pz === e.zone && d < 64 && time > this.safeUntil && time > (e.chaseCooldown || 0);
+        if (canChase && d < 7) {
+          e.setVelocity(0); // arrived: don't twitch on top of the player
+        } else if (canChase) {
+          this.physics.moveToObject(e, this.player, e.flying ? 42 : 36);
+        } else if (time > e.nextMove) {
+          e.nextMove = time + Phaser.Math.Between(900, 2200);
+          if (Math.random() < 0.3) e.setVelocity(0);
+          else {
+            const a = Math.random() * Math.PI * 2;
+            const sp = e.flying ? 30 : 24;
+            e.setVelocity(Math.cos(a) * sp, Math.sin(a) * sp);
+          }
         }
       }
-      e.setFlipX(e.body.velocity.x < 0);
+
+      // stuck check: moving but not getting anywhere -> pick a new way
+      if (time - e.lastPos.t > 700) {
+        const moved = Math.hypot(e.x - e.lastPos.x, e.y - e.lastPos.y);
+        const speed = e.body.velocity.length();
+        const nearPlayer = Phaser.Math.Distance.Between(e.x, e.y, this.player.x, this.player.y) < 12;
+        if (speed > 5 && moved < 2 && !nearPlayer) {
+          const b = e.body.blocked;
+          const a = Math.atan2(b.up ? 1 : b.down ? -1 : Math.random() - 0.5, b.left ? 1 : b.right ? -1 : Math.random() - 0.5);
+          e.setVelocity(Math.cos(a) * 26, Math.sin(a) * 26);
+          e.nextMove = time + 900;
+          e.chaseCooldown = time + 1500;
+          e.returnUntil = 0;
+        }
+        e.lastPos = { x: e.x, y: e.y, t: time };
+      }
+
+      if (Math.abs(e.body.velocity.x) > 3) e.setFlipX(e.body.velocity.x < 0);
+      e.setDepth(8 + e.y / 1000);
     });
+
+    this.updateNpcs(time);
 
     if (time > (this.zoneCheckAt || 0)) {
       this.zoneCheckAt = time + 250;

@@ -198,3 +198,59 @@ body.in-battle .hud-right, body.in-battle .hud-left { display: none; }
 .file-list small { color: var(--dim); flex: none; max-width: 55%; text-align: right; }
 .file-list small.err { color: #ff8a80; flex: 1; }
 .pv-deck { border-bottom: 1px dashed #45457a; padding-bottom: 6px; }
+.ab-bar { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 2px; }
+.ab-bar .ab { background: #3b2f6b; color: var(--text); border-color: #8c7ae6; box-shadow: 0 2px 0 #15152b; font-size: 12px; padding: 5px 9px; }
+.ab-bar .ab small, .b-choices small { color: var(--accent); font-weight: 700; }
+.b-choices button.struck { text-decoration: line-through; opacity: .3; }
+
+/* ---------- buildings */
+.building { background: linear-gradient(var(--wall) 0 64px, var(--panel) 64px); }
+.bld-scene { position: relative; height: 70px; margin: -18px -18px 8px; background:
+  linear-gradient(transparent 58px, rgba(0,0,0,.25) 58px),
+  repeating-linear-gradient(90deg, var(--floor) 0 22px, color-mix(in srgb, var(--floor) 85%, #000) 22px 24px);
+  border-bottom: 3px solid var(--ink); display: flex; align-items: flex-end; justify-content: center; gap: 18px; }
+.bld-scene canvas { image-rendering: pixelated; width: 64px; height: 64px; }
+.bld-icon { font-size: 34px; margin-bottom: 14px; filter: drop-shadow(2px 2px 0 rgba(0,0,0,.4)); }
+.speaker-line { font-size: 15px; line-height: 1.45; }
+.speaker-line b { color: var(--accent); }
+.bld-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.bld-actions.col { flex-direction: column; }
+.bld-actions.col button { text-align: left; }
+.bld-actions small { font-weight: 400; opacity: .8; }
+.shop-grid { display: flex; flex-direction: column; gap: 8px; }
+.shop-item { background: var(--panel2); border-radius: 6px; padding: 10px; font-size: 14px; }
+.shop-item small { color: var(--dim); display: block; }
+.shop-item .row { justify-content: flex-start; margin-top: 8px; }
+
+/* ---------- flashcards */
+.flashcard { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; width: 100%; min-height: 180px;
+  background: #fffaf0; color: var(--ink); border: 3px solid var(--ink); border-radius: 10px; box-shadow: 0 5px 0 #b58f3b; padding: 20px; font-size: 19px; line-height: 1.4; text-align: center; }
+.flashcard.flipped { background: #e8f8ef; }
+.fc-label { font: 700 11px var(--pixel); text-transform: uppercase; color: #8a7a5a; }
+
+/* ---------- abilities list */
+.ab-list { list-style: none; padding: 0; margin: 0; }
+.ab-list li { display: flex; gap: 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid #3d3d6b; font-size: 15px; }
+.ab-list li.locked { opacity: .5; }
+.ab-ic { font-size: 22px; width: 30px; text-align: center; }
+.ab-list small { color: var(--dim); }
+.ab-list li > span:nth-child(2) { flex: 1; }
+.ab-lv { color: var(--accent) !important; font-weight: 700; }
+
+/* ---------- story */
+.story-screen { flex-direction: column; gap: 20px; background: radial-gradient(ellipse at 50% 30%, #2d2d5a, #0e0e1a 75%); text-align: center; padding: 24px; }
+.story-art { font-size: 72px; filter: drop-shadow(4px 4px 0 #000); animation: float 2.4s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-8px); } }
+.story-text { max-width: 560px; font-size: 19px; line-height: 1.55; margin: 0; }
+.story-text.in { animation: rise .5s ease-out; }
+.story-btns { justify-content: center; }
+
+/* ---------- d-pad */
+.dpad { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); display: none;
+  grid-template: repeat(3, 54px) / repeat(3, 54px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.dpad button { font-size: 18px; padding: 0; background: rgba(38, 38, 70, .78); color: var(--text); border: 2px solid rgba(245,246,250,.7); box-shadow: none; border-radius: 10px; touch-action: none; }
+.dpad button.held { background: var(--accent); color: var(--ink); transform: scale(.94); }
+.dpad [data-d=up] { grid-area: 1 / 2; } .dpad [data-d=left] { grid-area: 2 / 1; } .dpad .dpad-mid { grid-area: 2 / 2; }
+.dpad [data-d=right] { grid-area: 2 / 3; } .dpad [data-d=down] { grid-area: 3 / 2; }
+@media (pointer: coarse) { .dpad { display: grid; } }
+body.in-battle .dpad { display: none !important; }

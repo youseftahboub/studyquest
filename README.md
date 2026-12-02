@@ -15,7 +15,11 @@ Answer correctly to strike back. Miss, and they hit you. The only way to level u
     - Without one, terms are pulled from `Term: definition` bullets and slide titles
   - **Notes → AI**: paste lecture notes or a study guide and get questions back
   - `.txt` / `.csv` / `.tsv` files with one `term, definition` per line
-- **Turn-based quiz combat**: multiple choice in both directions (term → definition and definition → term), typed answers once you know a card well, a timer, critical hits for fast answers, a Focus meter for the *Brain Blast* special, potions and running away
+- **Story intro and tutorial**: opening story pages, a guided walkthrough with Sage Mira, and a practice battle you can't lose
+- **Turn-based quiz combat**: short multiple-choice questions in both directions (term → definition and definition → term), a timer, critical hits for fast answers, potions and running away
+- **Abilities**: correct answers build Focus ◆, which you spend on abilities learned as you level: 💡 Hint, ✨ Brain Blast, 🛡 Mind Shield, 💚 Recall, ⏳ Time Warp, ⚔ Double Strike, 🔥 Scholar's Fury
+- **Town buildings you can enter**: Clinic (free healing), Item & Gear Shop (potions, weapon and armor upgrades), Great Library (decks), Training Hall (flashcard Study Hall, practice battles, how-to-play guide)
+- **Living town**: NPCs look around and turn to face you, and villagers wander the streets
 - **Spaced repetition**: each card moves through Leitner boxes, and cards you miss come back more often until you master them. Mastery is tracked per deck, and the Character screen lists your weak spots.
 - **RPG progression**: XP comes only from correct answers. Levels give stat points (Vitality, Strength, Guard, Wisdom).
   - Four zones gated by level: Meadow, Whisper Forest (Lv 3), Sunscorch Desert (Lv 6) and Exam Castle (Lv 10)
@@ -28,8 +32,8 @@ Answer correctly to strike back. Miss, and they hit you. The only way to level u
 
 | | Desktop | Phone |
 |---|---|---|
-| Move | Arrow keys / WASD | Hold your finger where you want to walk |
-| Talk to NPCs | Walk into them | Walk into them |
+| Move | Arrow keys / WASD | On-screen D-pad |
+| Talk / enter buildings | Walk into people and doors | Walk into people and doors |
 | Answer | Click, or keys `1`–`4` | Tap |
 | Menu / decks | ☰ / 📚 buttons | ☰ / 📚 buttons |
 
@@ -76,7 +80,6 @@ src/
 ## Roadmap ideas
 
 - Google Slides import and OCR for scanned PDFs
-- Study Hall mode (flashcards with no combat)
 - More zones, equipment and a shop that sells gear
 - Cloud sync between devices
 - Multiplayer study duels

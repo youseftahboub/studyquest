@@ -1,12 +1,13 @@
 // DOM menus layered over the game canvas.
-import { AVATAR_OPTIONS, DEFAULT_LOOK, drawCharacterPreview } from './art.js';
+import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview } from './art.js';
+import { ABILITIES } from './abilities.js';
 import { audio } from './audio.js';
 import {
   listSlots, newSave, saveSlot, deleteSlot, exportSave, importSaveInto, loadSlot,
-  derivedStats, xpToNext, deckMastery, saveSettings, SLOT_COUNT,
+  derivedStats, xpToNext, deckMastery, saveSettings, SLOT_COUNT, WEAPONS, ARMORS, activeItems,
 } from './state.js';
 import { parsePairsText, readStudyFile, fileToText, fileToItemsOffline, mergeItems, aiGenerate, testApiKey } from './decks.js';
-import { weakSpots } from './quiz.js';
+import { weakSpots, pickWeighted } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
 
 const $ui = () => document.getElementById('ui');
@@ -15,6 +16,10 @@ function h(html) {
   const t = document.createElement('template');
   t.innerHTML = html.trim();
   return t.content.firstElementChild;
+}
+
+export function clearAllScreens() {
+  clearScreens();
 }
 
 function clearScreens() {
@@ -296,6 +301,7 @@ export function showHud(app) {
     </div>
     <div class="hud-zone"></div>`;
   hud.hidden = false;
+  mountDpad(app);
   hud.querySelector('[data-act=menu]').onclick = () => { audio.sfxPlay('select'); app.openMenu(); };
   hud.querySelector('[data-act=decks]').onclick = () => { audio.sfxPlay('select'); app.openMenu('library'); };
   updateHud(app);
@@ -336,6 +342,8 @@ export function showMenu(app, onClose) {
       <h2>Menu</h2>
       <button data-act="library">📚 Study decks</button>
       <button data-act="char">🧍 Character & stats</button>
+      <button data-act="abilities">✨ Abilities</button>
+      <button data-act="howto">❓ How to play</button>
       <button data-act="look">🎨 Change look</button>
       <button data-act="settings">⚙ Settings</button>
       <button data-act="quit" class="ghost">💾 Save & quit to title</button>
@@ -348,6 +356,8 @@ export function showMenu(app, onClose) {
     if (act === 'close') { node.remove(); onClose(); }
     if (act === 'library') showLibrary(app, () => showMenu(app, onClose));
     if (act === 'char') showCharacter(app, () => showMenu(app, onClose));
+    if (act === 'abilities') showAbilities(app, () => showMenu(app, onClose));
+    if (act === 'howto') showHowToPlay(() => showMenu(app, onClose));
     if (act === 'look') showAvatarCreator(app, { existing: app.save, onDone: (look) => { if (look) { app.persist(); app.refreshPlayerLook(); } showMenu(app, onClose); } });
     if (act === 'settings') showSettings(app, () => showMenu(app, onClose));
     if (act === 'quit') { node.remove(); app.quitToTitle(); }
@@ -369,6 +379,7 @@ export function showCharacter(app, back) {
           <div>❤ Max HP <b>${st.maxHp}</b></div><div>⚔ Attack <b>${st.atk}</b></div>
           <div>🛡 Defense <b>${st.def}</b></div><div>🧠 Wisdom <b>${st.wis}</b></div>
         </div>
+        <p class="hint">🗡 ${esc(WEAPONS[s.gear?.weapon || 0].name)} · 🛡 ${esc(ARMORS[s.gear?.armor || 0].name)} — upgrade at the Shop.</p>
         ${s.statPoints ? `<p class="hint">You have <b>${s.statPoints}</b> stat point${s.statPoints > 1 ? 's' : ''} to spend:</p>
         <div class="alloc">
           <button data-a="vit">+ Vitality<br><small>+5 max HP</small></button>
@@ -707,4 +718,233 @@ export function showAddMaterial(app, back, initialFiles = null) {
   });
 
   $('[data-act=back]').addEventListener('click', back);
+}
+
+// --------------------------------------------------------------- buildings
+
+const INTERIOR = {
+  clinic: { icon: '🏥', floor: '#cfe9e4', wall: '#7fcbbd', who: 'Nurse Ada', greet: 'Welcome in! Rest here anytime, it’s free.' },
+  shop: { icon: '🛒', floor: '#d9b98b', wall: '#a0522d', who: 'Merchant Kip', greet: 'Potions, swords, armor — gold well spent is a battle well won!' },
+  library: { icon: '📚', floor: '#b39ddb', wall: '#5e35b1', who: 'Librarian Oz', greet: 'Every book here is one you brought me. Shall we add more?' },
+  hall: { icon: '🥋', floor: '#e0c097', wall: '#8d6e63', who: 'Sage Mira', greet: 'Sharpen your mind before you sharpen your sword.' },
+};
+
+/** Inside a town building. `actions` = { practice(), library(), add() } supplied by the world scene. */
+export function showBuilding(app, b, actions, onLeave) {
+  const s = app.save;
+  const inn = INTERIOR[b.id];
+  const render = () => {
+    const st = derivedStats(s);
+    let body = '';
+    if (b.id === 'clinic') {
+      body = `<p>HP: <b>${s.hp}/${st.maxHp}</b></p>
+        <div class="bld-actions"><button data-act="rest">🛏 Rest (free)</button></div>`;
+    } else if (b.id === 'shop') {
+      const w = WEAPONS[s.gear.weapon], nw = WEAPONS[s.gear.weapon + 1];
+      const a = ARMORS[s.gear.armor], na = ARMORS[s.gear.armor + 1];
+      body = `<p>Gold: <b>🪙 ${s.gold}</b> · Potions: <b>🧪 ${s.potions}</b></p>
+        <div class="shop-grid">
+          <div class="shop-item"><b>🧪 Potion</b><small>Heals half your HP in battle</small>
+            <div class="row"><button data-act="pot1" ${s.gold < 10 ? 'disabled' : ''}>Buy 1 · 10g</button><button data-act="pot5" ${s.gold < 45 ? 'disabled' : ''}>Buy 5 · 45g</button></div></div>
+          <div class="shop-item"><b>🗡 Weapon:</b> ${esc(w.name)} <small>+${w.atk} attack</small>
+            ${nw ? `<div class="row"><button data-act="weapon" ${s.gold < nw.cost ? 'disabled' : ''}>Upgrade to ${esc(nw.name)} (+${nw.atk}) · ${nw.cost}g</button></div>` : '<small>Best weapon owned!</small>'}</div>
+          <div class="shop-item"><b>🛡 Armor:</b> ${esc(a.name)} <small>+${a.def} defense</small>
+            ${na ? `<div class="row"><button data-act="armor" ${s.gold < na.cost ? 'disabled' : ''}>Upgrade to ${esc(na.name)} (+${na.def}) · ${na.cost}g</button></div>` : '<small>Best armor owned!</small>'}</div>
+        </div>`;
+    } else if (b.id === 'library') {
+      body = `<p>You have <b>${s.decks.length}</b> deck${s.decks.length === 1 ? '' : 's'} (${s.decks.reduce((n, d) => n + d.items.length, 0)} cards).</p>
+        <div class="bld-actions"><button data-act="add">＋ Add study material</button><button class="ghost" data-act="decks">📚 Manage decks</button></div>`;
+    } else if (b.id === 'hall') {
+      body = `<div class="bld-actions col">
+          <button data-act="study">🃏 Study Hall <small>— flashcards, no monsters</small></button>
+          <button data-act="practice">🎯 Practice battle <small>— nothing to lose</small></button>
+          <button data-act="abilities">✨ Your abilities</button>
+          <button class="ghost" data-act="howto">❓ How to play</button>
+        </div>`;
+    }
+    const node = mountScreen(h(`<div class="menu-screen dim">
+      <div class="panel wide building" style="--floor:${inn.floor};--wall:${inn.wall}">
+        <div class="bld-scene"><span class="bld-icon">${inn.icon}</span><canvas width="64" height="64"></canvas></div>
+        <h2>${esc(b.name)}</h2>
+        <p class="speaker-line"><b>${esc(inn.who)}:</b> ${esc(inn.greet)}</p>
+        ${body}
+        <div class="row"><button class="ghost" data-act="leave">🚪 Leave</button></div>
+      </div>
+    </div>`));
+    const look = NPC_LOOKS[{ clinic: 'healer', shop: 'shop', library: 'librarian', hall: 'sage' }[b.id]];
+    const cv = node.querySelector('canvas');
+    let f = 0;
+    const tick = setInterval(() => {
+      if (!cv.isConnected) return clearInterval(tick);
+      const ctx = cv.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, 64, 64);
+      ctx.drawImage(drawCharacterPreview(look, 0, [0, 0, 1, 0, 0, 2][f % 6], 4), 0, 0);
+      f++;
+    }, 300);
+    node.addEventListener('click', (e) => {
+      const act = e.target.closest('button')?.dataset.act;
+      if (!act) return;
+      const buy = (cost, fn) => { if (s.gold < cost) return toast('Not enough gold!'); s.gold -= cost; fn(); audio.sfxPlay('coin'); app.persist(); render(); };
+      if (act === 'leave') onLeave();
+      if (act === 'rest') { s.hp = derivedStats(s).maxHp; audio.sfxPlay('heal'); app.persist(); toast('You feel refreshed. HP fully restored!'); render(); }
+      if (act === 'pot1') buy(10, () => (s.potions += 1));
+      if (act === 'pot5') buy(45, () => (s.potions += 5));
+      if (act === 'weapon') { const n = WEAPONS[s.gear.weapon + 1]; buy(n.cost, () => s.gear.weapon++); toast(`Equipped ${n.name}!`); }
+      if (act === 'armor') { const n = ARMORS[s.gear.armor + 1]; buy(n.cost, () => s.gear.armor++); toast(`Equipped ${n.name}!`); }
+      if (act === 'add') actions.add();
+      if (act === 'decks') actions.library();
+      if (act === 'practice') actions.practice();
+      if (act === 'study') showStudyHall(app, render);
+      if (act === 'abilities') showAbilities(app, render);
+      if (act === 'howto') showHowToPlay(render);
+    });
+  };
+  render();
+}
+
+// --------------------------------------------------------------- study hall
+
+export function showStudyHall(app, back) {
+  const s = app.save;
+  const items = activeItems(s);
+  if (!items.length) { toast('Check a deck in the library first!'); return back(); }
+  let card = null, flipped = false, done = 0, knewCount = 0;
+  const recent = [];
+  const next = () => {
+    card = pickWeighted(s, items, recent);
+    recent.push(card.id);
+    if (recent.length > Math.min(5, items.length - 1)) recent.shift();
+    flipped = false;
+    render();
+  };
+  const render = () => {
+    const front = card.kind === 'pair' ? card.term : card.q;
+    const backTxt = card.kind === 'pair' ? card.def : `${card.choices[card.answer]}${card.explain ? ` — ${card.explain}` : ''}`;
+    const node = mountScreen(h(`<div class="menu-screen dim">
+      <div class="panel wide">
+        <h2>🃏 Study Hall</h2>
+        <p class="hint">Tap the card to flip it. Be honest: cards you don't know come back sooner, in here and in battle. ${done ? `(${knewCount}/${done} known this session)` : ''}</p>
+        <button class="flashcard ${flipped ? 'flipped' : ''}"><span class="fc-label">${flipped ? 'Answer' : card.kind === 'pair' ? 'Term' : 'Question'}</span><span class="fc-text">${esc(flipped ? backTxt : front)}</span></button>
+        <div class="row">${flipped ? `<button class="ghost" data-act="no">✗ Didn't know</button><button data-act="yes">✔ Knew it</button>` : '<button data-act="flip">Flip ↻</button>'}</div>
+        <div class="row"><button class="ghost" data-act="back">Done</button></div>
+      </div>
+    </div>`));
+    node.addEventListener('click', (e) => {
+      const act = e.target.closest('button')?.dataset.act || (e.target.closest('.flashcard') ? 'flip' : null);
+      if (act === 'flip') { flipped = !flipped; render(); }
+      if (act === 'yes' || act === 'no') {
+        const st = s.cardStats[card.id] || { box: 0, seen: 0, correct: 0, last: 0 };
+        st.seen++; st.last = Date.now();
+        if (act === 'yes') { st.correct++; st.box = Math.min(6, st.box + 1); knewCount++; } else st.box = 0;
+        s.cardStats[card.id] = st;
+        done++;
+        app.persist();
+        next();
+      }
+      if (act === 'back') back();
+    });
+  };
+  next();
+}
+
+export function showAbilities(app, back) {
+  const lv = app.save.level;
+  const node = mountScreen(h(`<div class="menu-screen dim">
+    <div class="panel wide">
+      <h2>✨ Abilities</h2>
+      <p class="hint">Every correct answer gives <b>1 Focus</b> (◆), or 2 for a fast answer. You can hold up to 5. A wrong answer costs 1.
+      💡 and ⏳ are used <b>while answering</b>; the rest are used on <b>your turn</b>.</p>
+      <ul class="ab-list">${ABILITIES.map((a) => `<li class="${a.level <= lv ? '' : 'locked'}">
+        <span class="ab-ic">${a.level <= lv ? a.icon : '🔒'}</span>
+        <span><b>${esc(a.name)}</b> ${a.cost ? `<small>${a.cost}◆</small>` : ''}<br><small>${esc(a.desc)}</small></span>
+        <small class="ab-lv">${a.level <= lv ? 'Learned' : `Lv ${a.level}`}</small></li>`).join('')}</ul>
+      <div class="row"><button data-act="back">Back</button></div>
+    </div>
+  </div>`));
+  node.querySelector('[data-act=back]').addEventListener('click', back);
+}
+
+// ---------------------------------------------------------------- how to play
+
+const HOWTO = [
+  ['🕹 Moving', 'Desktop: arrow keys or WASD. Phone: the D-pad in the bottom-left corner. Walk into people to talk and into doors to go inside.'],
+  ['⚔ Battles', 'Touch a monster to fight. It asks a multiple-choice question from your decks. Right answer: you get a turn to attack. Wrong answer: it hits you, and you see the correct answer so you learn it.'],
+  ['✨ Focus & abilities', 'Correct answers fill your Focus (◆). Spend it on abilities like 💡 Hint, ✨ Brain Blast and 🛡 Mind Shield. You learn new ones as you level up. Answer fast for critical hits and bonus Focus.'],
+  ['📚 Your decks', 'Monsters only ask about the decks you check. Add Quizlet sets, PowerPoints, PDFs or notes in the Great Library or with the 📚 button.'],
+  ['🏘 Town', 'Clinic: free healing. Shop: potions and gear upgrades. Library: your decks. Training Hall: flashcards, practice battles and this guide.'],
+  ['🔓 Progress', 'XP only comes from correct answers. Gates open at Lv 3, 6 and 10, and each land has a crowned guardian. Level-ups give 3 stat points to spend under Menu → Character.'],
+];
+
+export function showHowToPlay(back) {
+  const node = mountScreen(h(`<div class="menu-screen dim">
+    <div class="panel wide">
+      <h2>❓ How to play</h2>
+      ${HOWTO.map(([t, d]) => `<h3>${t}</h3><p class="hint" style="color:var(--text)">${d}</p>`).join('')}
+      <div class="row"><button data-act="back">Got it</button></div>
+    </div>
+  </div>`));
+  node.querySelector('[data-act=back]').addEventListener('click', back);
+}
+
+// ---------------------------------------------------------------- intro story
+
+const STORY = [
+  { art: '🏰', text: 'Long ago, the Kingdom of Studia was a land where every question had an answer, and every answer was remembered.' },
+  { art: '💀', text: 'Then the Lich King rose in the Exam Castle and scattered the kingdom’s knowledge to the winds. Forgotten facts turned into monsters.' },
+  { art: '🦇', text: 'Now slimes, bats and wraiths roam the land, and they won’t fight with claws. They fight with questions.' },
+  { art: '📖', text: 'Only a true scholar can defeat them, by actually learning. Bring your own notes, slides and flashcards, and turn them into power.' },
+  { art: '⚔', text: null },
+];
+
+/** Full-screen story pages. Resolves when finished or skipped. */
+export function showStory(name) {
+  return new Promise((resolve) => {
+    let i = 0;
+    const node = mountScreen(h(`<div class="story-screen"><div class="story-art"></div><p class="story-text"></p>
+      <div class="row story-btns"><button class="ghost small" data-act="skip">Skip intro</button><button data-act="next">Next ▶</button></div></div>`));
+    const show = () => {
+      const p = STORY[i];
+      node.querySelector('.story-art').textContent = p.art;
+      const t = node.querySelector('.story-text');
+      t.textContent = p.text ?? `Your journey begins in the village of Studyville, ${name}. Good luck, scholar.`;
+      t.classList.remove('in');
+      void t.offsetWidth;
+      t.classList.add('in');
+      node.querySelector('[data-act=next]').textContent = i === STORY.length - 1 ? 'Begin ▶' : 'Next ▶';
+    };
+    node.addEventListener('click', (e) => {
+      const act = e.target.closest('button')?.dataset.act;
+      if (act === 'next' && ++i < STORY.length) return show();
+      if (act === 'next' || act === 'skip') { node.remove(); resolve(act === 'skip'); }
+    });
+    show();
+  });
+}
+
+// --------------------------------------------------------------------- D-pad
+
+/** On-screen D-pad for touch screens. Writes held directions into app.dpad. */
+export function mountDpad(app) {
+  app.dpad = { up: false, down: false, left: false, right: false };
+  const hud = document.getElementById('hud');
+  if (hud.querySelector('.dpad')) return;
+  const pad = h(`<div class="dpad" aria-label="Movement">
+    <button data-d="up" aria-label="Up">▲</button><button data-d="left" aria-label="Left">◀</button>
+    <span class="dpad-mid"></span>
+    <button data-d="right" aria-label="Right">▶</button><button data-d="down" aria-label="Down">▼</button></div>`);
+  hud.appendChild(pad);
+  const set = (d, v, btn) => { app.dpad[d] = v; btn.classList.toggle('held', v); };
+  pad.querySelectorAll('button').forEach((b) => {
+    const d = b.dataset.d;
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); set(d, true, b); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => set(d, false, b));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
+}
+
+export function releaseDpad(app) {
+  if (!app.dpad) return;
+  for (const k of Object.keys(app.dpad)) app.dpad[k] = false;
+  document.querySelectorAll('.dpad .held').forEach((b) => b.classList.remove('held'));
 }
