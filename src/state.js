@@ -2,6 +2,7 @@
 import { DEFAULT_LOOK } from './art.js';
 import { SAMPLE_DECK } from './sampleDeck.js';
 import { uid } from './util.js';
+import { hasBuff } from './items.js';
 
 export const SLOT_COUNT = 3;
 const SLOT_KEY = (n) => `studyquest.slot.${n}`;
@@ -70,6 +71,8 @@ export function newSave(slot, name, look) {
     potions: 2,
     pos: null,
     gear: { weapon: 0, armor: 0 },
+    materials: {},
+    trinkets: [],
     gatesOpened: [],
     bossesDefeated: [],
     decks: [deck],
@@ -175,6 +178,9 @@ export function migrateSave(save) {
     save.balance = 2;
   }
   save.gatesOpened ??= [];
+  save.materials ??= {};
+  save.trinkets ??= [];
+  save.look.accColor ??= '#e74c3c';
   save.hp = Math.min(save.hp, derivedStats(save).maxHp);
   return save;
 }
@@ -215,7 +221,7 @@ export function derivedStats(save) {
     ...raw,
     atk: Math.min(raw.atk, caps.atk),
     def: Math.min(raw.def, caps.def),
-    maxHp: Math.min(raw.maxHp, caps.maxHp),
+    maxHp: Math.min(raw.maxHp, caps.maxHp + (hasBuff(save, 'crown') ? 6 : 0)),
     capped,
   };
 }
@@ -224,7 +230,7 @@ function rawStats(save) {
   const lv = save.level;
   const a = save.alloc;
   return {
-    maxHp: 24 + 3 * (lv - 1) + 4 * a.vit,
+    maxHp: 24 + 3 * (lv - 1) + 4 * a.vit + (hasBuff(save, 'crown') ? 6 : 0),
     atk: 5 + (lv - 1) + a.str + (WEAPONS[save.gear?.weapon || 0]?.atk || 0),
     def: 2 + Math.floor(0.6 * (lv - 1)) + Math.floor(a.def * 0.75) + (ARMORS[save.gear?.armor || 0]?.def || 0),
     wis: a.wis,
@@ -233,7 +239,7 @@ function rawStats(save) {
 
 /** Adds XP (boosted by WIS) and returns how many levels were gained. Stops at the area's level cap. */
 export function gainXp(save, amount) {
-  const boosted = Math.round(amount * (1 + 0.05 * save.alloc.wis));
+  const boosted = Math.round(amount * (1 + 0.05 * save.alloc.wis + (hasBuff(save, 'amulet') ? 0.1 : 0)));
   const cap = Math.min(MAX_LEVEL, areaCaps(save)?.level ?? MAX_LEVEL);
   save.xp += boosted;
   let levels = 0;

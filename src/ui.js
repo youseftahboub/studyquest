@@ -1,6 +1,7 @@
 // DOM menus layered over the game canvas.
 import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview } from './art.js';
 import { ABILITIES } from './abilities.js';
+import { MATERIALS, TRINKETS, WEAPON_RECIPES, ARMOR_RECIPES, canAfford, pay, recipeChips } from './items.js';
 import { audio } from './audio.js';
 import {
   listSlots, newSave, saveSlot, deleteSlot, exportSave, canDownload, importSaveInto, loadSlot,
@@ -49,14 +50,23 @@ export function toast(msg, ms = 2600) {
 }
 
 /** Bottom dialog box. Resolves with the chosen option index (or 0 when there are no options). */
+const SPEAKER_LOOKS = { 'Nurse Ada': 'healer', 'Merchant Kip': 'shop', 'Librarian Oz': 'librarian', 'Sage Mira': 'sage' };
+
 export function dialog(text, options = ['OK'], { speaker = '' } = {}) {
   return new Promise((resolve) => {
-    const node = h(`<div class="dialog panel">
+    const look = NPC_LOOKS[SPEAKER_LOOKS[speaker]];
+    const node = h(`<div class="dialog panel ${look ? 'has-face' : ''}">
+      ${look ? '<canvas class="dialog-face" width="48" height="48"></canvas>' : ''}
       ${speaker ? `<div class="speaker">${esc(speaker)}</div>` : ''}
       <div class="dialog-text">${esc(text).replace(/\n/g, '<br>')}</div>
       <div class="dialog-opts">${options.map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join('')}</div>
     </div>`);
     document.getElementById('dialogs').appendChild(node);
+    if (look) {
+      const ctx = node.querySelector('.dialog-face').getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(drawCharacterPreview(look, 0, 0, 3), 0, 0, 48, 48, 0, 0, 48, 48);
+    }
     node.querySelectorAll('button').forEach((b) =>
       b.addEventListener('click', () => {
         audio.sfxPlay('select');
@@ -234,10 +244,11 @@ function showBackup(app, n, save) {
 
 // ------------------------------------------------------------------ avatar
 
-const LABELS = { skin: 'Skin', hairStyle: 'Hair', hair: 'Hair color', shirt: 'Shirt', pants: 'Pants', accessory: 'Extra' };
+const LABELS = { skin: 'Skin', hairStyle: 'Hair', hair: 'Hair color', shirt: 'Shirt', pants: 'Pants', accessory: 'Extra', accColor: 'Extra color' };
 
 export function showAvatarCreator(app, { slot, existing = null, onDone = null }) {
-  const look = { ...(existing?.look || DEFAULT_LOOK) };
+  const look = { ...DEFAULT_LOOK, ...(existing?.look || {}) };
+  const owned = existing?.trinkets || [];
   const node = mountScreen(h(`<div class="menu-screen">
     <div class="panel wide avatar">
       <h2>${existing ? 'Edit your look' : 'Create your hero'}</h2>
@@ -255,10 +266,15 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
   for (const key of Object.keys(AVATAR_OPTIONS)) {
     const row = h(`<div class="opt-row"><span>${LABELS[key]}</span><div class="opt-vals"></div></div>`);
     const vals = row.querySelector('.opt-vals');
-    AVATAR_OPTIONS[key].forEach((v) => {
+    const values = key === 'accessory' ? [...AVATAR_OPTIONS.accessory, ...Object.keys(TRINKETS)] : AVATAR_OPTIONS[key];
+    values.forEach((v) => {
       const isColor = v.startsWith('#');
-      const b = h(`<button class="opt ${isColor ? 'swatch' : 'word'}" ${isColor ? `style="background:${v}"` : ''} title="${v}">${isColor ? '' : esc(v)}</button>`);
-      b.addEventListener('click', () => { look[key] = v; render(); });
+      const trinket = TRINKETS[v];
+      const locked = trinket && !owned.includes(v);
+      const label = trinket ? `${locked ? '🔒 ' : '✨ '}${v}` : v;
+      const title = trinket ? `${trinket.name}: ${trinket.buff}${locked ? ` (forge it at the Shop after defeating ${trinket.from})` : ''}` : v;
+      const b = h(`<button class="opt ${isColor ? 'swatch' : 'word'} ${trinket ? 'trinket' : ''}" ${isColor ? `style="background:${v}"` : ''} title="${esc(title)}" ${locked ? 'disabled' : ''}>${isColor ? '' : esc(label)}</button>`);
+      b.addEventListener('click', () => { look[key] = v; render(); if (trinket) toast(`${trinket.name}: ${trinket.buff}`); });
       b.dataset.key = key;
       b.dataset.val = v;
       vals.appendChild(b);
@@ -278,6 +294,7 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
   node.querySelectorAll('[data-rot]').forEach((b) => b.addEventListener('click', () => { dir = (dir + (b.dataset.rot === '1' ? 1 : 3)) % 4; render(); }));
   node.querySelector('[data-act=random]').addEventListener('click', () => {
     for (const k of Object.keys(AVATAR_OPTIONS)) look[k] = AVATAR_OPTIONS[k][Math.floor(Math.random() * AVATAR_OPTIONS[k].length)];
+    if (TRINKETS[existing?.look?.accessory]) look.accessory = existing.look.accessory; // keep an equipped guardian accessory
     render();
   });
   node.querySelector('[data-act=back]').addEventListener('click', () => (onDone ? onDone(null) : showSlots(app)));
@@ -296,6 +313,7 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
 export function showHud(app) {
   let hud = document.getElementById('hud');
   hud.innerHTML = `<div class="hud-left panel">
+      <canvas class="hud-face" width="32" height="32"></canvas>
       <div class="hud-name"></div>
       <div class="bar hp"><i></i><span></span></div>
       <div class="bar xp"><i></i><span></span></div>
@@ -305,10 +323,12 @@ export function showHud(app) {
       <button class="hud-btn" data-act="decks" title="Study decks">📚</button>
       <button class="hud-btn" data-act="menu" title="Menu">☰</button>
     </div>
-    <div class="hud-zone"></div>`;
+    <div class="hud-zone"></div>
+    <button class="minimap panel" title="Open map" aria-label="Open map"><canvas width="128" height="96"></canvas><span>🗺 Map</span></button>`;
   hud.hidden = false;
   mountDpad(app);
   hud.querySelector('[data-act=menu]').onclick = () => { audio.sfxPlay('select'); app.openMenu(); };
+  hud.querySelector('.minimap').onclick = () => { audio.sfxPlay('select'); app.openMap(); };
   hud.querySelector('[data-act=decks]').onclick = () => { audio.sfxPlay('select'); app.openMenu('library'); };
   updateHud(app);
 }
@@ -331,6 +351,15 @@ export function updateHud(app) {
   hud.querySelector('.xp span').textContent = atCap ? `MAX for area · beat ${areaCaps(s).boss}` : `XP ${s.xp}/${need}`;
   if (atCap) hud.querySelector('.xp i').style.width = '100%';
   hud.querySelector('.hud-gold').textContent = `🪙 ${s.gold}  🧪 ${s.potions}`;
+  const face = hud.querySelector('.hud-face');
+  const lookKey = JSON.stringify(s.look);
+  if (face && face.dataset.look !== lookKey) {
+    face.dataset.look = lookKey;
+    const fctx = face.getContext('2d');
+    fctx.imageSmoothingEnabled = false;
+    fctx.clearRect(0, 0, 32, 32);
+    fctx.drawImage(drawCharacterPreview(s.look, 0, 0, 2), 0, 0, 32, 32, 0, 0, 32, 32); // head and shoulders
+  }
 }
 
 export function showZoneBanner(name) {
@@ -390,7 +419,10 @@ export function showCharacter(app, back) {
         ${(() => { const c = areaCaps(s); if (!c) return '<p class="hint">🏆 All guardians defeated: no stat limits.</p>';
           const m = (k, lbl) => `${lbl} ${c[k]}${st.capped[k] ? ' <b class="cap">MAX</b>' : ''}`;
           return `<p class="hint area-caps">📏 <b>${esc(c.area)} limits:</b> Lv ${c.level}${s.level >= c.level ? ' <b class="cap">MAX</b>' : ''} · ${m('atk', 'ATK')} · ${m('def', 'DEF')} · ${m('maxHp', 'HP')}<br>Defeat <b>${esc(c.boss)}</b> to raise them.</p>`; })()}
-        <p class="hint">🗡 ${esc(WEAPONS[s.gear?.weapon || 0].name)} · 🛡 ${esc(ARMORS[s.gear?.armor || 0].name)} — upgrade at the Shop.</p>
+        ${(() => { const t = TRINKETS[s.look.accessory]; return t && s.trinkets.includes(s.look.accessory) ? `<p class="hint">✨ Wearing <b>${esc(t.name)}</b>: ${esc(t.buff)}</p>` : ''; })()}
+        <h3>🎒 Materials</h3>
+        <div class="chips">${Object.entries(MATERIALS).filter(([m]) => (s.materials?.[m] || 0) > 0).map(([m, d]) => `<span class="chip">${d.icon} ${esc(d.name)} ×${s.materials[m]}</span>`).join('') || '<span class="hint">None yet. Monsters drop materials when you beat them.</span>'}</div>
+        <p class="hint">🗡 ${esc(WEAPONS[s.gear?.weapon || 0].name)} · 🛡 ${esc(ARMORS[s.gear?.armor || 0].name)} — forge upgrades at the Shop.</p>
         ${s.statPoints ? `<p class="hint">You have <b>${s.statPoints}</b> stat point${s.statPoints > 1 ? 's' : ''} to spend:</p>
         <div class="alloc">
           <button data-a="vit">+ Vitality<br><small>+4 max HP</small></button>
@@ -882,7 +914,7 @@ export function showAddMaterial(app, back, initialFiles = null) {
 
 const INTERIOR = {
   clinic: { icon: '🏥', floor: '#cfe9e4', wall: '#7fcbbd', who: 'Nurse Ada', greet: 'Welcome in! Rest here anytime, it’s free.' },
-  shop: { icon: '🛒', floor: '#d9b98b', wall: '#a0522d', who: 'Merchant Kip', greet: 'Potions, swords, armor — gold well spent is a battle well won!' },
+  shop: { icon: '🛒', floor: '#d9b98b', wall: '#a0522d', who: 'Merchant Kip', greet: 'Potions and the forge! Bring me gold and monster materials, and I\u2019ll make you something sharp.' },
   library: { icon: '📚', floor: '#b39ddb', wall: '#5e35b1', who: 'Librarian Oz', greet: 'Every book here is one you brought me. Shall we add more?' },
   hall: { icon: '🥋', floor: '#e0c097', wall: '#8d6e63', who: 'Sage Mira', greet: 'Sharpen your mind before you sharpen your sword.' },
 };
@@ -898,16 +930,32 @@ export function showBuilding(app, b, actions, onLeave) {
       body = `<p>HP: <b>${s.hp}/${st.maxHp}</b></p>
         <div class="bld-actions"><button data-act="rest">🛏 Rest (free)</button></div>`;
     } else if (b.id === 'shop') {
-      const w = WEAPONS[s.gear.weapon], nw = WEAPONS[s.gear.weapon + 1];
-      const a = ARMORS[s.gear.armor], na = ARMORS[s.gear.armor + 1];
+      const w = WEAPONS[s.gear.weapon], nw = WEAPONS[s.gear.weapon + 1], wr = WEAPON_RECIPES[s.gear.weapon + 1];
+      const a = ARMORS[s.gear.armor], na = ARMORS[s.gear.armor + 1], ar = ARMOR_RECIPES[s.gear.armor + 1];
+      const trink = Object.entries(TRINKETS).map(([id, t]) => {
+        const owned = s.trinkets.includes(id);
+        const coreId = Object.keys(t.recipe.mats).find((m) => MATERIALS[m].core);
+        const known = owned || (s.materials[coreId] || 0) > 0;
+        return `<div class="forge-row ${owned ? 'owned' : ''}"><div><b>${known ? '' : '🔒 '}${esc(t.name)}</b> <small>${esc(t.buff)}</small>
+          ${owned ? '<div class="chips"><span class="chip ok">Owned · equip it in Menu → Change look</span></div>'
+            : known ? `<div class="chips">${recipeChips(s, t.recipe, esc)}</div>`
+            : `<div class="chips"><span class="chip">Defeat ${esc(t.from)} to find its core</span></div>`}</div>
+          ${owned || !known ? '' : `<button data-act="trinket" data-id="${id}" ${canAfford(s, t.recipe) ? '' : 'disabled'}>Forge</button>`}</div>`;
+      }).join('');
       body = `<p>Gold: <b>🪙 ${s.gold}</b> · Potions: <b>🧪 ${s.potions}</b></p>
         <div class="shop-grid">
           <div class="shop-item"><b>🧪 Potion</b><small>Heals half your HP in battle</small>
             <div class="row"><button data-act="pot1" ${s.gold < 10 ? 'disabled' : ''}>Buy 1 · 10g</button><button data-act="pot5" ${s.gold < 45 ? 'disabled' : ''}>Buy 5 · 45g</button></div></div>
-          <div class="shop-item"><b>🗡 Weapon:</b> ${esc(w.name)} <small>+${w.atk} attack</small>
-            ${nw ? `<div class="row"><button data-act="weapon" ${s.gold < nw.cost ? 'disabled' : ''}>Upgrade to ${esc(nw.name)} (+${nw.atk}) · ${nw.cost}g</button></div>` : '<small>Best weapon owned!</small>'}</div>
-          <div class="shop-item"><b>🛡 Armor:</b> ${esc(a.name)} <small>+${a.def} defense</small>
-            ${na ? `<div class="row"><button data-act="armor" ${s.gold < na.cost ? 'disabled' : ''}>Upgrade to ${esc(na.name)} (+${na.def}) · ${na.cost}g</button></div>` : '<small>Best armor owned!</small>'}</div>
+          <h3>⚒ Forge</h3>
+          <p class="hint">Upgrades need gold <b>and</b> materials. Monsters drop their area's materials; guardians drop rare cores.</p>
+          <div class="forge-row"><div><b>🗡 ${esc(w.name)}</b> <small>+${w.atk} attack</small>
+            ${nw ? `<div class="next">Next: <b>${esc(nw.name)}</b> (+${nw.atk})</div><div class="chips">${recipeChips(s, wr, esc)}</div>` : '<div class="chips"><span class="chip ok">Best weapon owned!</span></div>'}</div>
+            ${nw ? `<button data-act="weapon" ${canAfford(s, wr) ? '' : 'disabled'}>Forge</button>` : ''}</div>
+          <div class="forge-row"><div><b>🛡 ${esc(a.name)}</b> <small>+${a.def} defense</small>
+            ${na ? `<div class="next">Next: <b>${esc(na.name)}</b> (+${na.def})</div><div class="chips">${recipeChips(s, ar, esc)}</div>` : '<div class="chips"><span class="chip ok">Best armor owned!</span></div>'}</div>
+            ${na ? `<button data-act="armor" ${canAfford(s, ar) ? '' : 'disabled'}>Forge</button>` : ''}</div>
+          <h3>✨ Guardian accessories</h3>
+          ${trink}
         </div>`;
     } else if (b.id === 'library') {
       body = `<p>You have <b>${s.decks.length}</b> deck${s.decks.length === 1 ? '' : 's'} (${s.decks.reduce((n, d) => n + d.items.length, 0)} cards).</p>
@@ -948,8 +996,16 @@ export function showBuilding(app, b, actions, onLeave) {
       if (act === 'rest') { s.hp = derivedStats(s).maxHp; audio.sfxPlay('heal'); app.persist(); toast('You feel refreshed. HP fully restored!'); render(); }
       if (act === 'pot1') buy(10, () => (s.potions += 1));
       if (act === 'pot5') buy(45, () => (s.potions += 5));
-      if (act === 'weapon') { const n = WEAPONS[s.gear.weapon + 1]; buy(n.cost, () => s.gear.weapon++); toast(`Equipped ${n.name}!`); }
-      if (act === 'armor') { const n = ARMORS[s.gear.armor + 1]; buy(n.cost, () => s.gear.armor++); toast(`Equipped ${n.name}!`); }
+      const forge = (recipe, fn, msg) => {
+        if (!canAfford(s, recipe)) return toast('You need more gold or materials for that.');
+        pay(s, recipe); fn(); audio.sfxPlay('levelup'); app.persist(); toast(msg, 3500); render();
+      };
+      if (act === 'weapon') { const n = WEAPONS[s.gear.weapon + 1]; forge(WEAPON_RECIPES[s.gear.weapon + 1], () => s.gear.weapon++, `⚒ Forged and equipped ${n.name}!`); }
+      if (act === 'armor') { const n = ARMORS[s.gear.armor + 1]; forge(ARMOR_RECIPES[s.gear.armor + 1], () => s.gear.armor++, `⚒ Forged and equipped ${n.name}!`); }
+      if (act === 'trinket') {
+        const id = e.target.closest('button').dataset.id, t = TRINKETS[id];
+        forge(t.recipe, () => s.trinkets.push(id), `✨ Forged the ${t.name}! Equip it in Menu → Change look.`);
+      }
       if (act === 'add') actions.add();
       if (act === 'decks') actions.library();
       if (act === 'practice') actions.practice();
@@ -1137,4 +1193,21 @@ export function wipe(mode) {
   void el.offsetWidth;
   el.className = mode;
   return new Promise((r) => setTimeout(() => { if (mode === 'out') el.className = ''; r(); }, mode === 'in' ? 520 : 560));
+}
+
+
+// ---------------------------------------------------------------- full map
+
+export function showMap(app, draw, onClose) {
+  const node = mountScreen(h(`<div class="menu-screen dim">
+    <div class="panel wide map-panel">
+      <h2>🗺 Map of Studia</h2>
+      <div class="map-wrap"><canvas width="512" height="384"></canvas></div>
+      <div class="map-legend"><span><i class="dot you"></i> You</span><span>👑 Guardian</span><span>✔ Defeated</span><span>⛩ Open gate</span><span>🔒 Locked</span><span>🏥🛒📚🥋 Town</span></div>
+      <p class="hint">Grey areas are locked. Reach the level on their gate to open them.</p>
+      <div class="row"><button data-act="close">Close</button></div>
+    </div>
+  </div>`));
+  draw(node.querySelector('canvas'));
+  node.querySelector('[data-act=close]').addEventListener('click', () => { node.remove(); onClose(); });
 }

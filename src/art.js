@@ -38,6 +38,7 @@ export const AVATAR_OPTIONS = {
   shirt: ['#3867d6', '#eb3b5a', '#20bf6b', '#f7b731', '#8854d0', '#0fb9b1', '#fa8231', '#4b6584', '#f5f6fa', '#2d3436'],
   pants: ['#2d3436', '#4b6584', '#795548', '#2c3e50', '#6d214f', '#218c74'],
   accessory: ['none', 'glasses', 'headband', 'scarf'],
+  accColor: ['#e74c3c', '#e84393', '#f39c12', '#f1c40f', '#2ecc71', '#1abc9c', '#3498db', '#9b59b6', '#ecf0f1', '#2d3436'],
 };
 
 export const DEFAULT_LOOK = {
@@ -47,6 +48,7 @@ export const DEFAULT_LOOK = {
   shirt: AVATAR_OPTIONS.shirt[0],
   pants: AVATAR_OPTIONS.pants[0],
   accessory: 'none',
+  accColor: '#e74c3c',
 };
 
 // Characters are 16x24. Each direction has CHAR_FRAMES frames:
@@ -215,15 +217,33 @@ function drawCharFrame(look, dir, frame) {
       if (!blink) p(10, hy + 6, eye, 1, 2); else p(10, hy + 7, eye);
     }
   } else if (acc === 'headband') {
-    const red = '#e74c3c';
+    const red = look.accColor || '#e74c3c';
     if (view === 'front') p(4, hy + 4, red, 8, 1);
     else if (view === 'back') { p(4, hy + 4, red, 8, 1); p(10, hy + 5, red, 2, 2); }
     else { p(5, hy + 4, red, 7, 1); p(4, hy + 5, red, 1, 2); }
   } else if (acc === 'scarf') {
-    const pink = '#e84393', pinkSh = '#b83275';
+    const pink = look.accColor || '#e84393', pinkSh = shade(pink, -0.25);
     if (view === 'front') { p(5, U(12), pink, 6, 1); p(9, U(13), pinkSh, 1, 3); }
     else if (view === 'back') p(4, U(12), pink, 8, 1);
     else { p(6, U(12), pink, 5, 1); p(5, U(13), pinkSh, 1, 3); }
+  } else if (acc === 'crown') {
+    const g = '#f1c40f', gs = '#c79a00';
+    if (side) { p(6, hy + 1, g, 5, 1); p(6, hy, g); p(8, hy, g); p(10, hy, g); p(8, hy + 1, '#e74c3c'); }
+    else { p(5, hy + 1, g, 6, 1); p(5, hy, g); p(7, hy, g, 2, 1); p(10, hy, g); p(10, hy + 1, gs); if (view === 'front') p(7, hy + 1, '#e74c3c', 2, 1); }
+  } else if (acc === 'cape') {
+    const c1 = look.accColor || '#8e44ad', c2 = shade(c1, -0.3);
+    if (view === 'front') { p(2, U(12), c2, 1, 9); p(13, U(12), c2, 1, 9); p(6, U(12), '#f1c40f', 1, 1); p(9, U(12), '#f1c40f', 1, 1); }
+    else if (view === 'back') { p(4, U(12), c1, 8, 9); p(4, U(12), c2, 1, 9); p(11, U(12), c2, 1, 9); p(4, U(20), c2, 8, 1); }
+    else { p(3, U(12), c1, 2, 9); p(3, U(20), c2, 2, 1); }
+  } else if (acc === 'amulet') {
+    const g = '#f1c40f', gem = look.accColor || '#3498db';
+    if (view === 'front') { p(6, U(13), g); p(9, U(13), g); p(7, U(14), gem, 2, 2); p(7, U(14), shade(gem, 0.4)); }
+    else if (side) { p(9, U(14), gem, 1, 2); }
+  } else if (acc === 'laurel') {
+    const l = '#27ae60', ld = '#1e8449';
+    if (view === 'front') { p(4, hy + 4, l); p(3, hy + 5, ld); p(11, hy + 4, l); p(12, hy + 5, ld); p(5, hy + 2, l); p(10, hy + 2, l); }
+    else if (view === 'back') { p(4, hy + 4, l, 8, 1); p(5, hy + 3, ld); p(10, hy + 3, ld); }
+    else { p(5, hy + 4, l); p(4, hy + 5, ld); p(6, hy + 2, l); p(10, hy + 2, l); }
   }
 
   if (dir === 1) {
@@ -425,9 +445,14 @@ export const T = {
   GRASS: 0, FLOWERS: 1, TALLGRASS: 2, PATH: 3, WATER: 4, TREE: 5, ROCK: 6, SAND: 7, CACTUS: 8,
   FLOOR: 9, WALL: 10, GATE: 11, GATE_OPEN: 12, ROOF: 13, HOUSE: 14, DOOR: 15, DARKGRASS: 16,
   PINE: 17, PILLAR: 18, CARPET: 19, ROCK_SAND: 20,
+  // detail tiles
+  GRASS2: 21, GRASS3: 22, BUSH: 23, FENCE: 24, LAMP: 25, WELL: 26, CRATE: 27, BARREL: 28, FLOWERBED: 29,
+  MUSHROOMS: 30, LOG: 31, FERN: 32, BONES: 33, PALM: 34, BANNER: 35, TORCH: 36, WATER2: 37, FRUITTREE: 38, SIGNPOST: 39,
+  DUNE: 40, STONES: 41,
 };
-export const TILE_COUNT = 21;
-export const BLOCKING = [T.WATER, T.TREE, T.ROCK, T.CACTUS, T.WALL, T.GATE, T.ROOF, T.HOUSE, T.DOOR, T.PINE, T.PILLAR, T.ROCK_SAND];
+export const TILE_COUNT = 42;
+export const BLOCKING = [T.WATER, T.WATER2, T.TREE, T.ROCK, T.CACTUS, T.WALL, T.GATE, T.ROOF, T.HOUSE, T.DOOR, T.PINE, T.PILLAR, T.ROCK_SAND,
+  T.BUSH, T.FENCE, T.LAMP, T.WELL, T.CRATE, T.BARREL, T.LOG, T.PALM, T.BANNER, T.TORCH, T.FRUITTREE, T.SIGNPOST];
 
 function noiseFill(ctx, rng, base, specks, density) {
   ctx.fillStyle = base;
@@ -539,6 +564,117 @@ function drawTile(id) {
       p(4, 3, '#6d4c41', 8, 13); p(5, 4, '#8d6e63', 6, 12); p(9, 10, '#f1c40f', 1, 1);
       break;
     case T.DARKGRASS: dgrass(); break;
+    case T.GRASS2:
+      grass();
+      p(3, 4, '#79d062'); p(4, 3, '#79d062'); p(11, 10, '#79d062'); p(12, 9, '#79d062'); p(7, 13, '#3f8f33', 2, 1);
+      break;
+    case T.GRASS3:
+      grass();
+      p(4, 9, '#9e9e9e', 2, 2); p(4, 9, '#c4c4c4'); p(11, 4, '#8d8d8d', 2, 1); p(12, 12, '#79d062', 1, 2);
+      break;
+    case T.STONES:
+      grass();
+      p(3, 5, '#9e9e9e', 3, 2); p(3, 5, '#cfcfcf'); p(10, 9, '#8d8d8d', 4, 3); p(10, 9, '#bdbdbd', 2, 1); p(7, 12, '#a0a0a0', 2, 2);
+      break;
+    case T.BUSH:
+      grass();
+      p(2, 7, '#2e7d32', 12, 7); p(3, 5, '#2e7d32', 10, 2); p(4, 4, '#388e3c', 8, 1);
+      p(4, 6, '#43a047', 4, 2); p(9, 8, '#43a047', 3, 2); p(3, 13, '#1b5e20', 10, 1);
+      p(5, 9, '#e74c3c'); p(10, 6, '#e74c3c'); p(8, 11, '#e74c3c');
+      break;
+    case T.FENCE:
+      grass();
+      p(0, 6, '#8d6e63', 16, 2); p(0, 10, '#8d6e63', 16, 2); p(0, 6, '#a1887f', 16, 1);
+      p(2, 3, '#795548', 3, 11); p(11, 3, '#795548', 3, 11); p(2, 3, '#a1887f', 3, 1); p(11, 3, '#a1887f', 3, 1);
+      break;
+    case T.LAMP:
+      noiseFill(ctx, rng, '#d2b48c', ['#c4a47a', '#e0c49c'], 0.15);
+      p(7, 4, '#37474f', 2, 11); p(5, 14, '#37474f', 6, 1); p(5, 1, '#263238', 6, 1);
+      p(5, 2, '#ffe082', 6, 3); p(6, 2, '#fff8e1', 2, 2); p(5, 5, '#263238', 6, 1);
+      break;
+    case T.WELL:
+      grass();
+      p(2, 7, '#90a4ae', 12, 7); p(2, 7, '#b0bec5', 12, 1); p(4, 8, '#1e88e5', 8, 2); p(4, 8, '#64b5f6', 3, 1);
+      p(2, 1, '#6d4c41', 2, 7); p(12, 1, '#6d4c41', 2, 7); p(1, 0, '#b03a2e', 14, 2); p(7, 2, '#5d4037', 1, 5);
+      for (let y = 10; y < 14; y += 2) p(2, y, '#78909c', 12, 1);
+      break;
+    case T.CRATE:
+      noiseFill(ctx, rng, '#d2b48c', ['#c4a47a', '#e0c49c'], 0.15);
+      p(2, 3, '#a1887f', 12, 11); p(2, 3, '#bcaaa4', 12, 1); p(2, 3, '#6d4c41', 1, 11); p(13, 3, '#6d4c41', 1, 11);
+      p(2, 13, '#6d4c41', 12, 1); p(3, 8, '#6d4c41', 10, 1);
+      for (let i = 0; i < 10; i++) p(3 + i, 4 + Math.floor(i * 0.9), '#8d6e63');
+      break;
+    case T.BARREL:
+      noiseFill(ctx, rng, '#d2b48c', ['#c4a47a', '#e0c49c'], 0.15);
+      p(4, 2, '#8d6e63', 8, 12); p(3, 4, '#8d6e63', 10, 8); p(4, 2, '#a1887f', 8, 1);
+      p(3, 5, '#455a64', 10, 1); p(3, 10, '#455a64', 10, 1); p(5, 3, '#a1887f', 1, 10); p(10, 3, '#6d4c41', 1, 10);
+      break;
+    case T.FLOWERBED:
+      grass();
+      p(1, 6, '#6d4c41', 14, 8); p(1, 6, '#8d6e63', 14, 1);
+      [[3, 8, '#e91e63'], [6, 10, '#ffeb3b'], [9, 8, '#ff5722'], [12, 10, '#e91e63'], [4, 11, '#ffeb3b'], [11, 7, '#ffffff']].forEach(([x, y, c]) => {
+        p(x, y - 1, c); p(x - 1, y, c); p(x + 1, y, c); p(x, y + 1, c); p(x, y, '#fff59d'); p(x, y + 2, '#2e7d32');
+      });
+      break;
+    case T.SIGNPOST:
+      grass();
+      p(7, 7, '#6d4c41', 2, 8); p(2, 3, '#a1887f', 12, 5); p(2, 3, '#bcaaa4', 12, 1); p(2, 7, '#6d4c41', 12, 1);
+      p(4, 5, '#5d4037', 8, 1);
+      break;
+    case T.FRUITTREE:
+      grass();
+      p(7, 11, '#6d4c41', 2, 4); p(3, 2, '#388e3c', 10, 9); p(2, 4, '#388e3c', 12, 5); p(4, 1, '#388e3c', 8, 1);
+      p(4, 3, '#4caf50', 4, 3); p(5, 9, '#1b5e20', 7, 2);
+      [[5, 5], [10, 4], [8, 8], [11, 7], [4, 8]].forEach(([x, y]) => { p(x, y, '#e53935'); p(x, y - 1, '#ff8a80'); });
+      break;
+    case T.MUSHROOMS:
+      dgrass();
+      p(3, 9, '#f5deb3', 2, 3); p(2, 7, '#e74c3c', 4, 2); p(3, 7, '#ffffff');
+      p(10, 6, '#f5deb3', 2, 3); p(9, 4, '#8e44ad', 4, 2); p(10, 4, '#d2b4de');
+      p(7, 12, '#f5deb3', 1, 2); p(6, 11, '#e74c3c', 3, 1);
+      break;
+    case T.LOG:
+      dgrass();
+      p(1, 7, '#6d4c41', 14, 6); p(1, 7, '#8d6e63', 14, 1); p(1, 12, '#4e342e', 14, 1);
+      p(12, 7, '#d7ccc8', 3, 6); p(13, 9, '#a1887f', 1, 2); p(4, 9, '#5d4037', 5, 1); p(3, 6, '#43a047', 3, 1);
+      break;
+    case T.FERN:
+      dgrass();
+      for (const [x, y] of [[3, 6], [9, 3], [6, 9]]) {
+        p(x + 2, y, '#2e7d32', 1, 7);
+        for (let i = 0; i < 3; i++) { p(x, y + 1 + i * 2, '#43a047', 2, 1); p(x + 3, y + 1 + i * 2, '#43a047', 2, 1); }
+      }
+      break;
+    case T.BONES:
+      sand();
+      p(3, 8, '#f5f5f5', 7, 2); p(2, 7, '#f5f5f5', 2, 2); p(2, 9, '#f5f5f5', 2, 2); p(9, 7, '#f5f5f5', 2, 2); p(9, 9, '#f5f5f5', 2, 2);
+      p(11, 3, '#eeeeee', 3, 3); p(11, 4, '#424242'); p(13, 4, '#424242');
+      break;
+    case T.DUNE:
+      sand();
+      p(0, 9, '#d9bd78', 16, 1); p(2, 8, '#d9bd78', 6, 1); p(9, 10, '#f3dfa8', 6, 1); p(4, 4, '#f3dfa8', 7, 1); p(3, 5, '#d9bd78', 3, 1);
+      break;
+    case T.PALM:
+      sand();
+      p(7, 6, '#8d6e63', 2, 9); p(8, 6, '#6d4c41', 1, 9);
+      p(2, 3, '#2e8b57', 6, 2); p(8, 3, '#2e8b57', 6, 2); p(1, 5, '#2e8b57', 3, 2); p(12, 5, '#2e8b57', 3, 2);
+      p(5, 1, '#3cb371', 6, 2); p(7, 5, '#a0522d', 2, 2);
+      break;
+    case T.BANNER:
+      p(0, 0, '#4a4a58', 16, 16);
+      for (let r = 0; r < 4; r++) { const off = r % 2 ? 4 : 0; p(0, r * 4, '#2f2f3a', 16, 1); for (let x = off; x < 16; x += 8) p(x, r * 4, '#2f2f3a', 1, 4); }
+      p(3, 0, '#d4ac0d', 10, 1); p(4, 1, '#8e2430', 8, 12); p(4, 13, '#8e2430', 3, 2); p(9, 13, '#8e2430', 3, 2);
+      p(6, 4, '#d4ac0d', 4, 4); p(7, 5, '#8e2430', 2, 2);
+      break;
+    case T.TORCH:
+      floor();
+      p(7, 7, '#5d4037', 2, 8); p(6, 6, '#455a64', 4, 2);
+      p(6, 2, '#ff9800', 4, 4); p(7, 1, '#ffc107', 2, 4); p(7, 3, '#fff59d', 2, 2);
+      break;
+    case T.WATER2:
+      p(0, 0, '#3b8bd9', 16, 16);
+      p(5, 2, '#6fb3f2', 4, 1); p(1, 8, '#6fb3f2', 4, 1); p(9, 12, '#6fb3f2', 4, 1); p(11, 5, '#2f74b8', 3, 1);
+      break;
     case T.PILLAR:
       floor();
       p(4, 1, '#bdc3c7', 8, 14); p(3, 1, '#ecf0f1', 10, 2); p(3, 13, '#95a5a6', 10, 2); p(5, 3, '#ecf0f1', 2, 10);
@@ -668,9 +804,24 @@ function drawHeroFrame(look, pose, weaponTier = 0) {
     U(12, 10, rim, 4, 1); U(18, 10, rim, 5, 1); U(12, 11, lens, 4, 3); U(18, 11, lens, 5, 3); U(16, 11, rim, 2, 1); U(9, 11, rim, 3, 1);
     if (pose !== 3) { U(13, 11, eye, 2, 3); U(19, 11, eye, 2, 3); }
   } else if (acc === 'headband') {
-    U(8, 8, '#e74c3c', 16, 2); U(4, 9, '#e74c3c', 4, 1); U(3, 10, '#c0392b', 3, 2);
+    const c1 = look.accColor || '#e74c3c', c2 = shade(c1, -0.25);
+    U(8, 8, c1, 16, 2); U(4, 9, c1, 4, 1); U(3, 10, c2, 3, 2);
   } else if (acc === 'scarf') {
-    U(12, 20, '#e84393', 11, 3); U(12, 22, '#b83275', 11, 1); U(6, 22, '#e84393', 6, 2); U(4, 24, '#b83275', 4, 3);
+    const c1 = look.accColor || '#e84393', c2 = shade(c1, -0.25);
+    U(12, 20, c1, 11, 3); U(12, 22, c2, 11, 1); U(6, 22, c1, 6, 2); U(4, 24, c2, 4, 3);
+  } else if (acc === 'crown') {
+    const g = '#f1c40f', gs = '#c79a00';
+    U(9, 0, g, 13, 3); U(9, 2, gs, 13, 1); U(9, -2, g, 2, 2); U(14, -3, g, 3, 3); U(20, -2, g, 2, 2);
+    U(15, 1, '#e74c3c', 2, 1); U(10, 1, '#3498db', 1, 1); U(20, 1, '#2ecc71', 1, 1);
+  } else if (acc === 'cape') {
+    const c1 = look.accColor || '#8e44ad', c2 = shade(c1, -0.3);
+    U(4, 21, c1, 6, 17); U(4, 21, c2, 2, 17); U(3, 36, c2, 6, 4); U(10, 20, c2, 13, 2); U(16, 21, '#f1c40f', 2, 1);
+  } else if (acc === 'amulet') {
+    const g = '#f1c40f', gem = look.accColor || '#3498db';
+    U(13, 22, g, 1, 2); U(19, 22, g, 1, 2); U(14, 24, g, 5, 1); U(15, 25, gem, 3, 3); U(15, 25, shade(gem, 0.5), 1, 1);
+  } else if (acc === 'laurel') {
+    const l = '#27ae60', ld = '#1e8449';
+    U(7, 6, l, 2, 2); U(6, 9, ld, 2, 2); U(9, 4, l, 2, 1); U(12, 3, l, 2, 1); U(18, 3, l, 2, 1); U(22, 5, l, 2, 2); U(23, 8, ld, 2, 2);
   }
 
   // ------------------------------------------------ front arm + weapon

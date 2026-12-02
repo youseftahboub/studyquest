@@ -1,0 +1,117 @@
+// Minimap in the HUD and a full-screen map. Areas you haven't unlocked are greyed out.
+import { T } from './art.js';
+import { ZONES, GATES, BUILDINGS, W, H, zoneAt } from './world.js';
+
+const TILE_COL = {
+  [T.GRASS]: '#5fbf4a', [T.FLOWERS]: '#6cc455', [T.TALLGRASS]: '#4ea83c', [T.PATH]: '#d8bd8f', [T.WATER]: '#3b8bd9',
+  [T.TREE]: '#2e7d32', [T.ROCK]: '#8d8d8d', [T.SAND]: '#e8cf8f', [T.CACTUS]: '#2e8b57', [T.FLOOR]: '#6b6b7b',
+  [T.WALL]: '#34343f', [T.GATE]: '#c0c4c8', [T.GATE_OPEN]: '#d8bd8f', [T.ROOF]: '#c0392b', [T.HOUSE]: '#f5e6c8',
+  [T.DOOR]: '#6d4c41', [T.DARKGRASS]: '#3f8f3a', [T.PINE]: '#1e5e3a', [T.PILLAR]: '#bdc3c7', [T.CARPET]: '#a93242',
+  [T.ROCK_SAND]: '#a08c6c', [T.GRASS2]: '#5fbf4a', [T.GRASS3]: '#5fbf4a', [T.STONES]: '#7fb06c', [T.BUSH]: '#2e7d32',
+  [T.FENCE]: '#8d6e63', [T.LAMP]: '#455a64', [T.WELL]: '#90a4ae', [T.CRATE]: '#a1887f', [T.BARREL]: '#8d6e63', [T.FLOWERBED]: '#e91e63',
+  [T.SIGNPOST]: '#a1887f', [T.FRUITTREE]: '#388e3c', [T.MUSHROOMS]: '#3f8f3a', [T.LOG]: '#6d4c41', [T.FERN]: '#3f8f3a', [T.BONES]: '#e8cf8f',
+  [T.DUNE]: '#e3c886', [T.PALM]: '#2e8b57', [T.BANNER]: '#8e2430', [T.TORCH]: '#ff9800', [T.WATER2]: '#3b8bd9',
+};
+
+function grey(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const g = Math.round((((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) * 0.45 + 30);
+  return `rgb(${g},${g},${g + 6})`;
+}
+
+/** Which of the 4 zones you can walk into. */
+export function unlockedZones(save) {
+  const open = save.gatesOpened || [];
+  return [true, open.includes('forest'), open.includes('desert'), open.includes('castle')];
+}
+
+let cache = { key: '', canvas: null };
+/** The map painted at `px` pixels per tile, with locked zones greyed. */
+export function baseMap(scene, px) {
+  const unlocked = unlockedZones(scene.app.save);
+  const key = `${px}:${unlocked.join()}`;
+  if (cache.key === key) return cache.canvas;
+  const c = document.createElement('canvas');
+  c.width = W * px;
+  c.height = H * px;
+  const ctx = c.getContext('2d');
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const t = scene.layer.getTileAt(x, y)?.index ?? T.GRASS;
+      const col = TILE_COL[t] || '#000';
+      ctx.fillStyle = unlocked[zoneAt(x, y)] ? col : grey(col);
+      ctx.fillRect(x * px, y * px, px, px);
+    }
+  cache = { key, canvas: c };
+  return c;
+}
+
+/** Draws the small HUD map each tick. */
+export function drawMinimap(scene, canvas) {
+  const px = 2;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(baseMap(scene, px), 0, 0);
+  const unlocked = unlockedZones(scene.app.save);
+  // guardians still standing in areas you can reach
+  for (const z of ZONES) {
+    if (!unlocked[z.id] || scene.app.save.bossesDefeated.includes(z.boss)) continue;
+    ctx.fillStyle = '#f1c40f';
+    ctx.fillRect(z.bossPos[0] * px - 1, z.bossPos[1] * px - 1, 4, 4);
+  }
+  // you (blinking)
+  const blink = Math.floor(performance.now() / 400) % 2;
+  const x = (scene.player.x / 16) * px, y = (scene.player.y / 16) * px;
+  ctx.fillStyle = '#1b1b2a';
+  ctx.fillRect(x - 3, y - 3, 6, 6);
+  ctx.fillStyle = blink ? '#ffffff' : '#ff4757';
+  ctx.fillRect(x - 2, y - 2, 4, 4);
+}
+
+/** Paints the large map for the full-screen view, with labels. */
+export function drawFullMap(scene, canvas) {
+  const px = 8;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(baseMap(scene, px), 0, 0);
+  const save = scene.app.save;
+  const unlocked = unlockedZones(save);
+  const label = (text, x, y, size = 18, color = '#fff') => {
+    ctx.font = `700 ${size}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(15,15,30,.85)';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  };
+  const centers = [[16, 36], [16, 12], [48, 12], [48, 36]];
+  ZONES.forEach((z, i) => {
+    const [cx, cy] = centers[i];
+    const gate = GATES[i - 1];
+    label(z.name, cx * px, (cy - 2) * px, 22, unlocked[i] ? '#fff' : '#c9c9d6');
+    if (!unlocked[i]) label(`🔒 Opens at Lv ${gate.level}`, cx * px, (cy + 1) * px, 16, '#ffd27a');
+  });
+  // gates
+  for (const g of GATES) {
+    const [gx, gy] = g.tiles[0];
+    const open = save.gatesOpened?.includes(g.id);
+    label(open ? '⛩' : '🔒', (gx + 1) * px, (gy + 1) * px, 16);
+  }
+  // town buildings
+  for (const b of BUILDINGS) label({ clinic: '🏥', shop: '🛒', library: '📚', hall: '🥋' }[b.id], (b.door[0] + 0.5) * px, (b.door[1] - 0.8) * px, 15);
+  // guardians
+  for (const z of ZONES) {
+    if (!unlocked[z.id]) continue;
+    const beaten = save.bossesDefeated.includes(z.boss);
+    label(beaten ? '✔' : '👑', (z.bossPos[0] + 0.5) * px, (z.bossPos[1] + 0.5) * px, 16, beaten ? '#7dffb0' : '#fff');
+  }
+  // you
+  const x = (scene.player.x / 16) * px, y = (scene.player.y / 16) * px;
+  ctx.fillStyle = '#1b1b2a';
+  ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ff4757';
+  ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+  label('You', x, y - 18, 14);
+}

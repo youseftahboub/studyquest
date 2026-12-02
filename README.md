@@ -19,7 +19,10 @@ Answer correctly to strike back. Miss, and they hit you. The only way to level u
 - **Turn-based quiz combat**: the monster names a term and you pick its definition from four one-sentence answers (plus Claude-written exam questions), a timer, critical hits for fast answers, potions and running away
 - **Abilities**: correct answers build Focus ◆, which you spend on abilities learned as you level: 💡 Hint, ✨ Brain Blast, 🛡 Mind Shield, 💚 Recall, ⏳ Time Warp, ⚔ Double Strike, 🔥 Scholar's Fury
 - **Town buildings you can enter**: Clinic (free healing), Item & Gear Shop (potions, weapon and armor upgrades), Great Library (decks), Training Hall (flashcard Study Hall, practice battles, how-to-play guide)
-- **Living town**: NPCs look around and turn to face you, and villagers wander the streets
+- **Living town**: NPCs look around and turn to face you, villagers wander the streets, and the town has fences, lamps, a well and gardens
+- **Materials and crafting**: monsters drop their area's materials; weapon and armor upgrades at the Shop forge need gold plus materials
+- **Guardian accessories**: each guardian drops a rare core used to forge its accessory (Royal Jelly Crown, Mossweave Cape, Sun Amulet, Scholar's Laurel), each with a buff; accessory colors are customizable
+- **Minimap**: shows where you are; tap it for the full map, with locked areas greyed out
 - **Spaced repetition**: each card moves through Leitner boxes, and cards you miss come back more often until you master them. Mastery is tracked per deck, and the Character screen lists your weak spots.
 - **RPG progression**: XP comes only from correct answers. Levels give stat points (Vitality, Strength, Guard, Wisdom).
   - Four zones gated by level: Meadow, Whisper Forest (Lv 5), Sunscorch Desert (Lv 10) and Exam Castle (Lv 15). Each area caps your level and stats until you beat its guardian

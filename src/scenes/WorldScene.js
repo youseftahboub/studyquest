@@ -2,9 +2,10 @@ import Phaser from 'phaser';
 import { T, BLOCKING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf } from '../art.js';
 import { audio } from '../audio.js';
 import { buildWorld, ZONES, GATES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H } from '../world.js';
-import { buildStaticTextures, buildPlayerTexture, buildCharTexture } from '../textures.js';
+import { buildStaticTextures, buildPlayerTexture, buildCharTexture, dropPlayerTexture } from '../textures.js';
 import { activeItems, derivedStats } from '../state.js';
 import { needsFixMessage } from '../quiz.js';
+import { drawMinimap } from '../minimap.js';
 import { dialog, toast, showZoneBanner, updateHud, showBuilding, showAddMaterial, showLibrary, showStory, releaseDpad, clearAllScreens, wipe } from '../ui.js';
 import { pick } from '../util.js';
 
@@ -39,7 +40,8 @@ export default class WorldScene extends Phaser.Scene {
     this.app = this.registry.get('app');
     const save = this.app.save;
     buildStaticTextures(this);
-    buildPlayerTexture(this, save.look);
+    this.pk = buildPlayerTexture(this, save.look);
+    this.events.once('shutdown', () => dropPlayerTexture(this, this.pk));
 
     // --- map
     const { map, reachable } = buildWorld();
@@ -48,11 +50,16 @@ export default class WorldScene extends Phaser.Scene {
     const tiles = tm.addTilesetImage('tiles', 'tiles', TS, TS, 0, 0);
     this.layer = tm.createLayer(0, tiles, 0, 0);
     this.layer.setCollision(BLOCKING);
+    // gently animated water
+    const water = [];
+    this.layer.forEachTile((t) => { if (t.index === T.WATER) water.push(t); });
+    let wf = false;
+    this.time.addEvent({ delay: 650, loop: true, callback: () => { wf = !wf; for (const t of water) t.index = wf ? T.WATER2 : T.WATER; } });
     this.physics.world.setBounds(0, 0, W * TS, H * TS);
 
     // --- player
     const pos = save.pos || { x: SPAWN[0] * TS + 8, y: SPAWN[1] * TS + 8 };
-    this.player = this.physics.add.sprite(pos.x, pos.y - 4, 'player', 0).setDepth(10);
+    this.player = this.physics.add.sprite(pos.x, pos.y - 4, this.pk, 0).setDepth(10);
     this.player.body.setSize(10, 7).setOffset(3, 16); // feet
     this.player.setCollideWorldBounds(true);
     this.facing = 0;
@@ -127,6 +134,11 @@ export default class WorldScene extends Phaser.Scene {
     this.checkZone(true);
 
     this.time.addEvent({ delay: 15000, loop: true, callback: () => this.persistPos() });
+    // minimap in the HUD
+    this.time.addEvent({ delay: 200, loop: true, callback: () => {
+      const cv = document.querySelector('#hud .minimap canvas');
+      if (cv && this.player) drawMinimap(this, cv);
+    } });
     this.events.on('wake', (_sys, result) => this.afterBattle(result));
     this.events.on('resume', () => { this.player.setVelocity(0); this.safeUntil = Math.max(this.safeUntil || 0, this.game.loop.time + 600); });
 
@@ -393,7 +405,7 @@ export default class WorldScene extends Phaser.Scene {
     releaseDpad(this.app);
     this.pendingRef = info.ref;
     this.player.setVelocity(0);
-    this.player.anims.play(`player-idle-${this.facing}`, true);
+    this.player.anims.play(`${this.pk}-idle-${this.facing}`, true);
     this.enemies.setVelocity(0, 0);
     this.persistPos();
     audio.sfxPlay('encounter');
@@ -478,8 +490,12 @@ export default class WorldScene extends Phaser.Scene {
   }
 
   refreshLook() {
-    buildPlayerTexture(this, this.app.save.look);
-    this.player.setTexture('player', frameOf(this.facing, 0));
+    const old = this.pk;
+    this.pk = buildPlayerTexture(this, this.app.save.look);
+    this.player.anims.stop();
+    this.player.setTexture(this.pk, frameOf(this.facing, 0));
+    this.player.anims.play(`${this.pk}-idle-${this.facing}`, true);
+    this.time.delayedCall(50, () => dropPlayerTexture(this, old)); // after nothing draws the old sheet
   }
 
   /** Finds who you're facing, shows the "E Talk" prompt, and talks on E / Space / Enter / the touch button. */
@@ -593,10 +609,10 @@ export default class WorldScene extends Phaser.Scene {
       const nx = vx / Math.max(1, len), ny = vy / Math.max(1, len);
       this.player.setVelocity(nx * SPEED, ny * SPEED);
       this.facing = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : vy < 0 ? 3 : 0;
-      this.player.anims.play(`player-walk-${this.facing}`, true);
+      this.player.anims.play(`${this.pk}-walk-${this.facing}`, true);
     } else {
       this.player.setVelocity(0);
-      this.player.anims.play(`player-idle-${this.facing}`, true);
+      this.player.anims.play(`${this.pk}-idle-${this.facing}`, true);
     }
     this.player.setDepth(10 + this.player.y / 1000);
 
