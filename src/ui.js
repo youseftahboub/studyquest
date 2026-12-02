@@ -8,7 +8,7 @@ import {
 } from './state.js';
 import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, mergeItems } from './decks.js';
 import { aiGenerate, aiMode, testApiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
-import { weakSpots, pickWeighted, asSentence, isGuessedDeck } from './quiz.js';
+import { weakSpots, pickWeighted, asSentence, isGuessedDeck, playablePoolSize } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
 
 const $ui = () => document.getElementById('ui');
@@ -505,6 +505,7 @@ async function fixDecks(app, decks, btn, done) {
       });
       d.polished = true;
       d.guessed = false;
+      d.items.forEach((it) => delete it.guessed);
       d.source = `${d.source || ''} (fixed by Claude)`.trim();
       removed += before - d.items.length;
       kept += d.items.length;
@@ -525,11 +526,12 @@ export function showLibrary(app, back) {
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide">
       <h2>📚 Study decks</h2>
-      <p class="hint">Enemies quiz you from the <b>checked</b> decks. Mastery rises as you answer cards correctly over time.</p>
+      <p class="hint">Enemies quiz you from all the <b>checked</b> decks together. Mastery rises as you answer cards correctly over time.</p>
+      <p class="pool-size"></p>
       <div class="fix-banner" hidden><b>⚠ Some decks were made without Claude.</b> Their cards were guessed from slide bullets, so they sit out of battles until fixed.
         <div class="row" style="justify-content:flex-start"><button data-act="fixall">✨ Fix all with Claude</button></div></div>
       <div class="decks">${s.decks.length ? '' : '<p class="hint">No decks yet.</p>'}</div>
-      <div class="row"><button data-act="add">＋ Add study material</button><button class="ghost" data-act="back">Back</button></div>
+      <div class="row"><button class="ghost merge-btn" data-act="merge" hidden>🔗 Merge checked decks into one</button><button data-act="add">＋ Add study material</button><button class="ghost" data-act="back">Back</button></div>
     </div>
   </div>`));
   const list = node.querySelector('.decks');
@@ -560,7 +562,33 @@ export function showLibrary(app, back) {
     list.appendChild(row);
   }
   node.querySelector('[data-act=add]').addEventListener('click', () => showAddMaterial(app, () => showLibrary(app, back)));
+  const mergeBtn = node.querySelector('[data-act=merge]');
+  const syncMerge = () => (mergeBtn.hidden = s.activeDeckIds.filter((id) => s.decks.some((d) => d.id === id)).length < 2);
+  syncMerge();
+  node.querySelectorAll('.deck-check input').forEach((i) => i.addEventListener('change', syncMerge));
+  mergeBtn.addEventListener('click', async () => {
+    const chosen = s.decks.filter((d) => s.activeDeckIds.includes(d.id));
+    const cards = chosen.reduce((n, d) => n + d.items.length, 0);
+    const c = await dialog(`Merge ${chosen.length} decks (${cards} cards) into one deck called "My Library"? Your progress on every card is kept.`, ['Cancel', 'Merge']);
+    if (c !== 1) return;
+    const items = mergeItems(chosen.map((d) => d.items.map((it) => (isGuessedDeck(d) && !d.polished ? { ...it, guessed: true } : it))));
+    const merged = { id: uid('d_'), name: 'My Library', source: chosen.map((d) => d.name).join(', '), createdAt: Date.now(), items, polished: chosen.every((d) => !isGuessedDeck(d)) || undefined };
+    s.decks = [...s.decks.filter((d) => !chosen.includes(d)), merged];
+    s.activeDeckIds = [...s.activeDeckIds.filter((id) => !chosen.some((d) => d.id === id)), merged.id];
+    s.mainDeckId = merged.id;
+    app.persist();
+    toast(`Merged into "My Library": ${items.length} cards.`, 3000);
+    showLibrary(app, back);
+  });
   const guessedDecks = s.decks.filter(isGuessedDeck);
+  const showPool = () => {
+    const n = playablePoolSize(s);
+    const el = node.querySelector('.pool-size');
+    el.innerHTML = `🎯 <b>${n}</b> card${n === 1 ? '' : 's'} in play right now.` + (n < 25 ? ` <span class="dim">A small pool means more repeats. ${guessedDecks.length ? 'Fixing your decks with Claude' : 'Adding more material'} will mix things up.</span>` : '');
+  };
+  showPool();
+  node.querySelectorAll('.deck-check input').forEach((i) => i.addEventListener('change', showPool));
+  aiMode(app.settings).then(showPool);
   aiMode(app.settings).then((m) => {
     node.querySelector('.fix-banner').hidden = !m || !guessedDecks.length;
     node.querySelectorAll('.fix-one').forEach((b) => (b.hidden = !m));
@@ -688,21 +716,50 @@ export function showAddMaterial(app, back, initialFiles = null) {
           <ul class="items">${d.items.slice(0, 5).map((it) => `<li><span>${itemHtml(it)}</span></li>`).join('')}${d.items.length > 5 ? `<li class="hint">…and ${d.items.length - 5} more</li>` : ''}</ul>
         </div>`;
       }).join('') +
-      `<div class="row"><button data-act="save">Save ${decks.length > 1 ? `${decks.length} decks` : 'deck'}</button></div>`;
+      `<label class="field">Save to <select class="save-to">
+          ${app.save.decks.map((d) => `<option value="${esc(d.id)}" ${d.id === defaultTarget() ? 'selected' : ''}>Add to “${esc(d.name)}” (${d.items.length} cards)</option>`).join('')}
+          <option value="new" ${defaultTarget() === 'new' ? 'selected' : ''}>${decks.length > 1 ? 'New decks (one per file)' : 'A new deck'}</option>
+        </select></label>
+        <div class="row"><button data-act="save">Save</button></div>`;
+    const syncNames = () => prev.querySelectorAll('.deck-name-in').forEach((i) => (i.closest('.field').hidden = prev.querySelector('.save-to').value !== 'new'));
+    prev.querySelector('.save-to').addEventListener('change', syncNames);
+    syncNames();
     prev.querySelectorAll('.deck-name-in').forEach((inp) => inp.addEventListener('input', () => (pending[Number(inp.dataset.i)].name = inp.value)));
     prev.querySelector('[data-act=save]').addEventListener('click', save);
     prev.scrollIntoView({ behavior: 'smooth' });
   };
 
+  /** New material goes into your main library deck by default, so everything stays in one place. */
+  const defaultTarget = () => {
+    const s = app.save;
+    if (s.mainDeckId && s.decks.some((d) => d.id === s.mainDeckId)) return s.mainDeckId;
+    const mine = s.decks.filter((d) => d.id !== 'sample' && !/^Cybersecurity Starter$/.test(d.name));
+    return mine.length ? mine[mine.length - 1].id : 'new';
+  };
+
   const save = () => {
     const s = app.save;
+    const target = node.querySelector('.save-to')?.value || 'new';
+    const total = pending.reduce((a, d) => a + d.items.length, 0);
+    if (target !== 'new') {
+      const deck = s.decks.find((d) => d.id === target);
+      const before = deck.items.length;
+      const incoming = pending.flatMap((p) => p.items.map((it) => (p.guessed ? { ...it, guessed: true } : it)));
+      deck.items = mergeItems([deck.items, incoming]);
+      deck.source = [...new Set([...(deck.source || '').split(', ').filter(Boolean), ...pending.map((p) => p.source)])].slice(-6).join(', ');
+      if (!s.activeDeckIds.includes(deck.id)) s.activeDeckIds.push(deck.id);
+      s.mainDeckId = deck.id;
+      app.persist();
+      toast(`Added ${deck.items.length - before} cards to "${deck.name}" (${deck.items.length} total) — enemies will quiz you on them!`, 3500);
+      return back();
+    }
     for (const p of pending) {
       const deck = { id: uid('d_'), name: p.name.trim() || 'New deck', source: p.source, createdAt: Date.now(), items: p.items, ...(p.guessed ? { guessed: true } : {}) };
       s.decks.push(deck);
       s.activeDeckIds.push(deck.id);
+      if (pending.length === 1) s.mainDeckId = deck.id;
     }
     app.persist();
-    const total = pending.reduce((a, d) => a + d.items.length, 0);
     toast(pending.length > 1 ? `Saved ${pending.length} decks (${total} cards) — enemies will quiz you on them!` : `Saved "${pending[0].name}" (${total} cards) — enemies will now quiz you on it!`, 3500);
     back();
   };

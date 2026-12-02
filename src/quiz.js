@@ -9,14 +9,26 @@ function weightOf(save, item, now) {
   if (!s) return 6; // never seen: high priority
   const box = Math.min(5, s.box);
   let w = Math.pow(6 - box, 2) / 4; // box 0 -> 9, box 5 -> 0.25
-  if (now - s.last < 20000) w *= 0.15; // avoid immediate repeats
+  // Cards seen in the last few minutes fade back in gradually, so the same few don't loop.
+  const age = now - (s.last || 0);
+  if (age < 5 * 60000) w *= Math.max(0.05, age / (5 * 60000));
   return w;
 }
 
-export function pickWeighted(save, items, recent) {
+/** Remembers recent questions across battles. A card sits out until most of the pool has had a turn. */
+export function noteAsked(save, itemId, poolSize) {
+  const keep = Math.max(1, Math.min(60, Math.floor(poolSize * 0.7)));
+  const r = (save.recentQ ||= []).filter((id) => id !== itemId);
+  r.push(itemId);
+  save.recentQ = r.slice(-keep);
+}
+
+export function pickWeighted(save, items, recent = []) {
   const now = Date.now();
-  const pool = items.filter((i) => !recent.includes(i.id));
-  const list = pool.length ? pool : items;
+  const keep = Math.max(1, Math.floor(items.length * 0.7));
+  const avoid = new Set([...(save.recentQ || []).slice(-keep), ...recent]);
+  const pool = items.filter((i) => !avoid.has(i.id));
+  const list = pool.length ? pool : items.filter((i) => !recent.includes(i.id)).length ? items.filter((i) => !recent.includes(i.id)) : items;
   const weights = list.map((i) => weightOf(save, i, now));
   const total = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * total;
@@ -27,10 +39,11 @@ export function pickWeighted(save, items, recent) {
   return list[list.length - 1];
 }
 
-/**
- * Builds one question from the save's active decks.
- * Returns { itemId, mode: 'mc'|'type', prompt, ask, choices, correct, answerText, explain } or null if no material.
- */
+/** How many cards can actually show up in battle right now. */
+export function playablePoolSize(save) {
+  return questionItems(save).length;
+}
+
 const MAX_PROMPT = 140; // characters shown for a question
 const MAX_CHOICE = 70; // characters per answer button
 const MAX_DEF_CHOICE = 120; // definitions as answers get a bit more room (shown one per row)
@@ -130,6 +143,7 @@ const BY_CLAUDE = /claude|\(ai\)|built-in/i;
 
 /** Slide/PDF decks pulled out without Claude (guesses from bullets) and not yet fixed. */
 export function isGuessedDeck(d) {
+  if (d.items?.some((it) => it.guessed)) return true; // a merged deck holding cards that still need fixing
   if (d.polished || d.id === 'sample' || BY_CLAUDE.test(d.source || '')) return false;
   return !!d.guessed || /\.(pptx|pdf)\b|files\)|combined/i.test(`${d.source || ''} ${d.name || ''}`);
 }
@@ -144,12 +158,15 @@ export function needsFixMessage(save) {
 
 function questionItems(save) {
   const guessed = new Set(save.decks.filter(isGuessedDeck).map((d) => d.id));
+  // In a merged deck only the flagged cards are guesses; the rest play normally.
+  const mixed = new Set(save.decks.filter((d) => d.items?.some((it) => it.guessed) && d.items.some((it) => !it.guessed)).map((d) => d.id));
+  const someClean = (id) => mixed.has(id);
   const ai = isAiReady();
   const all = activeItems(save)
     // With Claude available, guessed decks sit out until fixed; without it, only their cleanest cards play.
-    .filter((it) => !guessed.has(it.deckId) || !ai)
+    .filter((it) => !(it.guessed || (guessed.has(it.deckId) && !someClean(it.deckId))) || !ai)
     .map((it) => (it.kind === 'pair' ? { ...it, term: cleanLine(it.term), def: cleanLine(it.def) } : it))
-    .filter((it) => it.kind !== 'pair' || !guessed.has(it.deckId) || guessedCardOk(it.term, it.def));
+    .filter((it) => it.kind !== 'pair' || !(it.guessed || guessed.has(it.deckId)) || guessedCardOk(it.term, it.def));
   // Terms that repeat (ignoring numbers) across a deck are running headers, e.g. "Book Title 2e 30", "Book Title 2e 31".
   const counts = new Map();
   for (const it of all) if (it.kind === 'pair') counts.set(skel(it.term), (counts.get(skel(it.term)) || 0) + 1);
@@ -161,6 +178,7 @@ export function makeQuestion(save, recent = []) {
   const items = questionItems(save);
   if (!items.length) return null;
   const item = pickWeighted(save, items, recent);
+  noteAsked(save, item.id, items.length);
 
   if (item.kind === 'mcq') {
     const order = shuffle(item.choices.map((_, i) => i));

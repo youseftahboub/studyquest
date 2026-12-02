@@ -120,7 +120,7 @@ export default class WorldScene extends Phaser.Scene {
       if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(e?.target?.tagName || '')) return;
       if (!this.busy) this.talkQueued = true;
     });
-    this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 1500);
+    this.safeUntil = Math.max(this.safeUntil || 0, this.game.loop.time + 1500);
     this.busy = false;
 
     this.zoneLabel = null;
@@ -128,7 +128,7 @@ export default class WorldScene extends Phaser.Scene {
 
     this.time.addEvent({ delay: 15000, loop: true, callback: () => this.persistPos() });
     this.events.on('wake', (_sys, result) => this.afterBattle(result));
-    this.events.on('resume', () => { this.player.setVelocity(0); this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 600); });
+    this.events.on('resume', () => { this.player.setVelocity(0); this.safeUntil = Math.max(this.safeUntil || 0, this.game.loop.time + 600); });
 
     if (!save.seenIntro) {
       this.time.delayedCall(300, () => this.runIntro());
@@ -237,8 +237,8 @@ export default class WorldScene extends Phaser.Scene {
       return;
     }
     if (tile?.index !== T.GATE) return;
-    if (this.time.now < (this.gateMsgAt || 0)) return;
-    this.gateMsgAt = this.time.now + 2500;
+    if (this.game.loop.time < (this.gateMsgAt || 0)) return;
+    this.gateMsgAt = this.game.loop.time + 2500;
     const g = GATES.find((g) => g.tiles.some(([x, y]) => x === tile.x && y === tile.y));
     if (g) {
       audio.sfxPlay('gate');
@@ -247,7 +247,7 @@ export default class WorldScene extends Phaser.Scene {
   }
 
   enterBuilding(b) {
-    if (this.busy || this.time.now < (this.doorAt || 0)) return;
+    if (this.busy || this.game.loop.time < (this.doorAt || 0)) return;
     this.busy = true;
     this.player.setVelocity(0);
     releaseDpad(this.app);
@@ -256,8 +256,8 @@ export default class WorldScene extends Phaser.Scene {
     const leave = (then) => {
       clearAllScreens();
       exitPos();
-      this.doorAt = this.time.now + 800;
-      this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 1200);
+      this.doorAt = this.game.loop.time + 800;
+      this.safeUntil = Math.max(this.safeUntil || 0, this.game.loop.time + 1200);
       this.scene.resume();
       this.cameras.main.fadeIn(200);
       this.busy = false;
@@ -320,14 +320,14 @@ export default class WorldScene extends Phaser.Scene {
       for (const k of ['E', 'SPACE', 'ENTER']) this.keys[k].reset();
       this.talkQueued = false;
       this.app.consumeAction?.();
-      this.talkAt = this.time.now + 250;
+      this.talkAt = this.game.loop.time + 250;
       this.scene.resume();
       updateHud(this.app);
     }
   }
 
   talk(n) {
-    if (this.busy || this.time.now < (this.talkAt || 0)) return;
+    if (this.busy || this.game.loop.time < (this.talkAt || 0)) return;
     const save = this.app.save;
     let after = null;
     this.modal(async () => {
@@ -356,15 +356,15 @@ export default class WorldScene extends Phaser.Scene {
   }
 
   encounter(e) {
-    if (this.busy || this.time.now < this.safeUntil || !e.active) return;
+    if (this.busy || this.game.loop.time < this.safeUntil || !e.active) return;
     const fixMsg = needsFixMessage(this.app.save);
     if (fixMsg) {
-      this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 4000);
+      this.safeUntil = Math.max(this.safeUntil || 0, this.game.loop.time + 4000);
       toast(fixMsg, 5000);
       return;
     }
     if (!activeItems(this.app.save).length) {
-      this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 3000);
+      this.safeUntil = Math.max(this.safeUntil || 0, this.game.loop.time + 3000);
       toast('Your spellbook is empty! Tap 📚 and check a deck (or add one) so monsters have something to ask.', 4000);
       return;
     }
@@ -372,8 +372,8 @@ export default class WorldScene extends Phaser.Scene {
   }
 
   challengeBoss(b) {
-    if (this.busy || this.time.now < this.safeUntil) return;
-    this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 1500);
+    if (this.busy || this.game.loop.time < this.safeUntil) return;
+    this.safeUntil = Math.max(this.safeUntil || 0, this.game.loop.time + 1500);
     const save = this.app.save;
     if (!activeItems(save).length) return toast('Check a deck in 📚 first!');
     const rec = BOSS_LEVEL[b.zone];
@@ -424,7 +424,7 @@ export default class WorldScene extends Phaser.Scene {
 
   /** After any battle: 5 seconds of safety, nearby monsters scatter, and the hero blinks. */
   graceAfterBattle() {
-    const now = this.time.now;
+    const now = this.game.loop.time;
     this.safeUntil = now + 5000;
     this.enemies.children.iterate((e) => {
       if (!e?.body) return;
@@ -510,7 +510,7 @@ export default class WorldScene extends Phaser.Scene {
 
     const pressed = this.talkQueued || this.app.consumeAction?.();
     this.talkQueued = false;
-    if (pressed && best && this.time.now >= (this.talkAt || 0)) {
+    if (pressed && best && this.game.loop.time >= (this.talkAt || 0)) {
       if (el) el.hidden = true;
       if (best.kind === 'npc') this.talk(best.s.npc);
       else this.chat(best.s);
@@ -557,7 +557,7 @@ export default class WorldScene extends Phaser.Scene {
   }
 
   chat(v) {
-    if (this.busy || this.time.now < (this.talkAt || 0)) return;
+    if (this.busy || this.game.loop.time < (this.talkAt || 0)) return;
     v.setVelocity(0);
     this.villagerLine = ((this.villagerLine ?? Phaser.Math.Between(0, 5)) + 1) % VILLAGER_LINES.length;
     this.modal(() => dialog(VILLAGER_LINES[this.villagerLine], ['Bye'], { speaker: 'Villager' }));
