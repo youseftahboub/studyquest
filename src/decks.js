@@ -267,6 +267,20 @@ async function loadPdfjs() {
   return pdfjsPromise;
 }
 
+/** PDFs break sentences across lines; glue a line onto the previous one when the sentence clearly continues. */
+function joinWrapped(lines) {
+  const out = [];
+  for (const l of lines) {
+    const prev = out[out.length - 1];
+    const prevOpen = prev && ((prev.match(/\(/g) || []).length > (prev.match(/\)/g) || []).length);
+    const continues = prev && !/[.!?:]$/.test(prev) && !/^[•▪◦●■►\-–*]/.test(l) &&
+      (/^[a-z(]/.test(l) || prevOpen || /\b(and|or|of|the|to|a|an|with|for|in|on|by|as|also|is|are|that|which)$/i.test(prev) || /[,;(]$/.test(prev));
+    if (continues) out[out.length - 1] = `${prev} ${l}`;
+    else out.push(l);
+  }
+  return out;
+}
+
 /** Reads a PDF in the browser. Each page becomes a "slide". Keeps the document open for page images. */
 export async function extractPdf(file) {
   const pdfjs = await loadPdfjs();
@@ -284,7 +298,7 @@ export async function extractPdf(file) {
       if (it.hasEOL) { lines.push(cur); cur = ''; }
     }
     if (cur) lines.push(cur);
-    const clean = lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l && !/^(page\s*)?\d+(\s*(of|\/)\s*\d+)?$/i.test(l));
+    const clean = joinWrapped(lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l && !/^(page\s*)?\d+(\s*(of|\/)\s*\d+)?$/i.test(l)));
     const pageChars = clean.join('').length;
     chars += pageChars;
     pages.push({ n, title: clean[0] || '', lines: clean.slice(1), notes: [], isPdf: true, lowText: pageChars < 200 });

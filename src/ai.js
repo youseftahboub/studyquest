@@ -168,7 +168,7 @@ export async function aiGenerate({ sections, settings, onProgress }) {
 
 const REWRITE_PROMPT = `You polish flashcards for a quiz game. You get a JSON list of {"term","def"} cards made from a student's course material.
 For each card, write the definition as ONE complete sentence of 8-20 words: it starts with a capital letter, ends with a period, uses plain language and identifies exactly that term.
-Fix bullet fragments, comma lists of examples and headings by writing what the term actually means, using the term and the old definition as context. Keep the meaning the course gave it.
+Fix incomplete or cut-off sentences, bullet fragments, comma lists of examples and headings by writing what the term actually means, using the term and the old definition as context. Keep the meaning the course gave it.
 If a card isn't a real study term (a book title, a page footer, a heading like "Examples" or "Overview"), return null for it.
 Return ONLY JSON: {"defs": ["...", null, ...]} with exactly one entry per card, in the same order.`;
 
