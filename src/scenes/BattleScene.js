@@ -91,38 +91,37 @@ export default class BattleScene extends Phaser.Scene {
     this.enemySprite.play(`${key}-idle`);
     this.playerSprite = this.add.sprite(110, 124, 'player', 9).setScale(3.5);
 
-    this.enemyBox = this.add.graphics();
-    this.playerBox = this.add.graphics();
-    const style = { fontFamily: 'monospace', fontSize: '10px', color: '#ffffff', fontStyle: 'bold' };
-    this.enemyLabel = this.add.text(14, 10, '', style);
-    this.playerLabel = this.add.text(GW - 146, 10, '', style);
-    this.focusLabel = this.add.text(GW - 146, 38, '', { ...style, fontSize: '9px', color: '#f7d794' });
+    // Name/HP/Focus boxes live in the page (crisp text at any zoom), not on the canvas.
+    const hud = document.createElement('div');
+    hud.id = 'battle-hud';
+    hud.innerHTML = `<div class="bh-box bh-enemy panel"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div></div>
+      <div class="bh-box bh-player panel"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div><div class="bh-focus"></div></div>`;
+    document.getElementById('ui').appendChild(hud);
+    this.hudEl = hud;
     this.refreshBars();
   }
 
   refreshBars() {
     const st = derivedStats(this.save);
-    const bar = (g, x, y, w, frac, col) => {
-      g.fillStyle(0x1b1b2a, 0.85).fillRoundedRect(x - 6, y - 6, w + 12, 34, 4);
-      g.lineStyle(2, 0xf5f6fa, 1).strokeRoundedRect(x - 6, y - 6, w + 12, 34, 4);
-      g.fillStyle(0x444455, 1).fillRect(x, y + 16, w, 6);
-      g.fillStyle(col, 1).fillRect(x, y + 16, Math.max(0, w * frac), 6);
+    const set = (box, name, hp, max) => {
+      const f = Math.max(0, hp) / max;
+      box.querySelector('.bh-name').textContent = name;
+      const i = box.querySelector('i');
+      i.style.width = `${f * 100}%`;
+      i.style.background = f > 0.5 ? '#2ecc71' : f > 0.2 ? '#f1c40f' : '#e74c3c';
+      box.querySelector('span').textContent = `HP ${Math.max(0, hp)}/${max}`;
     };
-    const hpCol = (f) => (f > 0.5 ? 0x2ecc71 : f > 0.2 ? 0xf1c40f : 0xe74c3c);
-    this.enemyBox.clear();
-    this.playerBox.clear();
-    const ef = this.enemy.hp / this.enemy.maxHp;
-    const pf = this.save.hp / st.maxHp;
-    bar(this.enemyBox, 14, 10, 132, ef, hpCol(ef));
-    bar(this.playerBox, GW - 146, 10, 132, pf, hpCol(pf));
-    this.enemyLabel.setText(`${this.enemyName}${this.info.boss ? ' 👑' : ''}  HP ${Math.max(0, this.enemy.hp)}`);
-    this.playerLabel.setText(`${this.save.name} Lv${this.save.level}  HP ${this.save.hp}/${st.maxHp}`);
-    this.focusLabel.setText(`FOCUS ${'◆'.repeat(this.focus)}${'◇'.repeat(MAX_FOCUS - this.focus)}${this.shielded ? '  🛡' : ''}`);
+    if (!this.hudEl) return;
+    set(this.hudEl.querySelector('.bh-enemy'), `${this.enemyName}${this.info.boss ? ' 👑' : ''}`, this.enemy.hp, this.enemy.maxHp);
+    set(this.hudEl.querySelector('.bh-player'), `${this.save.name}  Lv ${this.save.level}`, this.save.hp, st.maxHp);
+    this.hudEl.querySelector('.bh-focus').textContent = `Focus ${'◆'.repeat(this.focus)}${'◇'.repeat(MAX_FOCUS - this.focus)}${this.shielded ? '  🛡' : ''}`;
     updateHud(this.app);
   }
 
   floatText(x, y, text, color) {
-    const t = this.add.text(x, y, text, { fontFamily: 'monospace', fontSize: '16px', fontStyle: 'bold', color, stroke: '#1b1b2a', strokeThickness: 4 }).setOrigin(0.5);
+    const t = this.add.text(x, y, text, { fontFamily: 'system-ui, sans-serif', fontSize: '16px', fontStyle: 'bold', color, stroke: '#1b1b2a', strokeThickness: 4 })
+      .setOrigin(0.5).setResolution(Math.ceil(this.cameras.main.zoom * (window.devicePixelRatio || 1)) + 1);
+    t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.tweens.add({ targets: t, y: y - 28, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   }
 
@@ -183,6 +182,8 @@ export default class BattleScene extends Phaser.Scene {
     clearInterval(this.timerId);
     window.removeEventListener('keydown', this.keyHandler);
     this.panel?.remove();
+    this.hudEl?.remove();
+    this.hudEl = null;
     document.body.classList.remove('in-battle');
     setTimeout(() => this.game.scale.refresh(), 0);
   }

@@ -3,10 +3,11 @@ import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview } from '.
 import { ABILITIES } from './abilities.js';
 import { audio } from './audio.js';
 import {
-  listSlots, newSave, saveSlot, deleteSlot, exportSave, importSaveInto, loadSlot,
+  listSlots, newSave, saveSlot, deleteSlot, exportSave, canDownload, importSaveInto, loadSlot,
   derivedStats, xpToNext, deckMastery, saveSettings, SLOT_COUNT, WEAPONS, ARMORS, activeItems,
 } from './state.js';
-import { parsePairsText, readStudyFile, fileToText, fileToItemsOffline, mergeItems, aiGenerate, testApiKey } from './decks.js';
+import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, mergeItems } from './decks.js';
+import { aiGenerate, aiMode, testApiKey, getBuiltinClaude } from './ai.js';
 import { weakSpots, pickWeighted } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
 
@@ -183,7 +184,7 @@ function showBackup(app, n, save) {
       ${save ? `<h3>Send this save to another device</h3>
         <p class="hint">Copy this text (or download it), send it to yourself, then open StudyQuest on the other device and use <b>Load save</b>.</p>
         <textarea rows="4" readonly class="bk-out"></textarea>
-        <div class="row"><button class="ghost" data-act="dl">Download file</button><button data-act="copy">Copy text</button></div>` : ''}
+        <div class="row"><button class="ghost" data-act="dl" hidden>Download file</button><button data-act="copy">Copy text</button></div>` : ''}
       <h3>${save ? 'Replace this slot with a save from another device' : 'Load a save from another device'}</h3>
       <p class="hint">Choose the save file, or paste the save text below.</p>
       <div class="row" style="justify-content:flex-start"><button class="ghost" data-act="file">📄 Choose save file</button></div>
@@ -194,7 +195,10 @@ function showBackup(app, n, save) {
   </div>`));
   const $ = (q) => node.querySelector(q);
   const status = (t) => ($('.bk-status').textContent = t);
-  if (save) $('.bk-out').value = json;
+  if (save) {
+    $('.bk-out').value = json;
+    canDownload().then((ok) => { const b = $('[data-act=dl]'); if (b) b.hidden = !ok; });
+  }
   const restore = async (text) => {
     if (!text.trim()) return status('Paste the save text or choose a file first.');
     if (save && (await dialog(`Replace ${save.name} (Lv ${save.level}) in slot ${n} with this save?`, ['Cancel', 'Replace'])) !== 1) return;
@@ -214,7 +218,9 @@ function showBackup(app, n, save) {
       try { await navigator.clipboard.writeText(json); toast('Copied!'); }
       catch { ta.focus(); ta.select(); toast('Text selected — use Copy from your keyboard menu.'); }
     }
-    if (act === 'dl') { exportSave(save); toast('If nothing downloaded, use Copy text instead.'); }
+    if (act === 'dl') {
+      try { await exportSave(save); } catch { toast('Download didn\u2019t go through. Use Copy text instead.'); }
+    }
     if (act === 'file') {
       const f = await pickFile('');
       if (!f) return;
@@ -423,14 +429,17 @@ export function showSettings(app, back) {
       <label class="field">Music <input type="range" min="0" max="1" step="0.05" value="${st.musicVol}" data-k="musicVol"></label>
       <label class="field">Sound effects <input type="range" min="0" max="1" step="0.05" value="${st.sfxVol}" data-k="sfxVol"></label>
       <label class="field check"><input type="checkbox" ${st.timer ? 'checked' : ''} data-k="timer"> Answer timer (turn off for relaxed studying)</label>
-      <h3>AI question maker (Claude API)</h3>
-      <p class="hint">Needed only to turn PowerPoints and notes into exam questions. Your key is stored on this device only and sent only to Anthropic.</p>
+      <h3>AI question maker</h3>
+      <p class="hint ai-status">Checking…</p>
+      <div class="key-section">
+      <p class="hint">Outside the Claude app (for example on GitHub Pages), the game needs your own Claude API key. It is stored on this device only and sent only to Anthropic.</p>
       <label class="field">API key <input type="password" placeholder="sk-ant-..." value="${esc(st.apiKey)}" data-k="apiKey" autocomplete="off"></label>
       <label class="field">Model <select data-k="model">
         ${[['claude-sonnet-5-5', 'Claude Sonnet 5.5 (best questions)'], ['claude-haiku-5-5', 'Claude Haiku 5.5 (cheapest, fastest)'], ['claude-opus-5-5', 'Claude Opus 5.5 (most thorough)']]
           .map(([v, l]) => `<option value="${v}" ${st.model === v ? 'selected' : ''}>${l}</option>`).join('')}
       </select></label>
       <div class="row"><button class="ghost" data-act="help">How do I get a key?</button><button class="ghost" data-act="test">Test key</button></div>
+      </div>
       <div class="row"><button data-act="back">Done</button></div>
     </div>
   </div>`));
@@ -442,6 +451,12 @@ export function showSettings(app, back) {
       audio.setVolumes(st.musicVol, st.sfxVol);
     })
   );
+  getBuiltinClaude().then((b) => {
+    node.querySelector('.ai-status').innerHTML = b
+      ? '✅ <b>Built in.</b> You\u2019re playing inside the Claude app, so Claude writes your questions. No key needed.'
+      : st.apiKey ? '🔑 Using your API key.' : 'Not set up. Add an API key below to turn slides, PDFs and notes into questions.';
+    node.querySelector('.key-section').hidden = !!b;
+  });
   node.querySelector('[data-act=help]').addEventListener('click', () => showApiHelp());
   node.querySelector('[data-act=test]').addEventListener('click', async (e) => {
     if (!st.apiKey) return toast('Paste your key first.');
@@ -542,17 +557,20 @@ export function showAddMaterial(app, back, initialFiles = null) {
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide">
       <h2>＋ Add study material</h2>
-      <div class="tabs"><button data-tab="file" class="on">Files (PowerPoint, PDF…)</button><button data-tab="paste">Quizlet / paste</button><button data-tab="notes">Notes → AI</button></div>
+      <div class="tabs"><button data-tab="file" class="on">Files (PowerPoint, PDF…)</button><button data-tab="paste">Quizlet / paste</button><button data-tab="notes" class="ai-on" hidden>Notes → Claude</button></div>
 
       <div class="tab" data-tab="file">
-        <p class="hint">Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. With an API key, Claude writes exam-style questions from them. Without one, terms are pulled from “Term: definition” lines and slide titles.</p>
+        <p class="hint ai-on" hidden>Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. Claude reads the text, speaker notes and pictures (diagrams, charts, screenshots) and writes short exam-style questions.</p>
+        <p class="hint ai-off">Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. Terms are pulled from lines like “Term: definition”.</p>
         <label class="filebtn">📄 Choose files<input type="file" multiple></label>
         <ul class="file-list"></ul>
         <label class="field check merge-opt" hidden><input type="checkbox" checked class="merge"> Merge into one deck (e.g. everything for one exam)</label>
         <div class="row file-actions" hidden>
-          <button class="ghost" data-act="offline">Extract terms offline</button>
-          <button data-act="ai">✨ Make questions with AI</button>
+          <button class="ghost ai-on" data-act="offline" hidden>Quick extract (no AI)</button>
+          <button class="ai-off" data-act="offline">Extract terms</button>
+          <button class="ai-on" data-act="ai" hidden>✨ Make questions with Claude</button>
         </div>
+        <p class="hint ai-off small-note">For real exam questions, play inside the Claude app (Claude writes them for you), or add an API key in ⚙ Settings.</p>
       </div>
 
       <div class="tab" data-tab="paste" hidden>
@@ -560,13 +578,14 @@ export function showAddMaterial(app, back, initialFiles = null) {
         Quizlet doesn’t let other sites read sets from a link, so export is the way in.<br>
         Also works: one card per line as <code>term - definition</code>, <code>term: definition</code> or CSV.</p>
         <textarea rows="7" placeholder="Phishing&#9;A deceptive message that tricks people…&#10;Firewall&#9;Filters network traffic by rules"></textarea>
-        <div class="row"><button data-act="parse">Preview cards</button></div>
+        <div class="row"><button class="ghost ai-on" data-act="aipaste" hidden>✨ Turn into short questions</button><button data-act="parse">Use as flashcards</button></div>
+        <p class="hint ai-on" hidden>Long Quizlet definitions make clunky answer buttons. ✨ has Claude rewrite the set as short multiple-choice questions.</p>
       </div>
 
       <div class="tab" data-tab="notes" hidden>
         <p class="hint">Paste lecture notes, a study guide or a textbook section. Claude turns it into terms and multiple-choice questions.</p>
         <textarea rows="7" class="notes" placeholder="Paste notes here…"></textarea>
-        <div class="row"><button data-act="ainotes">✨ Make questions with AI</button></div>
+        <div class="row"><button data-act="ainotes">✨ Make questions with Claude</button></div>
       </div>
 
       <div class="preview" hidden></div>
@@ -622,26 +641,37 @@ export function showAddMaterial(app, back, initialFiles = null) {
     back();
   };
 
-  const needKey = () => {
-    if (st.apiKey) return false;
-    dialog('AI question-making needs a Claude API key. Add one in Settings (there is a step-by-step guide there).', ['Open settings', 'Not now']).then((c) => {
-      if (c === 0) showSettings(app, () => showAddMaterial(app, back));
-    });
-    return true;
-  };
+  // Show only the options that can work here.
+  let mode = null;
+  aiMode(st).then((m) => {
+    mode = m;
+    node.querySelectorAll('.ai-on').forEach((el) => (el.hidden = !m));
+    node.querySelectorAll('.ai-off').forEach((el) => (el.hidden = !!m));
+  });
 
   const aiErr = (err) => {
     const msg = /Failed to fetch|NetworkError|Load failed/i.test(err.message)
-      ? "Couldn't reach the Claude API from here. If you're playing inside a preview window, open the game in its own browser tab."
+      ? "Couldn't reach Claude. Check your connection and try again."
       : err.message;
     toast('AI error: ' + msg, 6000);
+  };
+
+  /** Runs the AI with a busy button. */
+  const withBusy = async (btn, fn) => {
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Reading…';
+    try { await fn((t) => (btn.textContent = t)); }
+    catch (err) { aiErr(err); }
+    btn.disabled = false;
+    btn.textContent = label;
   };
 
   // ---------------- files
   const renderFiles = () => {
     const ok = files.filter((f) => f.res);
     $('.file-list').innerHTML = files.map((f) => `<li><span>${f.res ? '✔' : f.error ? '⚠' : '⏳'} <b>${esc(f.file.name)}</b></span>
-      <small class="${f.error ? 'err' : ''}">${f.error ? esc(f.error) : f.res ? `${f.res.count} ${f.res.unit}${f.res.count === 1 ? '' : 's'}` : 'reading…'}</small></li>`).join('');
+      <small class="${f.error ? 'err' : ''}">${f.error ? esc(f.error) : f.res ? `${f.res.count} ${f.res.unit}${f.res.count === 1 ? '' : 's'}${f.res.pics ? ` · ${f.res.pics} picture${f.res.pics === 1 ? '' : 's'}` : ''}${f.res.scanned ? ' · scanned' : ''}` : 'reading…'}</small></li>`).join('');
     $('.merge-opt').hidden = ok.length < 2;
     $('.file-actions').hidden = !ok.length || files.some((f) => !f.res && !f.error);
   };
@@ -675,46 +705,51 @@ export function showAddMaterial(app, back, initialFiles = null) {
     return ok.map((f, i) => ({ name: f.base, source: f.file.name + label, items: results[i] }));
   };
 
-  $('[data-act=offline]').addEventListener('click', async () => {
-    showPreview(await buildDecks(async (f) => fileToItemsOffline(f.res), ''));
-  });
+  node.querySelectorAll('[data-act=offline]').forEach((btn) => btn.addEventListener('click', async () => {
+    // A file that can't be read offline (e.g. a scanned PDF) is skipped, not fatal for the others.
+    const skipped = [];
+    const decks = await buildDecks(async (f) => {
+      try { return fileToItemsOffline(f.res); } catch (err) { skipped.push(`${f.file.name}: ${err.message}`); return []; }
+    }, '');
+    if (skipped.length) toast(skipped.join(' '), 6000);
+    if (decks.some((d) => d.items.length)) showPreview(decks);
+  }));
 
-  $('[data-act=ai]').addEventListener('click', async (e) => {
-    if (needKey()) return;
-    const btn = e.target;
-    const label = btn.textContent;
-    btn.disabled = true;
-    try {
+  $('[data-act=ai]').addEventListener('click', (e) =>
+    withBusy(e.target, async (say) => {
       const decks = await buildDecks(async (f, i, n) => {
         // Text files that already are term/definition lists don't need the AI.
         if (f.res.kind === 'text') { const direct = parsePairsText(f.res.text); if (direct.length) return direct; }
+        say(`Reading ${n > 1 ? `file ${i + 1}/${n}` : 'file'}…`);
+        const sections = await fileToSections(f.res, true);
         return aiGenerate({
-          text: fileToText(f.res), apiKey: st.apiKey, model: st.model,
-          onProgress: (p, parts) => (btn.textContent = `Thinking… ${n > 1 ? `file ${i + 1}/${n}` : ''}${parts > 1 ? ` part ${Math.min(p + 1, parts)}/${parts}` : ''}`),
+          sections, settings: st,
+          onProgress: (p, parts) => say(`Writing questions… ${n > 1 ? `file ${i + 1}/${n} ` : ''}${parts > 1 ? `part ${Math.min(p + 1, parts)}/${parts}` : ''}`),
         });
-      }, ' (AI)');
+      }, ' (Claude)');
       showPreview(decks);
-    } catch (err) { aiErr(err); }
-    btn.disabled = false;
-    btn.textContent = label;
-  });
+    })
+  );
 
   // ---------------- paste & notes
   $('[data-act=parse]').addEventListener('click', () =>
-    showPreview([{ name: 'Quizlet set', source: 'Pasted / Quizlet', items: parsePairsText($('[data-tab=paste] textarea').value) }])
+    showPreview([{ name: 'Quizlet set', source: 'Pasted / Quizlet', items: parsePairsText($('.tab[data-tab=paste] textarea').value) }])
   );
-  $('[data-act=ainotes]').addEventListener('click', async (e) => {
+  $('[data-act=aipaste]').addEventListener('click', (e) => {
+    const t = $('.tab[data-tab=paste] textarea').value.trim();
+    if (t.length < 20) return toast('Paste your flashcards first.');
+    withBusy(e.target, async (say) => {
+      const items = await aiGenerate({ sections: [{ text: `These are the student's flashcards (term and definition per line):\n${t}`, images: [] }], settings: st, onProgress: () => say('Writing questions…') });
+      showPreview([{ name: 'Quizlet set', source: 'Quizlet (Claude)', items }]);
+    });
+  });
+  $('[data-act=ainotes]').addEventListener('click', (e) => {
     const t = $('.notes').value.trim();
     if (t.length < 40) return toast('Paste a bit more text first.');
-    if (needKey()) return;
-    const btn = e.target;
-    btn.disabled = true;
-    try {
-      const items = await aiGenerate({ text: t, apiKey: st.apiKey, model: st.model, onProgress: () => (btn.textContent = 'Thinking…') });
-      showPreview([{ name: 'My notes', source: 'Notes (AI)', items }]);
-    } catch (err) { aiErr(err); }
-    btn.disabled = false;
-    btn.textContent = '✨ Make questions with AI';
+    withBusy(e.target, async (say) => {
+      const items = await aiGenerate({ sections: [{ text: t, images: [] }], settings: st, onProgress: () => say('Writing questions…') });
+      showPreview([{ name: 'My notes', source: 'Notes (Claude)', items }]);
+    });
   });
 
   $('[data-act=back]').addEventListener('click', back);
@@ -868,7 +903,7 @@ export function showAbilities(app, back) {
 // ---------------------------------------------------------------- how to play
 
 const HOWTO = [
-  ['🕹 Moving', 'Desktop: arrow keys or WASD. Phone: the D-pad in the bottom-left corner. Walk into people to talk and into doors to go inside.'],
+  ['🕹 Moving', 'Desktop: arrow keys or WASD, and E (or Space) to talk to whoever you\u2019re facing. Phone: the D-pad in the bottom-left corner and the 💬 Talk button on the right. Walk into doors to go inside.'],
   ['⚔ Battles', 'Touch a monster to fight. It asks a multiple-choice question from your decks. Right answer: you get a turn to attack. Wrong answer: it hits you, and you see the correct answer so you learn it.'],
   ['✨ Focus & abilities', 'Correct answers fill your Focus (◆). Spend it on abilities like 💡 Hint, ✨ Brain Blast and 🛡 Mind Shield. You learn new ones as you level up. Answer fast for critical hits and bonus Focus.'],
   ['📚 Your decks', 'Monsters only ask about the decks you check. Add Quizlet sets, PowerPoints, PDFs or notes in the Great Library or with the 📚 button.'],
@@ -928,6 +963,7 @@ export function showStory(name) {
 export function mountDpad(app) {
   app.dpad = { up: false, down: false, left: false, right: false };
   const hud = document.getElementById('hud');
+  mountInteract(app, hud);
   if (hud.querySelector('.dpad')) return;
   const pad = h(`<div class="dpad" aria-label="Movement">
     <button data-d="up" aria-label="Up">▲</button><button data-d="left" aria-label="Left">◀</button>
@@ -943,7 +979,21 @@ export function mountDpad(app) {
   });
 }
 
+/** "E Talk" bubble over whoever you're facing, plus a Talk button for touch screens. */
+function mountInteract(app, hud) {
+  const touch = window.matchMedia?.('(pointer: coarse)').matches;
+  const prompt = h(`<div class="interact-prompt" hidden>${touch ? '💬 Talk' : '<kbd>E</kbd> Talk'}</div>`);
+  const btn = h(`<button class="act-btn" aria-label="Talk" disabled>💬<small>Talk</small></button>`);
+  hud.append(prompt, btn);
+  app.interactEl = prompt;
+  let queued = false;
+  app.setActionReady = (ready) => { btn.disabled = !ready; btn.classList.toggle('ready', ready); };
+  app.consumeAction = () => { const q = queued; queued = false; return q; };
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); queued = true; });
+}
+
 export function releaseDpad(app) {
+  if (app.interactEl) app.interactEl.hidden = true;
   if (!app.dpad) return;
   for (const k of Object.keys(app.dpad)) app.dpad[k] = false;
   document.querySelectorAll('.dpad .held').forEach((b) => b.classList.remove('held'));

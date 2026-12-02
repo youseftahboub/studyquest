@@ -103,11 +103,26 @@ export function listSlots() {
   return Array.from({ length: SLOT_COUNT }, (_, i) => loadSlot(i + 1));
 }
 
-export function exportSave(save) {
-  const blob = new Blob([JSON.stringify(save, null, 1)], { type: 'application/json' });
+let dlPromise = null;
+function downloadsCap() {
+  if (!dlPromise) dlPromise = window.claude?.use ? Promise.resolve(window.claude.use('downloads')).catch(() => null) : Promise.resolve(null);
+  return dlPromise;
+}
+const framed = () => { try { return window.self !== window.top; } catch { return true; } };
+
+/** True when a file download can actually happen here. */
+export async function canDownload() {
+  return !!(await downloadsCap()) || !framed();
+}
+
+export async function exportSave(save) {
+  const filename = `studyquest-slot${save.slot}-${save.name.replace(/\W+/g, '_')}.json`;
+  const data = JSON.stringify(save, null, 1);
+  const dl = await downloadsCap();
+  if (dl) return dl.save({ filename, data: new Blob([data], { type: 'application/json' }) });
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `studyquest-slot${save.slot}-${save.name.replace(/\W+/g, '_')}.json`;
+  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

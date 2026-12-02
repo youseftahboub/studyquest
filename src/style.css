@@ -254,3 +254,26 @@ body.in-battle .hud-right, body.in-battle .hud-left { display: none; }
 .dpad [data-d=right] { grid-area: 2 / 3; } .dpad [data-d=down] { grid-area: 3 / 2; }
 @media (pointer: coarse) { .dpad { display: grid; } }
 body.in-battle .dpad { display: none !important; }
+
+/* ---------- battle HUD (DOM, crisp) */
+#battle-hud { position: absolute; left: 0; right: 0; top: max(8px, env(safe-area-inset-top)); display: flex; justify-content: space-between; gap: 10px; padding: 0 8px; pointer-events: none !important; }
+.bh-box { width: min(250px, 47%); padding: 6px 9px 7px; }
+.bh-name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bh-box .bar { height: 16px; }
+.bh-box .bar span { font-size: 11px; line-height: 12px; }
+.bh-focus { font-size: 12px; font-weight: 700; color: var(--accent); margin-top: 3px; letter-spacing: 1px; }
+
+/* ---------- interact */
+.interact-prompt { position: absolute; left: 0; top: 0; pointer-events: none !important; background: rgba(27,27,42,.92); color: #fff; border: 2px solid var(--accent);
+  border-radius: 6px; padding: 3px 8px; font: 700 13px var(--body); white-space: nowrap; animation: bob 1s ease-in-out infinite alternate; }
+.interact-prompt kbd { display: inline-block; background: var(--accent); color: var(--ink); border-radius: 3px; padding: 0 5px; margin-right: 3px; font: 700 12px var(--pixel); }
+@keyframes bob { to { margin-top: -3px; } }
+.act-btn { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(40px, env(safe-area-inset-bottom)); width: 76px; height: 76px; border-radius: 50%;
+  display: none; flex-direction: column; align-items: center; justify-content: center; font-size: 24px; padding: 0; line-height: 1;
+  background: rgba(38,38,70,.78); color: var(--text); border: 2px solid rgba(245,246,250,.7); box-shadow: none; touch-action: none; }
+.act-btn small { font-size: 11px; font-weight: 700; margin-top: 3px; }
+.act-btn.ready { background: var(--accent); color: var(--ink); }
+@media (pointer: coarse) { .act-btn { display: flex; } }
+body.in-battle .act-btn, body.in-battle .interact-prompt { display: none !important; }
+
+body.in-battle #toasts { padding-top: 96px; }

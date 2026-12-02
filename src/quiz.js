@@ -1,6 +1,7 @@
 // Question generation with Leitner-style spaced repetition.
 import { activeItems } from './state.js';
 import { shuffle, answersMatch } from './util.js';
+import { cleanLine, isGenericTerm } from './decks.js';
 
 function weightOf(save, item, now) {
   const s = save.cardStats[item.id];
@@ -45,8 +46,23 @@ export function shorten(text, max) {
  * Builds one short multiple-choice question from the save's active decks.
  * Returns { itemId, mode, prompt, ask, choices, correct, answerText, explain } or null if no material.
  */
+/** Cards that can make a fair question. Catches junk from older imports (generic slide titles, fragments). */
+export function usableItem(it) {
+  if (it.kind === 'mcq') return it.choices?.length >= 2 && String(it.q).trim().length > 5;
+  const term = cleanLine(it.term), def = cleanLine(it.def);
+  if (!term || !def || isGenericTerm(term)) return false;
+  if (term.length > 80 || def.length < 10) return false;
+  return true;
+}
+
+function questionItems(save) {
+  const all = activeItems(save).map((it) => (it.kind === 'pair' ? { ...it, term: cleanLine(it.term), def: cleanLine(it.def) } : it));
+  const good = all.filter(usableItem);
+  return good.length ? good : all;
+}
+
 export function makeQuestion(save, recent = []) {
-  const items = activeItems(save);
+  const items = questionItems(save);
   if (!items.length) return null;
   const item = pickWeighted(save, items, recent);
 
