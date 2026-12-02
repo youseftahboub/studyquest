@@ -75,7 +75,7 @@ textarea { resize: vertical; font-size: 14px; }
 .title-logo { font: 900 clamp(38px, 10vw, 72px) var(--pixel); letter-spacing: 4px; color: #fff; text-shadow: 4px 4px 0 var(--accent2), 8px 8px 0 var(--ink); }
 .title-logo span { color: var(--accent); }
 .title-sub { color: var(--dim); font-size: 16px; }
-.title-hero { width: 96px; height: 96px; image-rendering: pixelated; }
+.title-hero { width: 64px; height: 96px; image-rendering: pixelated; }
 .title-foot { color: var(--dim); font-size: 12px; font-family: var(--pixel); }
 .blink { animation: blink 1.2s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .55; } }
@@ -205,11 +205,11 @@ body.in-battle .hud-right, body.in-battle .hud-left { display: none; }
 
 /* ---------- buildings */
 .building { background: linear-gradient(var(--wall) 0 64px, var(--panel) 64px); }
-.bld-scene { position: relative; height: 70px; margin: -18px -18px 8px; background:
+.bld-scene { position: relative; height: 80px; margin: -18px -18px 8px; background:
   linear-gradient(transparent 58px, rgba(0,0,0,.25) 58px),
   repeating-linear-gradient(90deg, var(--floor) 0 22px, color-mix(in srgb, var(--floor) 85%, #000) 22px 24px);
   border-bottom: 3px solid var(--ink); display: flex; align-items: flex-end; justify-content: center; gap: 18px; }
-.bld-scene canvas { image-rendering: pixelated; width: 64px; height: 64px; }
+.bld-scene canvas { image-rendering: pixelated; width: 48px; height: 72px; }
 .bld-icon { font-size: 34px; margin-bottom: 14px; filter: drop-shadow(2px 2px 0 rgba(0,0,0,.4)); }
 .speaker-line { font-size: 15px; line-height: 1.45; }
 .speaker-line b { color: var(--accent); }
@@ -285,3 +285,20 @@ body.in-battle #toasts { padding-top: 96px; }
 .deck-row.guessed { border: 2px dashed #b58f3b; }
 .guess-note { font-size: 12px; color: var(--accent); margin-top: 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .guess-note button { font-size: 12px; padding: 4px 8px; }
+
+.cap { color: #ff8a80; font-size: 11px; }
+.area-caps { color: var(--text) !important; background: var(--panel2); border-radius: 6px; padding: 8px 10px; }
+
+/* ---------- battle transition */
+#transition { position: fixed; inset: 0; pointer-events: none; z-index: 60; display: flex; flex-direction: column; }
+#transition i { flex: 1; background: #0e0e1a; transform: scaleX(0); transform-origin: left; }
+#transition i:nth-child(even) { transform-origin: right; }
+#transition.in i { animation: blindIn .3s steps(6) forwards; }
+#transition.out i { transform: scaleX(1); animation: blindOut .34s steps(6) forwards; }
+@keyframes blindIn { to { transform: scaleX(1); } }
+@keyframes blindOut { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+#battle-ui.pulse-good { animation: goodPulse .45s; }
+#battle-ui.pulse-bad { animation: badPulse .45s; }
+@keyframes goodPulse { 30% { box-shadow: 0 0 0 3px var(--ink), 0 0 0 7px #2ecc71, 0 8px 24px rgba(0,0,0,.5); } }
+@keyframes badPulse { 20%, 60% { transform: translateX(-50%) translateX(-6px); } 40%, 80% { transform: translateX(-50%) translateX(6px); } }
+@media (orientation: portrait) { @keyframes badPulse { 20%, 60% { transform: translateX(-50%) translateX(-6px); } 40%, 80% { transform: translateX(-50%) translateX(6px); } } }

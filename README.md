@@ -22,7 +22,7 @@ Answer correctly to strike back. Miss, and they hit you. The only way to level u
 - **Living town**: NPCs look around and turn to face you, and villagers wander the streets
 - **Spaced repetition**: each card moves through Leitner boxes, and cards you miss come back more often until you master them. Mastery is tracked per deck, and the Character screen lists your weak spots.
 - **RPG progression**: XP comes only from correct answers. Levels give stat points (Vitality, Strength, Guard, Wisdom).
-  - Four zones gated by level: Meadow, Whisper Forest (Lv 3), Sunscorch Desert (Lv 6) and Exam Castle (Lv 10)
+  - Four zones gated by level: Meadow, Whisper Forest (Lv 5), Sunscorch Desert (Lv 10) and Exam Castle (Lv 15). Each area caps your level and stats until you beat its guardian
   - Each zone has a crowned guardian boss
 - **3 save slots**: one per class or exam, each with its own hero, decks and progress. Progress saves automatically; **Transfer** copies a save as text or a file so you can move it to another device.
 - **Avatar creator**: skin, hair style and color, outfit and accessories

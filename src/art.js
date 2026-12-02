@@ -49,148 +49,209 @@ export const DEFAULT_LOOK = {
   accessory: 'none',
 };
 
-// dir: 0 down, 1 left, 2 right, 3 up. frame: 0 stand, 1 step A, 2 step B
+// Characters are 16x24. Each direction has CHAR_FRAMES frames:
+//   0 idle, 1 idle breathing (upper body 1px lower), 2-5 walk cycle, 6 blink.
+// dir: 0 down, 1 left, 2 right, 3 up (left is mirrored from right).
+export const CHAR_W = 16, CHAR_H = 24, CHAR_FRAMES = 7;
+export const frameOf = (dir, f) => dir * CHAR_FRAMES + f;
+
+const mix = (a, b, t) => {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (n, s) => (n >> s) & 255;
+  const m = (s) => Math.round(ch(pa, s) + (ch(pb, s) - ch(pa, s)) * t);
+  return '#' + ((1 << 24) | (m(16) << 16) | (m(8) << 8) | m(0)).toString(16).slice(1);
+};
+
 function drawCharFrame(look, dir, frame) {
-  const [c, ctx] = makeCanvas(16, 16);
-  const p = (x, y, col, w = 1, h = 1) => {
-    ctx.fillStyle = col;
-    ctx.fillRect(x, y, w, h);
-  };
-  const skin = look.skin, hair = look.hair, shirt = look.shirt, pants = look.pants;
-  const shoe = '#3b2a20', eye = '#1a1a2e';
-  const shirtDk = shade(shirt, -0.25), hairDk = shade(hair, -0.25), skinDk = shade(skin, -0.15);
-  const capCol = shade(shirt, -0.1);
+  const [c, ctx] = makeCanvas(CHAR_W, CHAR_H);
+  const p = (x, y, col, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
   const side = dir === 1 || dir === 2;
+  const view = dir === 0 ? 'front' : dir === 3 ? 'back' : 'side';
 
+  const skin = look.skin, skinSh = shade(skin, -0.18), skinHi = shade(skin, 0.12);
+  const hair = look.hair, hairSh = shade(hair, -0.28), hairHi = shade(hair, 0.3);
+  const shirt = look.shirt, shirtSh = shade(shirt, -0.25), shirtHi = shade(shirt, 0.2);
+  const pants = look.pants, pantsSh = shade(pants, -0.3);
+  const shoe = '#3b2a20', shoeHi = '#6d4c41', eye = '#1a1a2e';
+  const blush = mix(skin, '#ff6f6f', 0.35);
+  const capCol = shade(shirt, -0.08), capSh = shade(shirt, -0.32);
+
+  // frame -> pose
+  const walk = frame >= 2 && frame <= 5 ? frame - 2 : -1;
+  const bob = frame === 1 ? 1 : walk === 1 || walk === 3 ? -1 : 0; // upper-body offset
+  const blink = frame === 6;
+  const stepL = walk === 0, stepR = walk === 2; // which leg is lifted (front/back) or forward (side)
+  const U = (y) => y + bob; // upper body rows move with the bob
+
+  // ---------------------------------------------------------------- legs
   if (!side) {
-    // legs
-    const lUp = frame === 2 ? 1 : 0, rUp = frame === 1 ? 1 : 0;
-    p(5, 12, pants, 6, 1);
-    p(5, 13 - lUp, pants, 2, 1);
-    p(9, 13 - rUp, pants, 2, 1);
-    p(5, 14 - lUp, shoe, 2, 1);
-    p(9, 14 - rUp, shoe, 2, 1);
-    // body
-    p(5, 8, shirt, 6, 4);
-    p(5, 11, shirtDk, 6, 1);
-    // arms (swing)
-    const la = frame === 1 ? -1 : 0, ra = frame === 2 ? -1 : 0;
-    p(4, 8, shirt, 1, 2);
-    p(11, 8, shirt, 1, 2);
-    p(4, 10 + la, skin);
-    p(11, 10 + ra, skin);
-    // head
-    p(4, 2, skin, 8, 6);
-    if (dir === 0) {
-      p(6, 5, eye);
-      p(9, 5, eye);
-    }
+    const leg = (x, lifted, sh) => {
+      const top = 18, bottom = lifted ? 20 : 21;
+      p(x, top, pants, 3, bottom - top + 1);
+      p(x + (sh ? 2 : 0), top, pantsSh, 1, bottom - top + 1);
+      p(x - (x < 8 ? 1 : 0), bottom + 1, shoe, 4, 1);
+      p(x - (x < 8 ? 1 : 0), bottom + 1, shoeHi, 1, 1);
+    };
+    leg(5, view === 'front' ? stepL : stepR, false);
+    leg(8, view === 'front' ? stepR : stepL, true);
   } else {
-    // draw facing right, mirror later for left
-    const stride = frame === 0 ? 0 : 1;
-    if (stride) {
-      p(5, 12, pants, 6, 1);
-      p(5, 13, pants, 2, 1); // back leg
-      p(9, 13, pants, 2, 1); // front leg
-      p(4, 14, shoe, 2, 1);
-      p(10, 14, shoe, 2, 1);
+    if (walk === 0 || walk === 2) {
+      // stride: front leg forward, back leg back
+      p(8, 18, pants, 3, 4); p(10, 18, pantsSh, 1, 4); p(9, 22, shoe, 4, 1); p(12, 22, shoeHi);
+      p(4, 18, pantsSh, 3, 3); p(3, 21, shoe, 3, 1);
+      p(6, 18, pants, 3, 1);
     } else {
-      p(6, 12, pants, 4, 2);
-      p(6, 14, shoe, 2, 1);
-      p(8, 14, shoe, 2, 1);
+      p(6, 18, pants, 4, 4); p(6, 18, pantsSh, 1, 4); p(6, 22, shoe, 5, 1); p(10, 22, shoeHi);
     }
-    p(6, 8, shirt, 4, 4);
-    p(6, 11, shirtDk, 4, 1);
-    const swing = frame === 1 ? 1 : frame === 2 ? -1 : 0;
-    p(7 + swing, 8, shirtDk, 2, 2);
-    p(7 + swing, 10, skin, 2, 1);
-    p(5, 2, skin, 7, 6);
-    p(10, 5, eye);
   }
 
-  // hair
+  // ---------------------------------------------------------------- torso + arms
+  const armSwing = walk === 0 ? 1 : walk === 2 ? -1 : 0; // + = right arm forward (front view: lower hand)
+  if (!side) {
+    const top = U(12);
+    p(4, top, shirt, 8, 17 - top);
+    p(10, top, shirtSh, 2, 17 - top);
+    p(5, top + 1, shirtHi, 1, Math.max(1, 15 - top));
+    if (view === 'front') { p(7, top, skinSh, 2, 1); p(6, top, shirtHi, 1, 1); p(9, top, shirtHi, 1, 1); }
+    // belt
+    p(4, 17, pantsSh, 8, 1);
+    if (view === 'front') p(7, 17, '#d4ac0d', 2, 1);
+    // arms: sleeve, then hand
+    const arm = (x, swing, col) => {
+      p(x, top, col, 1, 3);
+      p(x, top + 3, shirtSh, 1, 1);
+      p(x, top + 4 + swing, skin, 1, 2);
+    };
+    arm(3, view === 'front' ? -armSwing : armSwing, shirt);
+    arm(12, view === 'front' ? armSwing : -armSwing, shirtSh);
+  } else {
+    const top = U(12);
+    p(5, top, shirt, 6, 17 - top);
+    p(5, top, shirtSh, 1, 17 - top);
+    p(9, top + 1, shirtHi, 1, Math.max(1, 15 - top));
+    p(5, 17, pantsSh, 6, 1);
+    // near arm swings forward/back
+    const ax = walk === 0 ? 9 : walk === 2 ? 5 : 7;
+    p(ax, top, shirtSh, 2, 3);
+    p(ax, top + 3, skin, 2, 2);
+    p(ax + (walk === 0 ? 1 : 0), top + 4, skinSh, 1, 1);
+  }
+
+  // ---------------------------------------------------------------- head
+  const hy = U(0);
+  if (view !== 'side') {
+    p(5, hy + 3, skin, 6, 1);
+    p(4, hy + 4, skin, 8, 6);
+    p(5, hy + 10, skin, 6, 1);
+    p(11, hy + 4, skinSh, 1, 6);
+    p(10, hy + 10, skinSh, 1, 1);
+    p(7, hy + 11, skinSh, 2, 1); // neck
+    if (view === 'front') {
+      p(5, hy + 5, skinHi, 1, 2);
+      if (blink) { p(6, hy + 7, eye); p(9, hy + 7, eye); }
+      else { p(6, hy + 6, eye, 1, 2); p(9, hy + 6, eye, 1, 2); p(6, hy + 6, '#4a4a6a'); p(9, hy + 6, '#4a4a6a'); }
+      p(5, hy + 8, blush); p(10, hy + 8, blush);
+    }
+  } else {
+    p(6, hy + 3, skin, 5, 1);
+    p(5, hy + 4, skin, 7, 6);
+    p(6, hy + 10, skin, 5, 1);
+    p(12, hy + 7, skin); // nose
+    p(5, hy + 4, skinSh, 1, 6);
+    p(7, hy + 11, skinSh, 2, 1);
+    if (blink) p(10, hy + 7, eye); else { p(10, hy + 6, eye, 1, 2); p(10, hy + 6, '#4a4a6a'); }
+    p(10, hy + 8, blush);
+    p(7, hy + 7, skinSh); // ear
+  }
+
+  // ---------------------------------------------------------------- hair
   const hs = look.hairStyle;
-  if (dir === 3) {
-    if (hs === 'cap') {
-      p(4, 1, capCol, 8, 3);
-      p(4, 4, hair, 8, 3);
-    } else if (hs !== 'buzz') {
-      p(4, 1, hair, 8, 7);
-      p(4, 7, hairDk, 8, 1);
-      if (hs === 'long') p(4, 8, hair, 8, 2);
-      if (hs === 'ponytail') p(7, 8, hair, 2, 2);
-      if (hs === 'spiky') { p(5, 0, hair); p(8, 0, hair); p(10, 0, hair); }
-    } else {
-      p(4, 1, hair, 8, 5);
-    }
-  } else if (!side) {
-    if (hs === 'cap') {
-      p(4, 1, capCol, 8, 2);
-      p(3, 3, shade(capCol, -0.2), 10, 1);
-    } else {
-      p(4, 1, hair, 8, 2);
-      if (hs !== 'buzz') {
-        p(4, 3, hair, 1, 2);
-        p(11, 3, hair, 1, 2);
-        p(5, 3, hair, 3, 1);
-      }
-      if (hs === 'long') { p(3, 3, hair, 1, 7); p(12, 3, hair, 1, 7); p(4, 5, hairDk, 1, 4); p(11, 5, hairDk, 1, 4); }
-      if (hs === 'spiky') { p(4, 0, hair); p(7, 0, hair); p(10, 0, hair); p(9, 3, hair); }
-      if (hs === 'ponytail') { p(12, 3, hair, 1, 5); p(13, 4, hairDk, 1, 3); }
-    }
+  const H = (x, y, w = 1, h = 1, col = hair) => p(x, hy + y, col, w, h);
+  if (hs === 'cap') {
+    if (view === 'front') { H(4, 1, 8, 3, capCol); H(5, 1, 3, 1, shade(capCol, 0.2)); H(3, 4, 10, 1, capSh); H(4, 5, 1, 2); H(11, 5, 1, 2, hairSh); }
+    else if (view === 'back') { H(4, 1, 8, 4, capCol); H(4, 4, 8, 1, capSh); H(4, 5, 8, 4); H(4, 8, 8, 1, hairSh); }
+    else { H(5, 1, 7, 3, capCol); H(6, 1, 3, 1, shade(capCol, 0.2)); H(9, 4, 5, 1, capSh); H(5, 4, 3, 4); H(5, 7, 2, 1, hairSh); }
+  } else if (hs === 'buzz') {
+    if (view === 'front') { H(5, 2, 6, 1); H(4, 3, 8, 1); H(4, 4, 1, 1); H(11, 4, 1, 1, hairSh); }
+    else if (view === 'back') { H(5, 2, 6, 1); H(4, 3, 8, 5); H(4, 7, 8, 1, hairSh); }
+    else { H(6, 2, 5, 1); H(5, 3, 7, 1); H(5, 4, 2, 3); }
   } else {
-    if (hs === 'cap') {
-      p(5, 1, capCol, 7, 2);
-      p(10, 3, shade(capCol, -0.2), 4, 1);
-      p(5, 3, hair, 2, 2);
+    // shared base for short / long / spiky / ponytail
+    if (view === 'front') {
+      H(5, 1, 6, 1); H(4, 2, 8, 2); H(4, 4, 1, 2); H(11, 4, 1, 2, hairSh); H(5, 4, 3, 1); H(10, 4, 1, 1, hairSh);
+      H(5, 2, 3, 1, hairHi); H(11, 2, 1, 2, hairSh);
+    } else if (view === 'back') {
+      H(5, 1, 6, 1); H(4, 2, 8, 8); H(5, 2, 3, 1, hairHi); H(4, 9, 8, 1, hairSh); H(11, 3, 1, 6, hairSh);
     } else {
-      p(5, 1, hair, 7, 2);
-      if (hs !== 'buzz') p(5, 3, hair, 3, 3);
-      if (hs === 'long') p(4, 3, hair, 3, 7);
-      if (hs === 'spiky') { p(5, 0, hair); p(8, 0, hair); p(11, 0, hair); }
-      if (hs === 'ponytail') { p(3, 3, hair, 2, 5); p(3, 7, hairDk, 2, 1); }
+      H(6, 1, 5, 1); H(5, 2, 7, 2); H(5, 4, 3, 4); H(5, 7, 2, 1, hairSh); H(11, 4, 1, 1); H(7, 2, 3, 1, hairHi);
+    }
+    if (hs === 'long') {
+      if (view === 'front') { H(3, 4, 1, 9, hairSh); H(4, 6, 1, 7); H(12, 4, 1, 9, hairSh); H(11, 6, 1, 7, hairSh); }
+      else if (view === 'back') { H(4, 10, 8, 4); H(4, 13, 8, 1, hairSh); }
+      else { H(4, 4, 2, 9); H(4, 12, 2, 1, hairSh); H(6, 8, 1, 4, hairSh); }
+    }
+    if (hs === 'spiky') {
+      if (view === 'front') { H(4, 0, 1, 2); H(7, 0, 1, 1); H(10, 0, 2, 2); H(6, 4, 1, 1); H(9, 4, 1, 1); }
+      else if (view === 'back') { H(4, 0, 1, 2); H(7, 0, 2, 1); H(11, 0, 1, 2, hairSh); }
+      else { H(5, 0, 1, 2); H(8, 0, 1, 1); H(4, 3, 1, 2); H(11, 1, 1, 1); }
+    }
+    if (hs === 'ponytail') {
+      if (view === 'front') { H(12, 4, 1, 6, hairSh); H(13, 6, 1, 3, hairSh); }
+      else if (view === 'back') { H(7, 10, 2, 4); H(7, 13, 2, 1, hairSh); H(7, 9, 2, 1, '#e74c3c'); }
+      else { H(3, 4, 2, 6); H(3, 9, 2, 1, hairSh); H(5, 4, 1, 1, '#e74c3c'); }
     }
   }
 
-  // accessories
+  // ---------------------------------------------------------------- accessories
   const acc = look.accessory;
   if (acc === 'glasses') {
-    if (dir === 0) { p(5, 5, '#222', 2, 1); p(9, 5, '#222', 2, 1); p(7, 5, '#555', 2, 1); p(6, 5, '#9fd3ff'); p(9, 5, '#9fd3ff'); }
-    else if (side) { p(9, 5, '#222', 2, 1); p(10, 5, '#9fd3ff'); }
+    // small light lenses with the eye showing, joined by a bridge
+    const lens = '#dcefff', rim = '#5b6b7a';
+    if (view === 'front') {
+      p(5, hy + 6, lens, 2, 2); p(9, hy + 6, lens, 2, 2); p(7, hy + 6, rim, 2, 1);
+      if (!blink) { p(6, hy + 6, eye, 1, 2); p(9, hy + 6, eye, 1, 2); } else { p(6, hy + 7, eye); p(9, hy + 7, eye); }
+    } else if (side) {
+      p(10, hy + 6, lens, 2, 2); p(7, hy + 6, rim, 3, 1);
+      if (!blink) p(10, hy + 6, eye, 1, 2); else p(10, hy + 7, eye);
+    }
   } else if (acc === 'headband') {
-    if (dir === 0 || dir === 3) p(4, 3, '#e74c3c', 8, 1);
-    else { p(5, 3, '#e74c3c', 7, 1); p(4, 4, '#e74c3c', 1, 2); }
+    const red = '#e74c3c';
+    if (view === 'front') p(4, hy + 4, red, 8, 1);
+    else if (view === 'back') { p(4, hy + 4, red, 8, 1); p(10, hy + 5, red, 2, 2); }
+    else { p(5, hy + 4, red, 7, 1); p(4, hy + 5, red, 1, 2); }
   } else if (acc === 'scarf') {
-    if (side) { p(6, 8, '#e84393', 4, 1); p(5, 9, '#e84393', 1, 2); }
-    else { p(5, 8, '#e84393', 6, 1); if (dir === 0) p(9, 9, '#e84393', 1, 2); }
+    const pink = '#e84393', pinkSh = '#b83275';
+    if (view === 'front') { p(5, U(12), pink, 6, 1); p(9, U(13), pinkSh, 1, 3); }
+    else if (view === 'back') p(4, U(12), pink, 8, 1);
+    else { p(6, U(12), pink, 5, 1); p(5, U(13), pinkSh, 1, 3); }
   }
 
   if (dir === 1) {
     // mirror right-facing art for left, pixel by pixel (canvas transforms can drop a column)
-    const src = ctx.getImageData(0, 0, 16, 16);
-    const [m, mctx] = makeCanvas(16, 16);
-    const dst = mctx.createImageData(16, 16);
-    for (let y = 0; y < 16; y++)
-      for (let x = 0; x < 16; x++)
-        for (let k = 0; k < 4; k++) dst.data[(y * 16 + (15 - x)) * 4 + k] = src.data[(y * 16 + x) * 4 + k];
+    const src = ctx.getImageData(0, 0, CHAR_W, CHAR_H);
+    const [m, mctx] = makeCanvas(CHAR_W, CHAR_H);
+    const dst = mctx.createImageData(CHAR_W, CHAR_H);
+    for (let y = 0; y < CHAR_H; y++)
+      for (let x = 0; x < CHAR_W; x++)
+        for (let k = 0; k < 4; k++) dst.data[(y * CHAR_W + (CHAR_W - 1 - x)) * 4 + k] = src.data[(y * CHAR_W + x) * 4 + k];
     mctx.putImageData(dst, 0, 0);
     return outline(m);
   }
   return outline(c);
 }
 
-/** Returns a 192x16 canvas: 4 directions x 3 frames (index = dir*3 + frame). */
+/** One row: 4 directions x CHAR_FRAMES frames (index = dir * CHAR_FRAMES + frame). */
 export function drawCharacterSheet(look) {
-  const [c, ctx] = makeCanvas(16 * 12, 16);
+  const [c, ctx] = makeCanvas(CHAR_W * CHAR_FRAMES * 4, CHAR_H);
   for (let dir = 0; dir < 4; dir++)
-    for (let f = 0; f < 3; f++) ctx.drawImage(drawCharFrame(look, dir, f), (dir * 3 + f) * 16, 0);
+    for (let f = 0; f < CHAR_FRAMES; f++) ctx.drawImage(drawCharFrame(look, dir, f), frameOf(dir, f) * CHAR_W, 0);
   return c;
 }
 
-export function drawCharacterPreview(look, dir = 0, frame = 0, scale = 6) {
+export function drawCharacterPreview(look, dir = 0, frame = 0, scale = 4) {
   const src = drawCharFrame(look, dir, frame);
-  const [c, ctx] = makeCanvas(16 * scale, 16 * scale);
-  ctx.drawImage(src, 0, 0, 16 * scale, 16 * scale);
+  const [c, ctx] = makeCanvas(CHAR_W * scale, CHAR_H * scale);
+  ctx.drawImage(src, 0, 0, CHAR_W * scale, CHAR_H * scale);
   return c;
 }
 

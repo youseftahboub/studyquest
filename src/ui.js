@@ -4,7 +4,7 @@ import { ABILITIES } from './abilities.js';
 import { audio } from './audio.js';
 import {
   listSlots, newSave, saveSlot, deleteSlot, exportSave, canDownload, importSaveInto, loadSlot,
-  derivedStats, xpToNext, deckMastery, saveSettings, SLOT_COUNT, WEAPONS, ARMORS, activeItems,
+  derivedStats, xpToNext, deckMastery, saveSettings, SLOT_COUNT, WEAPONS, ARMORS, activeItems, areaCaps,
 } from './state.js';
 import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, mergeItems } from './decks.js';
 import { aiGenerate, aiMode, testApiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
@@ -74,7 +74,7 @@ export function showTitle(app) {
   const node = mountScreen(h(`<div class="title-screen">
     <div class="title-logo">STUDY<span>QUEST</span></div>
     <div class="title-sub">Every battle is a quiz. Every level is earned.</div>
-    <canvas class="title-hero" width="96" height="96"></canvas>
+    <canvas class="title-hero" width="64" height="96"></canvas>
     <button class="big blink">▶ Press Start</button>
     <div class="title-foot">Arrow keys / WASD or tap to move</div>
   </div>`));
@@ -85,8 +85,8 @@ export function showTitle(app) {
     if (!cv.isConnected) return clearInterval(anim);
     const ctx = cv.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, 96, 96);
-    ctx.drawImage(drawCharacterPreview(looks[Math.floor(f / 8) % 3], 0, [1, 0, 2, 0][f % 4], 6), 0, 0);
+    ctx.clearRect(0, 0, 64, 96);
+    ctx.drawImage(drawCharacterPreview(looks[Math.floor(f / 8) % 3], 0, 2 + (f % 4), 4), 0, 0);
     f++;
   }, 180);
   node.querySelector('button').addEventListener('click', () => {
@@ -122,7 +122,7 @@ export function showSlots(app) {
       : `<div class="slot-info empty">Empty</div>
         <div class="slot-btns"><button data-act="new">New game</button><button class="ghost" data-act="import">Load save</button></div>`}
     </div>`);
-    if (s) card.querySelector('canvas').getContext('2d').drawImage(drawCharacterPreview(s.look, 0, 0, 3), 0, 0);
+    if (s) card.querySelector('canvas').getContext('2d').drawImage(drawCharacterPreview(s.look, 0, 0, 2), 8, 0);
     card.addEventListener('click', async (e) => {
       const act = e.target.closest('button')?.dataset.act;
       if (act === 'play') app.startGame(loadSlot(n));
@@ -242,7 +242,7 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
     <div class="panel wide avatar">
       <h2>${existing ? 'Edit your look' : 'Create your hero'}</h2>
       <div class="avatar-layout">
-        <div class="avatar-preview"><canvas width="96" height="96"></canvas>
+        <div class="avatar-preview"><canvas width="96" height="144"></canvas>
           <div class="row"><button class="ghost small" data-rot="-1">⟲</button><button class="ghost small" data-rot="1">⟳</button></div>
         </div>
         <div class="avatar-opts"></div>
@@ -270,8 +270,8 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
   function render() {
     const ctx = cv.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, 96, 96);
-    ctx.drawImage(drawCharacterPreview(look, dir, [1, 0, 2, 0][frame % 4], 6), 0, 0);
+    ctx.clearRect(0, 0, 96, 144);
+    ctx.drawImage(drawCharacterPreview(look, dir, 2 + (frame % 4), 6), 0, 0);
     node.querySelectorAll('.opt').forEach((b) => b.classList.toggle('on', look[b.dataset.key] === b.dataset.val));
   }
   const anim = setInterval(() => { if (!cv.isConnected) return clearInterval(anim); frame++; render(); }, 200);
@@ -327,7 +327,9 @@ export function updateHud(app) {
   hud.querySelector('.hp i').style.width = `${(100 * s.hp) / st.maxHp}%`;
   hud.querySelector('.hp span').textContent = `HP ${s.hp}/${st.maxHp}`;
   hud.querySelector('.xp i').style.width = `${(100 * s.xp) / need}%`;
-  hud.querySelector('.xp span').textContent = `XP ${s.xp}/${need}`;
+  const atCap = areaCaps(s) && s.level >= areaCaps(s).level;
+  hud.querySelector('.xp span').textContent = atCap ? `MAX for area · beat ${areaCaps(s).boss}` : `XP ${s.xp}/${need}`;
+  if (atCap) hud.querySelector('.xp i').style.width = '100%';
   hud.querySelector('.hud-gold').textContent = `🪙 ${s.gold}  🧪 ${s.potions}`;
 }
 
@@ -385,12 +387,15 @@ export function showCharacter(app, back) {
           <div>❤ Max HP <b>${st.maxHp}</b></div><div>⚔ Attack <b>${st.atk}</b></div>
           <div>🛡 Defense <b>${st.def}</b></div><div>🧠 Wisdom <b>${st.wis}</b></div>
         </div>
+        ${(() => { const c = areaCaps(s); if (!c) return '<p class="hint">🏆 All guardians defeated: no stat limits.</p>';
+          const m = (k, lbl) => `${lbl} ${c[k]}${st.capped[k] ? ' <b class="cap">MAX</b>' : ''}`;
+          return `<p class="hint area-caps">📏 <b>${esc(c.area)} limits:</b> Lv ${c.level}${s.level >= c.level ? ' <b class="cap">MAX</b>' : ''} · ${m('atk', 'ATK')} · ${m('def', 'DEF')} · ${m('maxHp', 'HP')}<br>Defeat <b>${esc(c.boss)}</b> to raise them.</p>`; })()}
         <p class="hint">🗡 ${esc(WEAPONS[s.gear?.weapon || 0].name)} · 🛡 ${esc(ARMORS[s.gear?.armor || 0].name)} — upgrade at the Shop.</p>
         ${s.statPoints ? `<p class="hint">You have <b>${s.statPoints}</b> stat point${s.statPoints > 1 ? 's' : ''} to spend:</p>
         <div class="alloc">
-          <button data-a="vit">+ Vitality<br><small>+5 max HP</small></button>
-          <button data-a="str">+ Strength<br><small>+2 attack</small></button>
-          <button data-a="def">+ Guard<br><small>+1 defense</small></button>
+          <button data-a="vit">+ Vitality<br><small>+4 max HP</small></button>
+          <button data-a="str">+ Strength<br><small>+1 attack</small></button>
+          <button data-a="def">+ Guard<br><small>+¾ defense</small></button>
           <button data-a="wis">+ Wisdom<br><small>+1.5s timer, +5% XP</small></button>
         </div>` : ''}
         <h3>Study record</h3>
@@ -860,7 +865,7 @@ export function showBuilding(app, b, actions, onLeave) {
     }
     const node = mountScreen(h(`<div class="menu-screen dim">
       <div class="panel wide building" style="--floor:${inn.floor};--wall:${inn.wall}">
-        <div class="bld-scene"><span class="bld-icon">${inn.icon}</span><canvas width="64" height="64"></canvas></div>
+        <div class="bld-scene"><span class="bld-icon">${inn.icon}</span><canvas width="48" height="72"></canvas></div>
         <h2>${esc(b.name)}</h2>
         <p class="speaker-line"><b>${esc(inn.who)}:</b> ${esc(inn.greet)}</p>
         ${body}
@@ -874,8 +879,8 @@ export function showBuilding(app, b, actions, onLeave) {
       if (!cv.isConnected) return clearInterval(tick);
       const ctx = cv.getContext('2d');
       ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, 64, 64);
-      ctx.drawImage(drawCharacterPreview(look, 0, [0, 0, 1, 0, 0, 2][f % 6], 4), 0, 0);
+      ctx.clearRect(0, 0, 48, 72);
+      ctx.drawImage(drawCharacterPreview(look, 0, [0, 0, 1, 1, 0, 0, 6, 0, 1, 1][f % 10], 3), 0, 0);
       f++;
     }, 300);
     node.addEventListener('click', (e) => {
@@ -969,7 +974,7 @@ const HOWTO = [
   ['✨ Focus & abilities', 'Correct answers fill your Focus (◆). Spend it on abilities like 💡 Hint, ✨ Brain Blast and 🛡 Mind Shield. You learn new ones as you level up. Answer fast for critical hits and bonus Focus.'],
   ['📚 Your decks', 'Monsters only ask about the decks you check. Add Quizlet sets, PowerPoints, PDFs or notes in the Great Library or with the 📚 button.'],
   ['🏘 Town', 'Clinic: free healing. Shop: potions and gear upgrades. Library: your decks. Training Hall: flashcards, practice battles and this guide.'],
-  ['🔓 Progress', 'XP only comes from correct answers. Gates open at Lv 3, 6 and 10, and each land has a crowned guardian. Level-ups give 3 stat points to spend under Menu → Character.'],
+  ['🔓 Progress', 'XP only comes from correct answers. Gates open at Lv 5, 10 and 15. Each land caps your level and stats until you beat its crowned guardian. Each level-up gives 1 stat point to spend under Menu → Character.'],
 ];
 
 export function showHowToPlay(back) {
@@ -1058,4 +1063,21 @@ export function releaseDpad(app) {
   if (!app.dpad) return;
   for (const k of Object.keys(app.dpad)) app.dpad[k] = false;
   document.querySelectorAll('.dpad .held').forEach((b) => b.classList.remove('held'));
+}
+
+// ------------------------------------------------------------ battle transition
+
+/** Pixel "blinds" wipe. 'in' covers the screen, 'out' reveals it. Resolves when done. */
+export function wipe(mode) {
+  let el = document.getElementById('transition');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'transition';
+    el.innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="animation-delay:${i * 28}ms"></i>`).join('');
+    document.body.appendChild(el);
+  }
+  el.className = '';
+  void el.offsetWidth;
+  el.className = mode;
+  return new Promise((r) => setTimeout(() => { if (mode === 'out') el.className = ''; r(); }, mode === 'in' ? 520 : 560));
 }

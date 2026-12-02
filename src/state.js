@@ -70,12 +70,14 @@ export function newSave(slot, name, look) {
     potions: 2,
     pos: null,
     gear: { weapon: 0, armor: 0 },
+    gatesOpened: [],
     bossesDefeated: [],
     decks: [deck],
     activeDeckIds: [deck.id],
     cardStats: {},
     totals: { answered: 0, correct: 0, battlesWon: 0, bestStreak: 0, streak: 0 },
     seenIntro: false,
+    balance: 2,
   };
   save.hp = derivedStats(save).maxHp;
   return save;
@@ -141,17 +143,17 @@ export const MAX_LEVEL = 40;
 
 export const WEAPONS = [
   { name: 'Wooden Ruler', atk: 0, cost: 0 },
-  { name: 'Bronze Quill-Sword', atk: 2, cost: 40 },
-  { name: 'Iron Sword', atk: 4, cost: 120 },
-  { name: 'Mythril Blade', atk: 7, cost: 300 },
-  { name: 'Valedictorian\u2019s Edge', atk: 11, cost: 650 },
+  { name: 'Bronze Quill-Sword', atk: 1, cost: 50 },
+  { name: 'Iron Sword', atk: 3, cost: 150 },
+  { name: 'Mythril Blade', atk: 5, cost: 360 },
+  { name: 'Valedictorian\u2019s Edge', atk: 8, cost: 800 },
 ];
 export const ARMORS = [
   { name: 'School Uniform', def: 0, cost: 0 },
-  { name: 'Leather Vest', def: 1, cost: 35 },
-  { name: 'Chain Mail', def: 3, cost: 110 },
-  { name: 'Scholar Plate', def: 5, cost: 280 },
-  { name: 'Dean\u2019s Aegis', def: 8, cost: 600 },
+  { name: 'Leather Vest', def: 1, cost: 45 },
+  { name: 'Chain Mail', def: 2, cost: 140 },
+  { name: 'Scholar Plate', def: 4, cost: 340 },
+  { name: 'Dean\u2019s Aegis', def: 6, cost: 750 },
 ];
 
 /** Fills in fields added after a save was created. */
@@ -159,37 +161,96 @@ export function migrateSave(save) {
   save.gear ??= { weapon: 0, armor: 0 };
   save.alloc ??= { vit: 0, str: 0, def: 0, wis: 0 };
   save.totals ??= { answered: 0, correct: 0, battlesWon: 0, bestStreak: 0, streak: 0 };
+  // Balance v2: 1 stat point per level. Older saves earned 3 per level, so they get a free respec.
+  if ((save.balance || 1) < 2) {
+    const allowed = (save.level - 1) * STAT_POINTS_PER_LEVEL;
+    const spent = Object.values(save.alloc).reduce((a, b) => a + b, 0);
+    if (spent + save.statPoints > allowed) {
+      save.alloc = { vit: 0, str: 0, def: 0, wis: 0 };
+      save.statPoints = allowed;
+      save.respecNotice = true;
+    }
+    // Gates moved from Lv 3/6/10 to 5/10/15: keep any gate this hero already passed open.
+    save.gatesOpened = [['forest', 3], ['desert', 6], ['castle', 10]].filter(([, lv]) => save.level >= lv).map(([id]) => id);
+    save.balance = 2;
+  }
+  save.gatesOpened ??= [];
+  save.hp = Math.min(save.hp, derivedStats(save).maxHp);
   return save;
 }
 
+export const STAT_POINTS_PER_LEVEL = 1;
+
+// Area limits: until you beat an area's guardian, your level and stats can't pass these caps.
+export const BOSS_ORDER = ['kingslime', 'eldershroom', 'pharaoh', 'lichking'];
+export const BOSS_NAMES = ['King Slime', 'Elder Shroom', 'Pharaoh Wraith', 'Lich King'];
+export const AREA_CAPS = [
+  { area: 'Meadow', level: 5, atk: 14, def: 8, maxHp: 50 },
+  { area: 'Whisper Forest', level: 10, atk: 26, def: 12, maxHp: 75 },
+  { area: 'Sunscorch Desert', level: 15, atk: 38, def: 17, maxHp: 100 },
+  { area: 'Exam Castle', level: 20, atk: 51, def: 22, maxHp: 130 },
+];
+
+/** Index of the current area cap (bosses beaten in order), or -1 once every guardian is beaten. */
+export function areaTier(save) {
+  let t = 0;
+  while (t < BOSS_ORDER.length && save.bossesDefeated?.includes(BOSS_ORDER[t])) t++;
+  return t >= BOSS_ORDER.length ? -1 : t;
+}
+export function areaCaps(save) {
+  const t = areaTier(save);
+  return t < 0 ? null : { ...AREA_CAPS[t], boss: BOSS_NAMES[t] };
+}
+
 export function xpToNext(level) {
-  return Math.round(25 + level * 12 + Math.pow(level, 1.6) * 3);
+  return Math.round(30 + level * 18 + Math.pow(level, 1.7) * 4);
 }
 
 export function derivedStats(save) {
+  const raw = rawStats(save);
+  const caps = areaCaps(save);
+  if (!caps) return { ...raw, capped: {} };
+  const capped = { atk: raw.atk > caps.atk, def: raw.def > caps.def, maxHp: raw.maxHp > caps.maxHp };
+  return {
+    ...raw,
+    atk: Math.min(raw.atk, caps.atk),
+    def: Math.min(raw.def, caps.def),
+    maxHp: Math.min(raw.maxHp, caps.maxHp),
+    capped,
+  };
+}
+
+function rawStats(save) {
   const lv = save.level;
   const a = save.alloc;
   return {
-    maxHp: 24 + 4 * (lv - 1) + 5 * a.vit,
-    atk: 5 + Math.floor(1.5 * (lv - 1)) + 2 * a.str + (WEAPONS[save.gear?.weapon || 0]?.atk || 0),
-    def: 2 + Math.floor(0.8 * (lv - 1)) + a.def + (ARMORS[save.gear?.armor || 0]?.def || 0),
+    maxHp: 24 + 3 * (lv - 1) + 4 * a.vit,
+    atk: 5 + (lv - 1) + a.str + (WEAPONS[save.gear?.weapon || 0]?.atk || 0),
+    def: 2 + Math.floor(0.6 * (lv - 1)) + Math.floor(a.def * 0.75) + (ARMORS[save.gear?.armor || 0]?.def || 0),
     wis: a.wis,
   };
 }
 
-/** Adds XP (boosted by WIS) and returns how many levels were gained. */
+/** Adds XP (boosted by WIS) and returns how many levels were gained. Stops at the area's level cap. */
 export function gainXp(save, amount) {
   const boosted = Math.round(amount * (1 + 0.05 * save.alloc.wis));
+  const cap = Math.min(MAX_LEVEL, areaCaps(save)?.level ?? MAX_LEVEL);
   save.xp += boosted;
   let levels = 0;
-  while (save.level < MAX_LEVEL && save.xp >= xpToNext(save.level)) {
+  if (save.level >= cap) {
+    const wasFull = save.xp - boosted >= xpToNext(save.level) - 1;
+    save.xp = Math.min(save.xp, xpToNext(save.level) - 1);
+    return { gained: boosted, levels: 0, capped: true, capNews: !wasFull };
+  }
+  while (save.level < cap && save.xp >= xpToNext(save.level)) {
     save.xp -= xpToNext(save.level);
     save.level++;
-    save.statPoints += 3;
+    save.statPoints += STAT_POINTS_PER_LEVEL;
     levels++;
   }
+  if (save.level >= cap) save.xp = Math.min(save.xp, xpToNext(save.level) - 1);
   if (levels) save.hp = derivedStats(save).maxHp;
-  return { gained: boosted, levels };
+  return { gained: boosted, levels, capped: save.level >= cap };
 }
 
 export function activeItems(save) {

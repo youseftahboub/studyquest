@@ -3,22 +3,34 @@ import { ENEMY_TYPES, BOSS_TYPES } from '../art.js';
 import { audio } from '../audio.js';
 import { ZONES } from '../world.js';
 import { drawBackdrop, addAmbience, BACKDROP } from '../backdrop.js';
-import { derivedStats, gainXp } from '../state.js';
+import { derivedStats, gainXp, STAT_POINTS_PER_LEVEL, areaCaps } from '../state.js';
 import { makeQuestion, recordAnswer, checkTyped, needsFixMessage } from '../quiz.js';
 import { known, learnedBetween, MAX_FOCUS } from '../abilities.js';
-import { updateHud, toast } from '../ui.js';
+import { updateHud, toast, wipe } from '../ui.js';
 import { escapeHtml as esc, rand, randInt } from '../util.js';
+import { frameOf } from '../art.js';
 
 const GW = 400, GH = 240;
 
+// Each area's monsters have fixed strength, tuned for its level band
+// (Meadow 1-5, Forest 5-10, Desert 10-15, Castle 15-20): about 3-5 correct answers per fight.
+// Coming back later with a stronger hero means easy wins, by design.
+const ZONE_STATS = [
+  { hp: 20, atk: 4, def: 1, xp: 8, perAnswer: 3 },
+  { hp: 46, atk: 9, def: 3, xp: 18, perAnswer: 5 },
+  { hp: 95, atk: 14, def: 5, xp: 30, perAnswer: 7 },
+  { hp: 140, atk: 19, def: 7, xp: 45, perAnswer: 9 },
+];
+
 function enemyStats(zone, boss) {
-  const v = () => rand(0.9, 1.15);
+  const v = () => rand(0.92, 1.12);
+  const z = ZONE_STATS[zone];
   const s = {
-    maxHp: Math.round((14 + zone * 16) * v()),
-    atk: Math.round((4 + zone * 4) * v()),
-    def: 1 + zone * 2,
-    xp: 10 + zone * 12,
-    gold: randInt(3, 6) + zone * 5,
+    maxHp: Math.round(z.hp * v()),
+    atk: Math.round(z.atk * v()),
+    def: z.def,
+    xp: z.xp,
+    gold: randInt(3, 6) + zone * 6,
   };
   if (boss) {
     s.maxHp = Math.round(s.maxHp * 2.4);
@@ -86,15 +98,30 @@ export default class BattleScene extends Phaser.Scene {
     this.add.image(BACKDROP.x, BACKDROP.y, bgKey).setOrigin(0).setScale(2).setDepth(-10);
     addAmbience(this, zid);
     const pad = [[0x7fd06a, 0x4e9a3c], [0x3f8a4a, 0x24552c], [0xf3d08c, 0xc99a55], [0x6b6b7b, 0x3d3d4a]][zid];
-    const g = this.add.graphics();
-    g.fillStyle(0x000000, 0.22).fillEllipse(285, 104, 128, 22).fillEllipse(110, 154, 138, 24);
-    g.fillStyle(pad[1], 1).fillEllipse(285, 101, 134, 26).fillEllipse(110, 151, 144, 28);
-    g.fillStyle(pad[0], 1).fillEllipse(285, 99, 124, 20).fillEllipse(110, 149, 134, 22);
+    const platform = (cx, cy, w, h) => {
+      const g = this.add.graphics();
+      g.fillStyle(0x000000, 0.22).fillEllipse(cx, cy + 5, w - 6, h - 4);
+      g.fillStyle(pad[1], 1).fillEllipse(cx, cy + 2, w, h + 4);
+      g.fillStyle(pad[0], 1).fillEllipse(cx, cy, w - 10, h - 2);
+      return g;
+    };
 
     const key = this.info.boss ? `boss-${this.info.type}` : `enemy-${this.info.type}`;
-    this.enemySprite = this.add.sprite(285, this.info.boss ? 62 : 70, key, 0).setScale(this.info.boss ? 3 : 3.5);
+    this.enemyBase = { x: 285, y: this.info.boss ? 62 : 70, scale: this.info.boss ? 3 : 3.5 };
+    this.enemyFlies = /bat|wraith|phantom|pharaoh/.test(this.info.type);
+    this.enemySprite = this.add.sprite(this.enemyBase.x, this.enemyBase.y, key, 0).setScale(this.enemyBase.scale);
     this.enemySprite.play(`${key}-idle`);
-    this.playerSprite = this.add.sprite(110, 124, 'player', 9).setScale(3.5);
+    this.enemyShadow = this.add.ellipse(285, 100, 60, 12, 0x000000, 0.25);
+    this.playerBase = { x: 110, y: 112, scale: 3 };
+    this.playerSprite = this.add.sprite(this.playerBase.x, this.playerBase.y, 'player', frameOf(3, 0)).setScale(this.playerBase.scale);
+    this.playerSprite.play('player-idle-3');
+    // Both sides slide in from off-screen.
+    this.enemySide = this.add.container(0, 0, [platform(285, 99, 134, 22), this.enemyShadow, this.enemySprite]);
+    this.playerSide = this.add.container(0, 0, [platform(110, 149, 144, 24), this.playerSprite]);
+    this.enemySide.x = 420;
+    this.playerSide.x = -420;
+    this.shieldBubble = this.add.circle(this.playerBase.x, this.playerBase.y + 2, 42, 0x74b9ff, 0.22).setStrokeStyle(2, 0xbfe3ff, 0.9).setVisible(false);
+    this.playerSide.add(this.shieldBubble);
 
     // Name/HP/Focus boxes live in the page (crisp text at any zoom), not on the canvas.
     const hud = document.createElement('div');
@@ -138,21 +165,166 @@ export default class BattleScene extends Phaser.Scene {
     return new Promise((r) => this.time.delayedCall(ms, r));
   }
 
-  async playerAttackAnim(big) {
-    await this.tween({ targets: this.playerSprite, x: 160, y: 100, duration: 120, yoyo: true, ease: 'Quad.easeOut' });
-    if (big) this.cameras.main.shake(200, 0.012);
-    this.enemySprite.setTintFill(0xffffff);
-    await this.tween({ targets: this.enemySprite, x: 295, duration: 50, yoyo: true, repeat: 2 });
-    this.enemySprite.clearTint();
+  // ------------------------------------------------------------- animation kit
+
+  /** Both sides slide in, the monster lands with a squash, then idles. */
+  async entrance() {
+    wipe('out');
+    this.tweens.add({ targets: this.playerSide, x: 0, duration: 520, ease: 'Cubic.easeOut' });
+    await this.tween({ targets: this.enemySide, x: 0, duration: 560, ease: 'Cubic.easeOut' });
+    const e = this.enemySprite, b = this.enemyBase;
+    await this.tween({ targets: e, scaleY: b.scale * 0.8, scaleX: b.scale * 1.15, duration: 90, yoyo: true });
+    this.startIdle();
+  }
+
+  startIdle() {
+    const e = this.enemySprite, b = this.enemyBase;
+    this.tweens.killTweensOf(e);
+    e.setPosition(b.x, b.y).setScale(b.scale).setAngle(0);
+    if (this.enemyFlies) {
+      this.enemyIdle = this.tweens.add({ targets: e, y: b.y - 7, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: this.enemyShadow, scaleX: 0.75, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    } else {
+      this.enemyIdle = this.tweens.add({ targets: e, scaleY: b.scale * 0.92, scaleX: b.scale * 1.06, y: b.y + 2, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+  }
+
+  stopIdle() {
+    this.enemyIdle?.stop();
+    const b = this.enemyBase;
+    this.enemySprite.setPosition(b.x, b.y).setScale(b.scale);
+  }
+
+  /** Little squares flying out from a point. */
+  burst(x, y, colors, n = 10, speed = 40, life = 420) {
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n + Math.random() * 0.5;
+      const sz = Phaser.Math.Between(2, 4);
+      const r = this.add.rectangle(x, y, sz, sz, colors[i % colors.length]).setDepth(30);
+      const d = speed * (0.6 + Math.random() * 0.6);
+      this.tweens.add({ targets: r, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d + 8, alpha: 0, angle: 180, duration: life, ease: 'Cubic.easeOut', onComplete: () => r.destroy() });
+    }
+  }
+
+  /** A crescent slash across the target. */
+  slash(x, y, color = 0xffffff, big = false) {
+    const g = this.add.graphics({ x, y }).setDepth(31);
+    g.lineStyle(big ? 6 : 4, color, 1);
+    g.beginPath();
+    g.arc(0, 0, big ? 30 : 24, Phaser.Math.DegToRad(-120), Phaser.Math.DegToRad(20));
+    g.strokePath();
+    g.setAngle(-30).setScale(0.6);
+    this.tweens.add({ targets: g, angle: 40, scale: 1.15, alpha: 0, duration: 260, ease: 'Cubic.easeOut', onComplete: () => g.destroy() });
+  }
+
+  ring(x, y, color, from = 8, to = 46, duration = 380) {
+    const c = this.add.circle(x, y, from, color, 0).setStrokeStyle(3, color, 1).setDepth(29);
+    this.tweens.add({ targets: c, radius: to, alpha: 0, duration, ease: 'Cubic.easeOut', onComplete: () => c.destroy() });
+  }
+
+  async playerAttackAnim(big, kind = 'strike') {
+    const p = this.playerSprite, b = this.playerBase, e = this.enemySprite;
+    if (big) {
+      // charge up
+      this.ring(p.x, p.y, 0xf7d794, 6, 40, 320);
+      this.time.delayedCall(140, () => this.ring(p.x, p.y, 0xffffff, 4, 30, 260));
+      p.setTint(0xfff3b0);
+      await this.wait(300);
+      p.clearTint();
+    }
+    await this.tween({ targets: p, x: b.x - 10, y: b.y + 4, duration: 110, ease: 'Quad.easeOut' }); // wind-up
+    await this.tween({ targets: p, x: 205, y: 88, duration: 120, ease: 'Quad.easeIn' }); // dash
+    this.stopIdle();
+    this.slash(e.x - 6, e.y, kind === 'fury' ? 0xff9f43 : big ? 0xf7d794 : 0xffffff, big);
+    this.burst(e.x, e.y, [0xffffff, 0xf7d794, 0xffe08a], big ? 16 : 10, big ? 60 : 40);
+    if (big) this.cameras.main.shake(220, 0.012);
+    e.setTintFill(0xffffff);
+    this.tweens.add({ targets: e, x: this.enemyBase.x + 14, duration: 70, yoyo: true, repeat: 1 });
+    this.tweens.add({ targets: p, x: b.x, y: b.y, duration: 260, ease: 'Cubic.easeOut', delay: 60 });
+    await this.wait(160);
+    e.clearTint();
+    await this.wait(130);
+    this.startIdle();
   }
 
   async enemyAttackAnim() {
-    const y0 = this.enemySprite.y;
-    await this.tween({ targets: this.enemySprite, x: 230, y: y0 + 30, duration: 140, yoyo: true, ease: 'Quad.easeIn' });
+    const e = this.enemySprite, b = this.enemyBase, p = this.playerSprite;
+    this.stopIdle();
+    await this.tween({ targets: e, scaleX: b.scale * 1.18, scaleY: b.scale * 1.18, y: b.y - 6, duration: 160, ease: 'Quad.easeOut' }); // wind-up
+    await this.tween({ targets: e, x: 165, y: 104, scaleX: b.scale, scaleY: b.scale, duration: 150, ease: 'Quad.easeIn' }); // lunge
+    this.burst(p.x + 6, p.y - 6, [0xff6b6b, 0xffffff, 0xffa94d], 12, 46);
     this.cameras.main.shake(180, 0.01);
-    this.playerSprite.setTint(0xff6b6b);
-    await this.tween({ targets: this.playerSprite, alpha: 0.3, duration: 70, yoyo: true, repeat: 2 });
-    this.playerSprite.clearTint().setAlpha(1);
+    this.cameras.main.flash(90, 255, 80, 80);
+    p.setTint(0xff6b6b);
+    this.tweens.add({ targets: p, x: this.playerBase.x - 12, duration: 70, yoyo: true, repeat: 1 });
+    await this.tween({ targets: e, x: b.x, y: b.y, duration: 280, ease: 'Cubic.easeOut' });
+    p.clearTint();
+    this.startIdle();
+  }
+
+  async blockAnim() {
+    const p = this.playerSprite;
+    this.stopIdle();
+    const e = this.enemySprite, b = this.enemyBase;
+    await this.tween({ targets: e, x: 180, y: 100, duration: 160, ease: 'Quad.easeIn' });
+    this.ring(p.x, p.y + 2, 0x74b9ff, 30, 60, 360);
+    this.burst(p.x + 20, p.y - 6, [0x74b9ff, 0xffffff], 10, 36);
+    this.tweens.add({ targets: this.shieldBubble, alpha: 0, scale: 1.3, duration: 320, onComplete: () => this.shieldBubble.setVisible(false).setAlpha(1).setScale(1) });
+    await this.tween({ targets: e, x: b.x, y: b.y, duration: 280, ease: 'Back.easeOut' });
+    this.startIdle();
+  }
+
+  showShield() {
+    this.shieldBubble.setVisible(true).setScale(0.3).setAlpha(1);
+    this.tweens.add({ targets: this.shieldBubble, scale: 1, duration: 260, ease: 'Back.easeOut' });
+  }
+
+  healAnim() {
+    const p = this.playerSprite;
+    p.setTint(0x7dffb0);
+    for (let i = 0; i < 12; i++) {
+      const x = p.x + Phaser.Math.Between(-22, 22), y = p.y + Phaser.Math.Between(-10, 26);
+      const plus = this.add.text(x, y, '+', { fontFamily: 'system-ui', fontSize: '12px', fontStyle: 'bold', color: '#7dffb0', stroke: '#1b5e20', strokeThickness: 2 }).setOrigin(0.5).setDepth(30).setResolution(6);
+      this.tweens.add({ targets: plus, y: y - 30, alpha: 0, duration: 700, delay: i * 40, onComplete: () => plus.destroy() });
+    }
+    this.time.delayedCall(500, () => p.clearTint());
+  }
+
+  levelUpRings() {
+    const p = this.playerSprite;
+    for (let i = 0; i < 3; i++) this.time.delayedCall(i * 160, () => this.ring(p.x, p.y + 20, 0xf7d794, 10, 50, 500));
+    this.burst(p.x, p.y, [0xf7d794, 0xffffff], 14, 50, 600);
+  }
+
+  async enemyDeathAnim() {
+    const e = this.enemySprite;
+    this.stopIdle();
+    e.setTintFill(0xffffff);
+    await this.tween({ targets: e, scaleX: this.enemyBase.scale * 1.3, scaleY: this.enemyBase.scale * 0.6, duration: 120 });
+    this.burst(e.x, e.y, [0xffffff, 0xf7d794, 0xb2bec3], 22, 70, 650);
+    this.ring(e.x, e.y, 0xffffff, 6, 50, 400);
+    e.setVisible(false);
+    this.enemyShadow.setVisible(false);
+    // hero celebrates with two hops
+    const p = this.playerSprite, b = this.playerBase;
+    await this.tween({ targets: p, y: b.y - 14, duration: 160, yoyo: true, ease: 'Quad.easeOut' });
+    await this.tween({ targets: p, y: b.y - 10, duration: 140, yoyo: true, ease: 'Quad.easeOut' });
+  }
+
+  async playerDownAnim() {
+    const p = this.playerSprite;
+    p.anims.stop();
+    p.setTint(0xb2bec3);
+    await this.tween({ targets: p, angle: -90, y: this.playerBase.y + 22, duration: 500, ease: 'Bounce.easeOut' });
+    await this.tween({ targets: p, alpha: 0.25, duration: 400 });
+  }
+
+  pulsePanel(good) {
+    const el = this.panel;
+    if (!el) return;
+    el.classList.remove('pulse-good', 'pulse-bad');
+    void el.offsetWidth;
+    el.classList.add(good ? 'pulse-good' : 'pulse-bad');
   }
 
   // ------------------------------------------------------------- panel
@@ -314,6 +486,7 @@ export default class BattleScene extends Phaser.Scene {
       : this.info.boss
       ? `<b>${esc(this.enemyName)}</b> rises! Every answer counts — its questions hit hard.`
       : `A wild <b>${esc(this.enemyName)}</b> appears! It attacks with questions.`;
+    await this.entrance();
     await this.say(intro);
 
     while (!this.ended) {
@@ -330,16 +503,19 @@ export default class BattleScene extends Phaser.Scene {
 
       if (res.correct) {
         audio.sfxPlay('correct');
+        this.pulsePanel(true);
         this.focus = Math.min(MAX_FOCUS, this.focus + (res.fast ? 2 : 1));
         const before = this.save.level;
-        const { gained, levels } = gainXp(this.save, this.practice ? 2 : 4 + this.info.zone * 3);
+        const { gained, levels, capNews } = gainXp(this.save, this.practice ? 2 : ZONE_STATS[this.info.zone].perAnswer);
         if (levels) this.levelUpFx(levels, before);
+        if (capNews) this.capToast();
         this.refreshBars();
         const r = await this.playerTurn(res.fast, gained);
         if (r === 'fled') return this.end('fled');
         if (this.enemy.hp <= 0) return this.victory();
       } else {
         audio.sfxPlay('wrong');
+        this.pulsePanel(false);
         this.focus = Math.max(0, this.focus - 1);
         this.refreshBars();
         const heading = res.timeout ? '⏰ Time’s up!' : '✗ Not quite.';
@@ -389,39 +565,39 @@ export default class BattleScene extends Phaser.Scene {
       this.save.hp = Math.min(st.maxHp, this.save.hp + heal);
       audio.sfxPlay('heal');
       this.setPanel('Your turn', `<p>${choice === 'potion' ? '🧪 You drink a potion.' : '💚 Recall! You remember why you’re here.'}</p>`);
-      this.playerSprite.setTint(0x7dffb0);
-      this.floatText(110, 92, `+${heal}`, '#2ecc71');
+      this.healAnim();
+      this.floatText(110, 80, `+${heal}`, '#2ecc71');
       this.refreshBars();
-      await this.wait(600);
-      this.playerSprite.clearTint();
+      await this.wait(700);
       return;
     }
 
     const hit = async (mult, label, big) => {
       const crit = fast && Math.random() < 0.75;
       let dmg = st.atk * rand(0.9, 1.1) - this.enemy.def * 0.5;
-      dmg = Math.max(1, Math.round(dmg * mult * (crit ? 1.75 : 1)));
+      dmg = Math.max(1, Math.round(dmg * mult * (crit ? 1.5 : 1)));
       this.setPanel('Your turn', `<p>${label}</p>`);
-      await this.playerAttackAnim(big || crit);
+      await this.playerAttackAnim(big || crit, choice);
       audio.sfxPlay(crit || big ? 'crit' : 'hit');
       this.enemy.hp -= dmg;
-      this.floatText(285, 36, `${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#f1c40f' : '#ffffff');
+      this.floatText(285, 30, `${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#f1c40f' : '#ffffff');
       this.refreshBars();
       await this.wait(350);
     };
     if (choice === 'strike') await hit(1, '⚔ You attack!');
-    if (choice === 'blast') await hit(2.3, '✨ Brain Blast!', true);
+    if (choice === 'blast') await hit(1.8, '✨ Brain Blast!', true);
     if (choice === 'shield') {
       this.shielded = true;
+      this.showShield();
       await hit(1, '🛡 Mind Shield! You strike and raise a barrier.');
     }
     if (choice === 'double') {
-      await hit(0.9, '⚔ Double Strike!');
-      if (this.enemy.hp > 0) await hit(0.9, '⚔ …and again!');
+      await hit(0.75, '⚔ Double Strike!');
+      if (this.enemy.hp > 0) await hit(0.75, '⚔ …and again!');
     }
     if (choice === 'fury') {
       this.focus = 0;
-      await hit(4, "🔥 Scholar's Fury!", true);
+      await hit(3, "🔥 Scholar's Fury!", true);
       this.cameras.main.flash(200, 255, 200, 120);
     }
     this.refreshBars();
@@ -429,37 +605,45 @@ export default class BattleScene extends Phaser.Scene {
 
   async enemyAttack() {
     const st = derivedStats(this.save);
-    await this.enemyAttackAnim();
     if (this.shielded) {
+      await this.blockAnim();
       this.shielded = false;
       audio.sfxPlay('gate');
-      this.floatText(110, 92, 'BLOCKED', '#74b9ff');
+      this.floatText(110, 80, 'BLOCKED', '#74b9ff');
       this.refreshBars();
       await this.wait(450);
       return;
     }
     const dmg = Math.max(1, Math.round(this.enemy.atk * rand(0.9, 1.1) - st.def * 0.5));
+    await this.enemyAttackAnim();
     audio.sfxPlay('hurt');
     this.save.hp = Math.max(0, this.save.hp - dmg);
-    this.floatText(110, 92, `-${dmg}`, '#ff6b6b');
+    this.floatText(110, 80, `-${dmg}`, '#ff6b6b');
     this.refreshBars();
     await this.wait(450);
   }
 
+  capToast() {
+    const c = areaCaps(this.save);
+    if (c) toast(`📏 Level ${c.level} is the limit for the ${c.area}. Defeat ${c.boss} to keep growing.`, 5000);
+  }
+
   levelUpFx(levels, before) {
     audio.sfxPlay('levelup');
-    this.floatText(110, 76, 'LEVEL UP!', '#f7d794');
+    this.floatText(110, 66, 'LEVEL UP!', '#f7d794');
+    this.levelUpRings();
     const learned = learnedBetween(before, this.save.level);
-    toast(`🎉 Level ${this.save.level}! HP restored. +${3 * levels} stat points.${learned.length ? ` New ability: ${learned.map((a) => a.icon + ' ' + a.name).join(', ')}!` : ''}`, 5000);
+    toast(`🎉 Level ${this.save.level}! HP restored. +${STAT_POINTS_PER_LEVEL * levels} stat point${STAT_POINTS_PER_LEVEL * levels > 1 ? 's' : ''}.${learned.length ? ` New ability: ${learned.map((a) => a.icon + ' ' + a.name).join(', ')}!` : ''}`, 5000);
   }
 
   async victory() {
     this.ended = true;
-    await this.tween({ targets: this.enemySprite, alpha: 0, scaleX: 0.5, scaleY: 6, duration: 400 });
     audio.stop();
     audio.sfxPlay('victory');
+    await this.enemyDeathAnim();
     const before = this.save.level;
-    const { gained, levels } = gainXp(this.save, this.enemy.xp);
+    const { gained, levels, capNews } = gainXp(this.save, this.enemy.xp);
+    if (capNews) this.capToast();
     this.save.gold += this.enemy.gold;
     if (!this.practice) this.save.totals.battlesWon++;
     if (this.info.boss && !this.save.bossesDefeated.includes(this.info.type)) this.save.bossesDefeated.push(this.info.type);
@@ -467,7 +651,10 @@ export default class BattleScene extends Phaser.Scene {
     if (this.practice) this.save.hp = Math.max(this.save.hp, this.startHp);
     this.refreshBars();
     let msg = `<b>${esc(this.enemyName)}</b> was defeated!<br>+${gained} XP${this.enemy.gold ? ` · +${this.enemy.gold} gold` : ''}`;
-    if (this.info.boss) msg += `<br>👑 Guardian defeated! Your mastery grows.`;
+    if (this.info.boss) {
+      const c = areaCaps(this.save);
+      msg += c ? `<br>👑 Guardian defeated! New limits: Lv ${c.level}, ATK ${c.atk}, DEF ${c.def}, HP ${c.maxHp}.` : `<br>👑 Every guardian has fallen. No more limits!`;
+    }
     await this.say(msg, { ask: 'Victory!' });
     this.end('won');
   }
@@ -481,7 +668,7 @@ export default class BattleScene extends Phaser.Scene {
       return this.end('fled');
     }
     audio.sfxPlay('defeat');
-    await this.tween({ targets: this.playerSprite, alpha: 0, duration: 600 });
+    await this.playerDownAnim();
     const lost = Math.floor(this.save.gold * 0.25);
     this.save.gold -= lost;
     this.save.hp = derivedStats(this.save).maxHp;
@@ -493,8 +680,11 @@ export default class BattleScene extends Phaser.Scene {
   end(outcome) {
     this.ended = true;
     this.app.persist();
-    this.cleanup();
-    this.scene.wake('World', { outcome, boss: this.info.boss, practice: this.practice });
-    this.scene.stop();
+    wipe('in').then(() => {
+      this.cleanup();
+      this.scene.wake('World', { outcome, boss: this.info.boss, practice: this.practice });
+      this.scene.stop();
+      wipe('out');
+    });
   }
 }
