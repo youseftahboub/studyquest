@@ -45,7 +45,7 @@ export function parsePairsText(text) {
   for (const l of lines) {
     try {
       const [t, d] = splitter(l);
-      const term = (t || '').trim(), def = (d || '').trim();
+      const term = cleanLine(t || ''), def = cleanLine(d || '');
       if (term && def) items.push({ id: uid('i_'), kind: 'pair', term, def });
     } catch {}
   }
@@ -82,7 +82,32 @@ function xmlParagraphs(xml) {
   return result;
 }
 
-/** Reads a .pptx in the browser and returns [{ n, title, lines, notes }]. */
+// ----------------------------------------------------------------- images
+
+const IMG_EXT = /\.(png|jpe?g|gif|bmp|webp)$/i;
+
+/** Shrinks an image to at most `max` px on its longest side, as JPEG. Returns null if it can't be decoded or is tiny. */
+async function prepImage(blob, max = 1024) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    if (bmp.width < 120 || bmp.height < 80) return null; // icons, bullets, logos
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
+  } catch {
+    return null;
+  }
+}
+
+// ----------------------------------------------------------------- PPTX
+
+/** Reads a .pptx in the browser and returns [{ n, title, lines, notes, media: [paths], alts: [] }] plus the zip. */
 export async function extractPptx(file) {
   const zip = await JSZip.loadAsync(file);
   const slideFiles = Object.keys(zip.files)
@@ -90,161 +115,106 @@ export async function extractPptx(file) {
     .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
   if (!slideFiles.length) throw new Error('No slides found. Is this a .pptx file (not the older .ppt)?');
   const slides = [];
+  const mediaUse = new Map();
   for (const f of slideFiles) {
     const n = Number(f.match(/slide(\d+)\.xml/)[1]);
-    const { title, lines } = xmlParagraphs(await zip.file(f).async('string'));
+    const xml = await zip.file(f).async('string');
+    const { title, lines } = xmlParagraphs(xml);
+    const alts = [...xml.matchAll(/<p:cNvPr[^>]*\sdescr="([^"]{4,})"/g)].map((m) => m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"'))
+      .filter((t) => !/\.(png|jpe?g|gif|bmp|svg|emf|wmf)$/i.test(t.trim()) && !/^(picture|image|graphic|content placeholder)\s*\d*$/i.test(t.trim()));
     let notes = [];
     const nf = zip.file(`ppt/notesSlides/notesSlide${n}.xml`);
     if (nf) notes = xmlParagraphs(await nf.async('string')).lines.filter((l) => !/^\d+$/.test(l));
-    slides.push({ n, title, lines, notes });
+    const media = [];
+    const rels = zip.file(`ppt/slides/_rels/slide${n}.xml.rels`);
+    if (rels) {
+      const rx = await rels.async('string');
+      for (const m of rx.matchAll(/Target="\.\.\/media\/([^"]+)"/g)) {
+        const path = `ppt/media/${m[1]}`;
+        if (!IMG_EXT.test(path) || media.includes(path)) continue;
+        media.push(path);
+        mediaUse.set(path, (mediaUse.get(path) || 0) + 1);
+      }
+    }
+    slides.push({ n, title, lines, notes, media, alts });
   }
-  return slides;
+  // Pictures repeated on many slides are template art (logos, banners): drop them.
+  for (const s of slides) s.media = s.media.filter((p) => mediaUse.get(p) <= 2);
+  return { slides, zip };
+}
+
+/** Loads up to `limit` content images for the slides (smallest first are skipped as decoration). */
+async function pptxImages(zip, slides, limit = 40) {
+  let count = 0;
+  for (const s of slides) {
+    s.images = [];
+    for (const path of s.media) {
+      if (count >= limit) break;
+      const file = zip.file(path);
+      if (!file) continue;
+      const raw = await file.async('blob');
+      if (raw.size < 6000) continue;
+      const img = await prepImage(raw);
+      if (img) { s.images.push(img); count++; }
+    }
+  }
 }
 
 export function slidesToText(slides, label = 'Slide') {
-  return slides
-    .map((s) => {
-      let t = `## ${label} ${s.n}: ${s.title || '(untitled)'}\n` + s.lines.map((l) => `- ${l}`).join('\n');
-      if (s.notes.length) t += `\nSpeaker notes: ${s.notes.join(' ')}`;
-      return t;
-    })
-    .join('\n\n');
+  return slides.map((s) => slideText(s, label)).join('\n\n');
 }
 
-/** Offline fallback: "Term: definition" bullets become pairs; otherwise slide title -> its bullets. */
+function slideText(s, label) {
+  let t = `## ${label} ${s.n}: ${s.title || '(untitled)'}\n` + s.lines.map((l) => `- ${l}`).join('\n');
+  if (s.alts?.length) t += `\nImage descriptions: ${s.alts.join('; ')}`;
+  if (s.notes?.length) t += `\nSpeaker notes: ${s.notes.join(' ')}`;
+  if (s.images?.length) t += `\n[${s.images.length} image${s.images.length > 1 ? 's' : ''} from this ${label.toLowerCase()} attached]`;
+  return t;
+}
+
+// ------------------------------------------------------------ offline mode
+
+const BULLET = /^[\s•▪▫◦○●■□►▶➢➤✓✔\-–—*·>]+|^\(?\d{1,2}[.)]\s+|^[a-z][.)]\s+/i;
+export const cleanLine = (l) => String(l).replace(BULLET, '').replace(/\s+/g, ' ').trim();
+
+const GENERIC = /^(examples?|overview|introduction|intro|summary|conclusions?|agenda|outline|objectives?|learning objectives|goals|review|recap|questions\??|q\s*&\s*a|discussion|references|sources|bibliography|thank you|thanks|key (points|terms|concepts|takeaways)|definitions?|terms|notes|background|continued|cont\.?|part \d+|chapter \d+|lecture \d+|week \d+|module \d+|section \d+|appendix|case study|activity|exercise|homework|lab|today|next time|announcements?|why\??|how\??|what\??)\b[\s:.!?()\d-]*$/i;
+
+export function isGenericTerm(t) {
+  const c = cleanLine(t);
+  return !c || GENERIC.test(c) || /\(cont(inued|\.)?\)/i.test(c);
+}
+
+const wordCount = (s) => s.split(/\s+/).filter(Boolean).length;
+
+/** Offline fallback: only confident patterns. "Term: definition" / "Term – definition" lines,
+ *  or a short specific slide title followed by an explanatory sentence. */
 export function slidesToPairsOffline(slides) {
   const items = [];
   const seen = new Set();
   const add = (term, def) => {
-    term = term.trim().replace(/[:\-–—]+$/, '').trim();
-    def = def.trim();
+    term = cleanLine(term).replace(/[:\-–—]+$/, '').trim();
+    def = cleanLine(def);
     const key = term.toLowerCase();
-    if (!term || !def || term.length > 80 || seen.has(key)) return;
+    if (!term || !def || seen.has(key) || isGenericTerm(term)) return;
+    if (wordCount(term) > 6 || term.length > 60 || wordCount(def) < 3) return;
     seen.add(key);
     items.push({ id: uid('i_'), kind: 'pair', term, def: def.length > 160 ? def.slice(0, 157).replace(/\s+\S*$/, '') + '…' : def });
   };
   for (const s of slides) {
     let used = false;
-    for (const l of s.lines) {
-      const m = /^(.{2,60}?)\s*(?::|\s[-–—]\s)\s*(.{8,})$/.exec(l);
-      if (m) { add(m[1], m[2]); used = true; }
+    for (const raw of s.lines) {
+      const l = cleanLine(raw);
+      const m = /^(.{2,60}?)\s*(?::|\s[-–—]\s|\s=\s)\s*(.{8,})$/.exec(l);
+      if (m && !/^https?$/i.test(m[1])) { add(m[1], m[2]); used = true; }
     }
     const titleSlide = s.n === 1 && !s.isPdf && s.lines.join(' ').length < 80;
-    if (!used && !titleSlide && s.title && s.lines.length && !/^(agenda|outline|questions\??|summary|references|thank you)/i.test(s.title)) {
-      add(s.title, s.lines.slice(0, 4).join('; '));
-    }
+    const title = cleanLine(s.title || '');
+    if (used || titleSlide || !title || isGenericTerm(title) || wordCount(title) > 5) continue;
+    // Use the first bullet that reads like an explanation (a real sentence, not a list of names).
+    const sentence = s.lines.map(cleanLine).find((l) => wordCount(l) >= 5 && (l.match(/,/g) || []).length < 3);
+    if (sentence) add(title, sentence);
   }
   return items;
-}
-
-// ------------------------------------------------------------- Claude API
-
-const SYSTEM_PROMPT = `You turn study material into exam practice for a quiz game.
-Return ONLY a JSON object, no prose, shaped like:
-{"pairs":[{"term":"...","def":"..."}],
- "mcqs":[{"q":"...","choices":["...","...","...","..."],"answer":0,"explain":"..."}]}
-Rules:
-- KEEP EVERYTHING SHORT. This is a fast-paced game on a phone screen.
-- "pairs": key terms, people, acronyms and concepts. "term" is 1-4 words. "def" is at most 15 words and identifies exactly one term.
-- "mcqs": exam-style multiple-choice questions testing understanding (not trivia about slide numbers). "q" is at most 15 words. Exactly 4 choices, each 1-6 words, one correct, plausible distractors of similar length. "answer" is the 0-based index of the correct choice. "explain" is one short sentence on why.
-- Stick to facts stated or clearly implied by the material. Skip title/agenda/thank-you slides.
-- Aim for about 1 pair and 1 mcq per content-rich slide (more for dense material).`;
-
-async function callClaude({ apiKey, model, content, maxTokens = 8000 }) {
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: maxTokens,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content }],
-    }),
-  });
-  if (!res.ok) {
-    let msg = `${res.status}`;
-    try {
-      const j = await res.json();
-      msg = j?.error?.message || msg;
-    } catch {}
-    if (res.status === 401) msg = 'The API key was rejected. Check that you copied the whole key (it starts with sk-ant-).';
-    if (res.status === 400 && /credit/i.test(msg)) msg = 'Your Anthropic account has no credits yet. Add credits under Billing in the Console.';
-    throw new Error(msg);
-  }
-  const data = await res.json();
-  return (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-}
-
-function parseJsonLoose(text) {
-  const cleaned = text.replace(/```(?:json)?/g, '').trim();
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  if (start < 0 || end < 0) throw new Error('The AI reply was not JSON.');
-  return JSON.parse(cleaned.slice(start, end + 1));
-}
-
-function chunkText(text, size = 24000) {
-  const parts = text.split(/\n(?=## (?:Slide|Page) )/);
-  const chunks = [];
-  let cur = '';
-  for (const p of parts) {
-    if (cur && cur.length + p.length > size) { chunks.push(cur); cur = ''; }
-    cur += (cur ? '\n' : '') + p;
-  }
-  if (cur) chunks.push(cur);
-  // Split any single oversized chunk by length.
-  return chunks.flatMap((c) => (c.length <= size * 1.5 ? [c] : c.match(new RegExp(`[\\s\\S]{1,${size}}`, 'g'))));
-}
-
-/** Sends material (slide text or notes) to Claude and returns deck items. */
-export async function aiGenerate({ text, apiKey, model, onProgress }) {
-  const chunks = chunkText(text);
-  const items = [];
-  const seenTerms = new Set();
-  for (let i = 0; i < chunks.length; i++) {
-    onProgress?.(i, chunks.length);
-    const reply = await callClaude({
-      apiKey,
-      model,
-      content: `Study material (part ${i + 1} of ${chunks.length}):\n\n${chunks[i]}`,
-    });
-    const json = parseJsonLoose(reply);
-    for (const p of json.pairs || []) {
-      if (!p?.term || !p?.def || seenTerms.has(p.term.toLowerCase())) continue;
-      seenTerms.add(p.term.toLowerCase());
-      items.push({ id: uid('i_'), kind: 'pair', term: String(p.term), def: String(p.def) });
-    }
-    for (const m of json.mcqs || []) {
-      if (!m?.q || !Array.isArray(m.choices) || m.choices.length < 2) continue;
-      const answer = Number(m.answer);
-      if (!(answer >= 0 && answer < m.choices.length)) continue;
-      items.push({ id: uid('i_'), kind: 'mcq', q: String(m.q), choices: m.choices.map(String), answer, explain: String(m.explain || '') });
-    }
-  }
-  onProgress?.(chunks.length, chunks.length);
-  return items;
-}
-
-export async function testApiKey(apiKey, model) {
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({ model, max_tokens: 5, messages: [{ role: 'user', content: 'Say OK' }] }),
-  });
-  if (res.ok) return true;
-  let msg = `Error ${res.status}`;
-  try { msg = (await res.json())?.error?.message || msg; } catch {}
-  throw new Error(msg);
 }
 
 // -------------------------------------------------------------------- PDF
@@ -262,7 +232,7 @@ async function loadPdfjs() {
   return pdfjsPromise;
 }
 
-/** Reads a text-based PDF in the browser. Each page becomes a "slide": { n, title, lines, notes }. */
+/** Reads a PDF in the browser. Each page becomes a "slide". Keeps the document open for page images. */
 export async function extractPdf(file) {
   const pdfjs = await loadPdfjs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
@@ -280,21 +250,36 @@ export async function extractPdf(file) {
     }
     if (cur) lines.push(cur);
     const clean = lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter((l) => l && !/^(page\s*)?\d+(\s*(of|\/)\s*\d+)?$/i.test(l));
-    chars += clean.join('').length;
-    if (clean.length) pages.push({ n, title: clean[0], lines: clean.slice(1), notes: [], isPdf: true });
+    const pageChars = clean.join('').length;
+    chars += pageChars;
+    pages.push({ n, title: clean[0] || '', lines: clean.slice(1), notes: [], isPdf: true, lowText: pageChars < 200 });
     page.cleanup();
   }
-  const pageCount = doc.numPages;
-  await doc.destroy();
-  if (chars < 30 * pageCount) {
-    throw new Error('This PDF looks like a scan (pictures of pages with no real text), so there is nothing to read. Try the original slides, or a PDF exported from PowerPoint/Word.');
+  return { pages, pageCount: doc.numPages, scanned: chars < 30 * doc.numPages, doc };
+}
+
+/** Renders page images for the AI: pages with little text (diagrams, scans) first, up to `limit`. */
+async function pdfImages(doc, pages, scanned, limit = 30) {
+  const want = scanned ? pages : pages.filter((p) => p.lowText);
+  for (const p of want.slice(0, limit)) {
+    try {
+      const page = await doc.getPage(p.n);
+      const vp1 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(2, 1100 / Math.max(vp1.width, vp1.height)) });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width);
+      c.height = Math.round(vp.height);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8));
+      if (blob) p.images = [blob];
+      page.cleanup();
+    } catch {}
   }
-  return { pages, pageCount };
 }
 
 // ------------------------------------------------------------- file entry
 
-/** Returns { kind: 'pptx'|'pdf'|'text', slides?, text?, count, unit }. */
+/** Returns { kind: 'pptx'|'pdf'|'text', slides?, text?, count, unit, scanned? }. */
 export async function readStudyFile(file) {
   let name = file.name.toLowerCase();
   // Sniff the first bytes too, in case the phone passed a file without its usual extension.
@@ -307,12 +292,13 @@ export async function readStudyFile(file) {
   }
   if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('This is an old-format Office file (.ppt/.doc). In PowerPoint, use File → Save As → .pptx, or export it as a PDF.');
   if (name.endsWith('.pptx')) {
-    const slides = await extractPptx(file);
-    return { kind: 'pptx', slides, count: slides.length, unit: 'slide' };
+    const { slides, zip } = await extractPptx(file);
+    const pics = slides.reduce((n, s) => n + s.media.length, 0);
+    return { kind: 'pptx', slides, zip, count: slides.length, unit: 'slide', pics };
   }
   if (name.endsWith('.pdf') || file.type === 'application/pdf') {
-    const { pages, pageCount } = await extractPdf(file);
-    return { kind: 'pdf', slides: pages, count: pageCount, unit: 'page' };
+    const { pages, pageCount, scanned, doc } = await extractPdf(file);
+    return { kind: 'pdf', slides: pages, doc, count: pageCount, unit: 'page', scanned };
   }
   if (name.endsWith('.ppt')) throw new Error('Old .ppt files are not supported. In PowerPoint, use File → Save As → .pptx.');
   if (/\.(txt|csv|tsv|md)$/.test(name)) {
@@ -322,15 +308,23 @@ export async function readStudyFile(file) {
   throw new Error('Not a supported file. Use PowerPoint (.pptx), PDF, or a .txt/.csv list.');
 }
 
-/** Text to send to the AI for one file. */
-export function fileToText(res) {
-  if (res.kind === 'text') return res.text;
-  return slidesToText(res.slides, res.kind === 'pdf' ? 'Page' : 'Slide');
+/** Sections (text + images) to send to the AI for one file. */
+export async function fileToSections(res, withImages) {
+  if (res.kind === 'text') return [{ text: res.text, images: [] }];
+  if (withImages) {
+    if (res.kind === 'pptx') await pptxImages(res.zip, res.slides);
+    if (res.kind === 'pdf') await pdfImages(res.doc, res.slides, res.scanned);
+  }
+  const label = res.kind === 'pdf' ? 'Page' : 'Slide';
+  return res.slides
+    .filter((s) => s.lines.length || s.title || s.images?.length || s.notes?.length)
+    .map((s) => ({ text: slideText(s, label), images: withImages ? s.images || [] : [] }));
 }
 
 /** Offline extraction for one file. */
 export function fileToItemsOffline(res) {
   if (res.kind === 'text') return parsePairsText(res.text);
+  if (res.scanned) throw new Error('This PDF is a scan, so there’s no text to pull out offline. Use ✨ AI, which can read the page images.');
   return slidesToPairsOffline(res.slides);
 }
 

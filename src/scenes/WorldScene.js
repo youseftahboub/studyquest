@@ -64,7 +64,7 @@ export default class WorldScene extends Phaser.Scene {
       s.npc = n;
       s.body.setSize(14, 14);
     }
-    this.physics.add.collider(this.player, this.npcs, (_p, npc) => this.talk(npc.npc));
+    this.physics.add.collider(this.player, this.npcs); // talk with E, not by bumping
     this.npcs.children.iterate((s) => {
       s.nextLook = 0;
       s.baseY = s.y;
@@ -86,7 +86,7 @@ export default class WorldScene extends Phaser.Scene {
     });
     this.physics.add.collider(this.villagers, this.layer);
     this.physics.add.collider(this.villagers, this.npcs);
-    this.physics.add.collider(this.player, this.villagers, (_p, v) => this.chat(v));
+    this.physics.add.collider(this.player, this.villagers);
 
     // --- enemies & bosses
     this.enemies = this.physics.add.group();
@@ -111,8 +111,14 @@ export default class WorldScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.scale.off('resize', fitZoom));
 
     // --- input
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE,ENTER');
     this.input.keyboard.clearCaptures();
+    // Catch even very quick taps of the interact keys.
+    this.talkQueued = false;
+    for (const k of ['E', 'SPACE', 'ENTER']) this.input.keyboard.on(`keydown-${k}`, (e) => {
+      if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(e?.target?.tagName || '')) return;
+      if (!this.busy) this.talkQueued = true;
+    });
     this.safeUntil = this.time.now + 1500;
     this.busy = false;
 
@@ -131,9 +137,10 @@ export default class WorldScene extends Phaser.Scene {
 
     // building signs
     for (const b of BUILDINGS) {
-      this.add.text(b.door[0] * TS + 8, b.door[1] * TS - 9, b.sign, {
-        fontFamily: 'monospace', fontSize: '7px', fontStyle: 'bold', color: '#ffffff', stroke: '#1b1b2a', strokeThickness: 2,
-      }).setOrigin(0.5).setResolution(6).setDepth(30);
+      const sign = this.add.text(b.door[0] * TS + 8, b.door[1] * TS - 9, b.sign, {
+        fontFamily: 'system-ui, sans-serif', fontSize: '7px', fontStyle: 'bold', color: '#ffffff', stroke: '#1b1b2a', strokeThickness: 2,
+      }).setOrigin(0.5).setResolution(8).setDepth(30);
+      sign.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
   }
 
@@ -281,7 +288,7 @@ export default class WorldScene extends Phaser.Scene {
     await showStory(save.name);
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
     const lines = [
-      `Welcome to Studyville, ${save.name}! I’m Sage Mira. ${touch ? 'Use the D-pad in the bottom-left corner to walk.' : 'Use the arrow keys or WASD to walk.'} Walk into people to talk, and into doors to go inside.`,
+      `Welcome to Studyville, ${save.name}! I’m Sage Mira. ${touch ? 'Use the D-pad in the bottom-left corner to walk.' : 'Use the arrow keys or WASD to walk.'} Walk up to people and ${touch ? 'tap 💬 Talk' : 'press E'} to talk. Walk into doors to go inside.`,
       'Out past the village, monsters attack with questions from your study decks. Answer right and you strike. Answer wrong and they strike you, but you’ll see the right answer, so you learn either way.',
       'Correct answers build Focus ◆. Spend it on abilities: you start with Attack, learn 💡 Hint at level 2, ✨ Brain Blast at level 3, and more as you grow.',
       'Our buildings: the Clinic heals you for free, the Shop sells potions and gear, the Great Library keeps your decks, and my Training Hall has flashcards and practice battles.',
@@ -306,6 +313,11 @@ export default class WorldScene extends Phaser.Scene {
       await fn();
     } finally {
       this.busy = false;
+      // The key that closed the dialog (Enter/Space) must not reopen it.
+      for (const k of ['E', 'SPACE', 'ENTER']) this.keys[k].reset();
+      this.talkQueued = false;
+      this.app.consumeAction?.();
+      this.talkAt = this.time.now + 250;
       this.scene.resume();
       updateHud(this.app);
     }
@@ -313,7 +325,6 @@ export default class WorldScene extends Phaser.Scene {
 
   talk(n) {
     if (this.busy || this.time.now < (this.talkAt || 0)) return;
-    this.talkAt = this.time.now + 900;
     const save = this.app.save;
     let after = null;
     this.modal(async () => {
@@ -421,6 +432,41 @@ export default class WorldScene extends Phaser.Scene {
     this.player.setTexture('player', this.facing * 3);
   }
 
+  /** Finds who you're facing, shows the "E Talk" prompt, and talks on E / Space / Enter / the touch button. */
+  updateInteract() {
+    const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+    const [fx, fy] = dirs[this.facing];
+    const px = this.player.x + fx * 10, py = this.player.y + 4 + fy * 10;
+    let best = null, bestD = 18;
+    const consider = (s, kind) => {
+      const d = Phaser.Math.Distance.Between(px, py, s.x, (s.baseY ?? s.y) + 4);
+      if (d < bestD) { bestD = d; best = { s, kind }; }
+    };
+    this.npcs.children.iterate((s) => consider(s, 'npc'));
+    this.villagers.children.iterate((v) => consider(v, 'villager'));
+    this.interactTarget = best;
+
+    const el = this.app.interactEl;
+    if (el) {
+      if (best) {
+        const cam = this.cameras.main;
+        const sx = (best.s.x - cam.worldView.x) * cam.zoom;
+        const sy = ((best.s.baseY ?? best.s.y) - 12 - cam.worldView.y) * cam.zoom;
+        el.style.transform = `translate(${Math.round(sx)}px, ${Math.round(sy)}px) translate(-50%, -100%)`;
+        el.hidden = false;
+      } else el.hidden = true;
+    }
+    this.app.setActionReady?.(!!best);
+
+    const pressed = this.talkQueued || this.app.consumeAction?.();
+    this.talkQueued = false;
+    if (pressed && best && this.time.now >= (this.talkAt || 0)) {
+      if (el) el.hidden = true;
+      if (best.kind === 'npc') this.talk(best.s.npc);
+      else this.chat(best.s);
+    }
+  }
+
   updateNpcs(time) {
     const px = this.player.x, py = this.player.y;
     const faceToward = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0);
@@ -434,6 +480,7 @@ export default class WorldScene extends Phaser.Scene {
       }
     });
     this.villagers.children.iterate((v) => {
+      if (this.interactTarget?.s === v) { v.setVelocity(0); v.nextMove = time + 1500; }
       if (time > v.nextMove) {
         v.nextMove = time + Phaser.Math.Between(1200, 3200);
         if (Math.random() < 0.4) v.setVelocity(0);
@@ -461,7 +508,6 @@ export default class WorldScene extends Phaser.Scene {
 
   chat(v) {
     if (this.busy || this.time.now < (this.talkAt || 0)) return;
-    this.talkAt = this.time.now + 900;
     v.setVelocity(0);
     this.villagerLine = ((this.villagerLine ?? Phaser.Math.Between(0, 5)) + 1) % VILLAGER_LINES.length;
     this.modal(() => dialog(VILLAGER_LINES[this.villagerLine], ['Bye'], { speaker: 'Villager' }));
@@ -470,7 +516,10 @@ export default class WorldScene extends Phaser.Scene {
   // ------------------------------------------------------------ loop
 
   update(time) {
-    if (this.busy) return;
+    if (this.busy) {
+      if (this.app.interactEl) this.app.interactEl.hidden = true;
+      return;
+    }
     const k = this.keys;
     let vx = 0, vy = 0;
     if (k.LEFT.isDown || k.A.isDown) vx -= 1;
@@ -556,6 +605,7 @@ export default class WorldScene extends Phaser.Scene {
     });
 
     this.updateNpcs(time);
+    this.updateInteract();
 
     if (time > (this.zoneCheckAt || 0)) {
       this.zoneCheckAt = time + 250;

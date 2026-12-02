@@ -1,0 +1,181 @@
+// AI question maker.
+// Inside the Claude app, the game asks Claude through the artifact's built-in `sample` capability
+// (no API key needed, and it can look at slide images). Elsewhere (e.g. GitHub Pages) it falls back
+// to the person's own Claude API key.
+import { uid } from './util.js';
+
+const SYSTEM_PROMPT = `You write exam practice for a quiz game, from a student's own course material.
+Return ONLY a JSON object, no prose, shaped like:
+{"pairs":[{"term":"...","def":"..."}],
+ "mcqs":[{"q":"...","choices":["...","...","...","..."],"answer":0,"explain":"..."}]}
+
+What to write:
+- "mcqs" are the main event: exam-style questions that test understanding of the material.
+- "pairs" are key terms (concepts, acronyms, named attacks, laws, people) with a definition.
+
+Quality rules (very important):
+- Every question must make sense on its own, without seeing the slides. Never write "according to slide 4" or "which of these is listed".
+- Never use a slide heading as a term when it is a generic label ("Examples", "Overview", "Introduction", "Summary", "Key points", "Review", "Agenda", "Objectives"). Teach the content under it instead.
+- All 4 choices must be the same kind of thing as the correct answer (all attacks, all protocols, all years, all frameworks…), similar in length and plausible, with exactly one correct.
+- Choices are complete ideas, never fragments of a sentence or comma-separated lists copied from a slide.
+- Only use facts stated or clearly shown in the material (text, speaker notes and images). Skip title, agenda and thank-you slides.
+- Images: diagrams, charts, tables and screenshots carry real content. Read them and write questions about what they show. Ignore logos and decorative pictures.
+
+Length (it's a fast game on a phone):
+- "q": at most 15 words. Each choice: 1-6 words. "term": 1-4 words. "def": at most 15 words and identifies exactly one term. "explain": one short sentence.
+- "answer" is the 0-based index of the correct choice.
+- Aim for 1-2 mcqs and up to 1 pair per content-rich slide or page.`;
+
+// ------------------------------------------------------------- providers
+
+let samplePromise = null;
+/** The artifact runtime's `sample` (ask Claude), or null when not running inside the Claude app. */
+export function getBuiltinClaude() {
+  if (!samplePromise) {
+    const use = typeof window !== 'undefined' && window.claude && window.claude.use;
+    samplePromise = use ? Promise.resolve(window.claude.use('sample')).catch(() => null) : Promise.resolve(null);
+  }
+  return samplePromise;
+}
+
+/** 'builtin' | 'key' | null */
+export async function aiMode(settings) {
+  if (await getBuiltinClaude()) return 'builtin';
+  if (settings.apiKey) return 'key';
+  return null;
+}
+
+async function blobToBase64(blob) {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function callWithKey({ apiKey, model }, text, images) {
+  const content = [];
+  for (const img of images) content.push({ type: 'image', source: { type: 'base64', media_type: img.type || 'image/jpeg', data: await blobToBase64(img) } });
+  content.push({ type: 'text', text });
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({ model, max_tokens: 8000, system: SYSTEM_PROMPT, messages: [{ role: 'user', content }] }),
+  });
+  if (!res.ok) {
+    let msg = `${res.status}`;
+    try { msg = (await res.json())?.error?.message || msg; } catch {}
+    if (res.status === 401) msg = 'The API key was rejected. Check that you copied the whole key (it starts with sk-ant-).';
+    if (res.status === 400 && /credit/i.test(msg)) msg = 'Your Anthropic account has no credits yet. Add credits under Billing in the Console.';
+    throw new Error(msg);
+  }
+  const data = await res.json();
+  return (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+}
+
+async function callBuiltin(sample, text, images) {
+  const opts = { modelTier: 'default' };
+  if (images.length) {
+    let allowed = 0;
+    try { const lim = await sample.limits?.(); allowed = typeof lim?.images === 'number' ? lim.images : lim?.images ? 20 : 0; } catch {}
+    if (allowed) opts.images = images.slice(0, allowed);
+  }
+  try {
+    const res = await sample(`${SYSTEM_PROMPT}\n\n${text}`, opts);
+    return res.text;
+  } catch (err) {
+    const code = err?.code;
+    if (code === 'not_granted') throw new Error('Claude access was declined. Tap the AI button again and allow it to make questions.');
+    if (code === 'rate_limited') throw new Error('Claude is busy right now. Wait a minute and try again.');
+    throw new Error(err?.message || 'Claude could not answer.');
+  }
+}
+
+// ------------------------------------------------------------- generation
+
+function parseJsonLoose(text) {
+  const cleaned = String(text).replace(/```(?:json)?/g, '').trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start < 0 || end < 0) throw new Error('The AI reply was not in the expected format. Try again.');
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+/** Groups sections ({ text, images }) into requests of bounded size. */
+function batch(sections, maxChars = 18000, maxImages = 6) {
+  const out = [];
+  let cur = { text: '', images: [] };
+  for (const s of sections) {
+    const imgs = s.images || [];
+    if (cur.text && (cur.text.length + s.text.length > maxChars || cur.images.length + imgs.length > maxImages)) {
+      out.push(cur);
+      cur = { text: '', images: [] };
+    }
+    if (s.text.length > maxChars * 1.5) {
+      // very long single section (pasted notes): split by length
+      for (const piece of s.text.match(new RegExp(`[\\s\\S]{1,${maxChars}}`, 'g'))) out.push({ text: piece, images: [] });
+      continue;
+    }
+    cur.text += (cur.text ? '\n\n' : '') + s.text;
+    cur.images.push(...imgs.slice(0, maxImages));
+  }
+  if (cur.text || cur.images.length) out.push(cur);
+  return out;
+}
+
+/**
+ * Turns study material into deck items.
+ * sections: [{ text, images?: Blob[] }]  (one per slide/page, or one for pasted notes)
+ */
+export async function aiGenerate({ sections, settings, onProgress }) {
+  const mode = await aiMode(settings);
+  if (!mode) throw new Error('NO_AI');
+  const sample = mode === 'builtin' ? await getBuiltinClaude() : null;
+  const groups = batch(sections);
+  const items = [];
+  const seen = new Set();
+  for (let i = 0; i < groups.length; i++) {
+    onProgress?.(i, groups.length);
+    const g = groups[i];
+    const note = g.images.length ? `\n\n(${g.images.length} image${g.images.length > 1 ? 's' : ''} from these slides/pages are attached, in order.)` : '';
+    const prompt = `Study material (part ${i + 1} of ${groups.length}):\n\n${g.text}${note}`;
+    const reply = mode === 'builtin' ? await callBuiltin(sample, prompt, g.images) : await callWithKey(settings, prompt, g.images);
+    const json = parseJsonLoose(reply);
+    for (const p of json.pairs || []) {
+      const term = String(p?.term || '').trim(), def = String(p?.def || '').trim();
+      if (!term || !def || seen.has('p:' + term.toLowerCase())) continue;
+      seen.add('p:' + term.toLowerCase());
+      items.push({ id: uid('i_'), kind: 'pair', term, def });
+    }
+    for (const m of json.mcqs || []) {
+      if (!m?.q || !Array.isArray(m.choices) || m.choices.length < 2) continue;
+      const answer = Number(m.answer);
+      if (!(answer >= 0 && answer < m.choices.length) || seen.has('q:' + m.q.toLowerCase())) continue;
+      seen.add('q:' + m.q.toLowerCase());
+      items.push({ id: uid('i_'), kind: 'mcq', q: String(m.q), choices: m.choices.map(String), answer, explain: String(m.explain || '') });
+    }
+  }
+  onProgress?.(groups.length, groups.length);
+  return items;
+}
+
+export async function testApiKey(apiKey, model) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({ model, max_tokens: 5, messages: [{ role: 'user', content: 'Say OK' }] }),
+  });
+  if (res.ok) return true;
+  let msg = `Error ${res.status}`;
+  try { msg = (await res.json())?.error?.message || msg; } catch {}
+  throw new Error(msg);
+}

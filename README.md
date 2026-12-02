@@ -10,7 +10,7 @@ Answer correctly to strike back. Miss, and they hit you. The only way to level u
 
 - **Bring your own material**
   - **Quizlet sets**: export a set (⋯ → Export → Copy text) and paste it in
-  - **PowerPoint (.pptx) and PDF**: slides, speaker notes and PDF text are read in the browser. You can pick several files at once and merge them into one deck or keep one deck per file. Scanned PDFs (images only) are detected and flagged.
+  - **PowerPoint (.pptx) and PDF**: slides, speaker notes, pictures (diagrams, charts, screenshots) and PDF pages are read in the browser. Inside the Claude app, Claude writes the questions with no API key needed. You can pick several files at once and merge them into one deck or keep one deck per file. Scanned PDFs (images only) are detected and flagged.
     - With a Claude API key, Claude writes exam-style multiple-choice questions and key-term cards
     - Without one, terms are pulled from `Term: definition` bullets and slide titles
   - **Notes → AI**: paste lecture notes or a study guide and get questions back
@@ -33,7 +33,8 @@ Answer correctly to strike back. Miss, and they hit you. The only way to level u
 | | Desktop | Phone |
 |---|---|---|
 | Move | Arrow keys / WASD | On-screen D-pad |
-| Talk / enter buildings | Walk into people and doors | Walk into people and doors |
+| Talk | Face someone and press E / Space | Face someone and tap 💬 Talk |
+| Enter buildings | Walk into a door | Walk into a door |
 | Answer | Click, or keys `1`–`4` | Tap |
 | Menu / decks | ☰ / 📚 buttons | ☰ / 📚 buttons |
 
