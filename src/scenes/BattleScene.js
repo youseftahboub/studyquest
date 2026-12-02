@@ -6,6 +6,7 @@ import { drawBackdrop, addAmbience, BACKDROP } from '../backdrop.js';
 import { derivedStats, gainXp, STAT_POINTS_PER_LEVEL, areaCaps } from '../state.js';
 import { makeQuestion, recordAnswer, checkTyped, needsFixMessage } from '../quiz.js';
 import { known, learnedBetween, MAX_FOCUS } from '../abilities.js';
+import { ENEMY_DROPS, BOSS_DROPS, MATERIALS, TRINKETS, addMaterial, hasBuff } from '../items.js';
 import { updateHud, toast, wipe } from '../ui.js';
 import { escapeHtml as esc, rand, randInt } from '../util.js';
 import { buildHeroTexture } from '../textures.js';
@@ -59,7 +60,7 @@ export default class BattleScene extends Phaser.Scene {
     this.startHp = this.save.hp;
     this.shielded = false;
     this.enemyName = data.practice ? 'Training Slime' : data.boss ? BOSS_TYPES[data.type].name : ENEMY_TYPES[data.type].name;
-    this.focus = 0;
+    this.focus = hasBuff(this.save, 'cape') ? 1 : 0; // Mossweave Cape
     this.recent = [];
     this.ended = false;
 
@@ -128,8 +129,9 @@ export default class BattleScene extends Phaser.Scene {
     // Name/HP/Focus boxes live in the page (crisp text at any zoom), not on the canvas.
     const hud = document.createElement('div');
     hud.id = 'battle-hud';
-    hud.innerHTML = `<div class="bh-box bh-enemy panel"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div></div>
-      <div class="bh-box bh-player panel"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div><div class="bh-focus"></div></div>`;
+    // Each side's box sits above that side: hero on the left, monster on the right.
+    hud.innerHTML = `<div class="bh-box bh-player panel"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div><div class="bh-focus"></div></div>
+      <div class="bh-box bh-enemy panel"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div></div>`;
     document.getElementById('ui').appendChild(hud);
     this.hudEl = hud;
     this.refreshBars();
@@ -406,7 +408,7 @@ export default class BattleScene extends Phaser.Scene {
 
   ask(q) {
     const st = derivedStats(this.save);
-    let total = (q.mode === 'type' ? 30 : 20) + 1.5 * st.wis + (this.info.boss ? -3 : 0);
+    let total = (q.mode === 'type' ? 30 : 20) + 1.5 * st.wis + (this.info.boss ? -3 : 0) + (hasBuff(this.save, 'amulet') ? 3 : 0);
     const useTimer = this.app.settings.timer && !this.practice;
     return new Promise((resolve) => {
       const start = performance.now();
@@ -586,7 +588,7 @@ export default class BattleScene extends Phaser.Scene {
     const hit = async (mult, label, big) => {
       const crit = fast && Math.random() < 0.75;
       let dmg = st.atk * rand(0.9, 1.1) - this.enemy.def * 0.5;
-      dmg = Math.max(1, Math.round(dmg * mult * (crit ? 1.5 : 1)));
+      dmg = Math.max(1, Math.round(dmg * mult * (crit ? 1.5 : 1) * (hasBuff(this.save, 'laurel') ? 1.15 : 1)));
       this.setPanel('Your turn', `<p>${label}</p>`);
       await this.playerAttackAnim(big || crit, choice);
       audio.sfxPlay(crit || big ? 'crit' : 'hit');
@@ -647,6 +649,26 @@ export default class BattleScene extends Phaser.Scene {
     toast(`🎉 Level ${this.save.level}! HP restored. +${STAT_POINTS_PER_LEVEL * levels} stat point${STAT_POINTS_PER_LEVEL * levels > 1 ? 's' : ''}.${learned.length ? ` New ability: ${learned.map((a) => a.icon + ' ' + a.name).join(', ')}!` : ''}`, 5000);
   }
 
+  /** Materials from this win: one or two of the monster's material; guardians give their core and a bundle. */
+  rollDrops() {
+    if (this.practice) return [];
+    const out = [];
+    if (this.info.boss) {
+      const d = BOSS_DROPS[this.info.type];
+      if (d) {
+        out.push([d.core, 1]);
+        for (const [m, n] of Object.entries(d.mats)) out.push([m, n]);
+      }
+    } else {
+      const m = ENEMY_DROPS[this.info.type];
+      const r = Math.random();
+      const n = r < 0.12 ? 0 : r < 0.8 ? 1 : 2;
+      if (m && n) out.push([m, n]);
+    }
+    for (const [m, n] of out) addMaterial(this.save, m, n);
+    return out;
+  }
+
   async victory() {
     this.ended = true;
     audio.stop();
@@ -662,9 +684,13 @@ export default class BattleScene extends Phaser.Scene {
     if (this.practice) this.save.hp = Math.max(this.save.hp, this.startHp);
     this.refreshBars();
     let msg = `<b>${esc(this.enemyName)}</b> was defeated!<br>+${gained} XP${this.enemy.gold ? ` · +${this.enemy.gold} gold` : ''}`;
+    const drops = this.rollDrops();
+    if (drops.length) msg += `<br>Dropped: ${drops.map(([m, n]) => `${MATERIALS[m].icon} ${esc(MATERIALS[m].name)}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`;
     if (this.info.boss) {
       const c = areaCaps(this.save);
       msg += c ? `<br>👑 Guardian defeated! New limits: Lv ${c.level}, ATK ${c.atk}, DEF ${c.def}, HP ${c.maxHp}.` : `<br>👑 Every guardian has fallen. No more limits!`;
+      const t = Object.entries(TRINKETS).find(([, v]) => v.from === this.enemyName);
+      if (t) msg += `<br>✨ Forge the <b>${esc(t[1].name)}</b> (${esc(t[1].buff)}) at the Shop with its core.`;
     }
     await this.say(msg, { ask: 'Victory!' });
     this.end('won');

@@ -46,6 +46,7 @@ export function inTown(tx, ty) {
 }
 
 const BASE = [T.GRASS, T.DARKGRASS, T.SAND, T.FLOOR];
+const WALKABLE_DECOR = new Set([T.GRASS2, T.GRASS3, T.STONES, T.FERN, T.MUSHROOMS, T.DUNE, T.BONES, T.FLOWERS, T.TALLGRASS]);
 const OBST = [[T.TREE, T.ROCK], [T.PINE], [T.CACTUS, T.ROCK_SAND], [T.PILLAR]];
 const WALLS = [T.TREE, T.PINE, T.ROCK_SAND, T.WALL];
 
@@ -57,8 +58,10 @@ export function buildWorld() {
     for (let x = 0; x < W; x++) {
       const z = zoneAt(x, y);
       let t = BASE[z];
-      if (z === 0 && rng() < 0.06) t = T.FLOWERS;
-      if (z === 0 && rng() < 0.05) t = T.TALLGRASS;
+      const r = rng();
+      if (z === 0) t = r < 0.06 ? T.FLOWERS : r < 0.11 ? T.TALLGRASS : r < 0.2 ? T.GRASS2 : r < 0.24 ? T.GRASS3 : t;
+      if (z === 1) t = r < 0.05 ? T.FERN : r < 0.075 ? T.MUSHROOMS : t;
+      if (z === 2) t = r < 0.08 ? T.DUNE : r < 0.095 ? T.BONES : t;
       row.push(t);
     }
     map.push(row);
@@ -116,6 +119,21 @@ export function buildWorld() {
   house(17, 28);
   house(21, 28);
 
+  // Town details: fences, lamps, a well, crates and barrels by the shop, flower beds, a signpost
+  for (let x = 4; x <= 9; x++) fix(x, 26, T.FENCE);
+  for (let x = 16; x <= 23; x++) fix(x, 26, T.FENCE);
+  for (const [x, y] of [[4, 33], [10, 33], [20, 33], [24, 30]]) fix(x, y, T.LAMP);
+  fix(7, 34, T.WELL);
+  fix(10, 30, T.CRATE); fix(10, 28, T.BARREL); fix(10, 29, T.BARREL);
+  for (const [x, y] of [[4, 29], [16, 29], [20, 29], [24, 29]]) fix(x, y, T.FLOWERBED);
+  fix(16, 33, T.SIGNPOST);
+  for (const [x, y] of [[22, 35], [3, 35]]) fix(x, y, T.FRUITTREE);
+  // Castle: banners on the wall, torches along the hall
+  for (let x = 34; x < 62; x += 4) if (x < 45 || x > 48) fix(x, 25, T.BANNER);
+  for (let y = 28; y <= 42; y += 4) { fix(44, y, T.TORCH); fix(49, y, T.TORCH); }
+  // Desert oasis palms
+  for (const [x, y] of [[48, 14], [56, 15], [49, 18], [55, 19]]) fix(x, y, T.PALM);
+
   // Scatter obstacles
   const nearKey = (x, y, pts, r) => pts.some(([px, py]) => Math.abs(px - x) <= r && Math.abs(py - y) <= r);
   const keep = [SPAWN, ...ZONES.map((z) => z.bossPos), ...GATES.flatMap((g) => g.tiles), ...NPCS.map((n) => [n.x, n.y])];
@@ -130,6 +148,8 @@ export function buildWorld() {
       }
       const density = z === 1 ? 0.13 : 0.07;
       if (rng() < density) set(x, y, OBST[z][Math.floor(rng() * OBST[z].length)]);
+      else if (z === 0 && rng() < 0.025) set(x, y, rng() < 0.5 ? T.BUSH : T.STONES);
+      else if (z === 1 && rng() < 0.02) set(x, y, T.LOG);
     }
 
   // Remove pockets that can't be reached from spawn (gates treated as open)

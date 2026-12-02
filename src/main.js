@@ -5,7 +5,8 @@ import BattleScene from './scenes/BattleScene.js';
 import { audio } from './audio.js';
 import { aiMode } from './ai.js';
 import { loadSettings, saveSlot, derivedStats, migrateSave } from './state.js';
-import { showTitle, showHud, hideHud, showMenu, showLibrary, showAddMaterial, updateHud, toast, releaseDpad } from './ui.js';
+import { showTitle, showHud, hideHud, showMenu, showLibrary, showAddMaterial, updateHud, toast, releaseDpad, showMap } from './ui.js';
+import { drawFullMap } from './minimap.js';
 
 class Boot extends Phaser.Scene {
   constructor() {
@@ -60,6 +61,19 @@ const app = {
     if (sub === 'library') showLibrary(this, close);
     else if (sub === 'add') showAddMaterial(this, () => showLibrary(this, close), files);
     else showMenu(this, close);
+  },
+
+  openMap() {
+    const world = this.game.scene.getScene('World');
+    if (!world || !this.game.scene.isActive('World') || world.busy) return;
+    world.busy = true;
+    releaseDpad(this);
+    world.player?.setVelocity(0);
+    this.game.scene.pause('World');
+    showMap(this, (cv) => drawFullMap(world, cv), () => {
+      world.busy = false;
+      this.game.scene.resume('World');
+    });
   },
 
   refreshPlayerLook() {
