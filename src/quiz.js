@@ -32,6 +32,7 @@ export function pickWeighted(save, items, recent) {
  */
 const MAX_PROMPT = 140; // characters shown for a question
 const MAX_CHOICE = 70; // characters per answer button
+const MAX_DEF_CHOICE = 120; // definitions as answers get a bit more room (shown one per row)
 
 /** Shortens text to its first sentence, or to a word boundary with an ellipsis. */
 export function shorten(text, max) {
@@ -40,6 +41,28 @@ export function shorten(text, max) {
   const sentence = t.match(/^.{20,}?[.;!?](?=\s|$)/)?.[0];
   if (sentence && sentence.length <= max) return sentence;
   return t.slice(0, max).replace(/[\s,;:]+\S*$/, '') + '…';
+}
+
+/**
+ * Turns a definition into one clean sentence: no bullet marks or trailing ;:, , starts with a
+ * capital and ends with a period. Long text is cut at a sentence, then a clause, boundary.
+ */
+export function asSentence(text, max = MAX_DEF_CHOICE) {
+  let t = cleanLine(text).replace(/\s*[;:,–—-]+\s*$/, '').replace(/\s+/g, ' ').trim();
+  if (!t) return t;
+  if (t.length > max) {
+    const first = t.match(/^.{15,}?[.!?](?=\s|$)/)?.[0];
+    if (first && first.length <= max) t = first;
+    else {
+      const head = t.slice(0, max);
+      const cut = Math.max(head.lastIndexOf('; '), head.lastIndexOf(', '), head.lastIndexOf(' – '), head.lastIndexOf(' - '));
+      t = cut > max * 0.45 ? head.slice(0, cut) : head.replace(/\s+\S*$/, '');
+    }
+  }
+  t = t.replace(/\s*[;:,–—-]+$/, '');
+  t = t.charAt(0).toUpperCase() + t.slice(1);
+  if (!/[.!?]$/.test(t)) t += '.';
+  return t;
 }
 
 /**
@@ -98,28 +121,27 @@ export function makeQuestion(save, recent = []) {
     };
   }
 
-  // Pick distractors first, then the direction: definitions only become buttons when they're short.
+  // The term is the question; the answers are definitions.
   const picks = [];
-  const seen = new Set([item.term.toLowerCase()]);
+  const seen = new Set([item.term.toLowerCase(), item.def.toLowerCase()]);
   for (const o of pool) {
-    if (seen.has(o.term.toLowerCase())) continue;
+    if (seen.has(o.term.toLowerCase()) || seen.has(o.def.toLowerCase())) continue;
     seen.add(o.term.toLowerCase());
+    seen.add(o.def.toLowerCase());
     picks.push(o);
     if (picks.length === 3) break;
   }
-  const defsShort = [item, ...picks].every((x) => x.def.length <= MAX_CHOICE);
-  const defToTerm = !defsShort || Math.random() < 0.55;
-  const right = defToTerm ? item.term : item.def;
-  const choices = shuffle([right, ...picks.map((o) => (defToTerm ? o.term : o.def))]);
+  const choices = shuffle([item, ...picks]);
   return {
     itemId: item.id,
     mode: 'mc',
-    ask: defToTerm ? 'Which term matches?' : 'What does it mean?',
-    prompt: defToTerm ? shorten(item.def, MAX_PROMPT) : item.term,
-    choices: choices.map((c) => shorten(c, MAX_CHOICE)),
-    correct: choices.indexOf(right),
-    answerText: right,
-    explain: `${item.term}: ${item.def}`,
+    ask: 'What does this mean?',
+    prompt: item.term,
+    choices: choices.map((c) => asSentence(c.def)),
+    correct: choices.indexOf(item),
+    answerText: asSentence(item.def, 400),
+    term: item.term,
+    explain: '',
   };
 }
 

@@ -7,8 +7,8 @@ import {
   derivedStats, xpToNext, deckMastery, saveSettings, SLOT_COUNT, WEAPONS, ARMORS, activeItems,
 } from './state.js';
 import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, mergeItems } from './decks.js';
-import { aiGenerate, aiMode, testApiKey, getBuiltinClaude } from './ai.js';
-import { weakSpots, pickWeighted } from './quiz.js';
+import { aiGenerate, aiMode, testApiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
+import { weakSpots, pickWeighted, asSentence } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
 
 const $ui = () => document.getElementById('ui');
@@ -524,7 +524,7 @@ export function showLibrary(app, back) {
 }
 
 function itemHtml(it) {
-  if (it.kind === 'pair') return `<b>${esc(it.term)}</b> — ${esc(it.def)}`;
+  if (it.kind === 'pair') return `<b>${esc(it.term)}</b> — ${esc(asSentence(it.def, 400))}`;
   return `<b>Q:</b> ${esc(it.q)}<br><small>✔ ${esc(it.choices[it.answer])}</small>`;
 }
 
@@ -533,11 +533,30 @@ function showDeck(app, deck, back) {
     <div class="panel wide">
       <h2><input class="deck-name" value="${esc(deck.name)}" maxlength="40"></h2>
       <p class="hint">${deck.items.length} cards. Tap ✕ to remove a card that came out wrong.</p>
+      <div class="row ai-on" hidden style="justify-content:flex-start"><button class="ghost" data-act="rewrite">✨ Rewrite definitions as sentences</button></div>
       <ul class="items">${deck.items.map((it, i) => `<li data-i="${i}"><span>${itemHtml(it)}</span><button class="ghost small danger">✕</button></li>`).join('')}</ul>
       <div class="row"><button data-act="back">Back</button></div>
     </div>
   </div>`));
   node.querySelector('.deck-name').addEventListener('change', (e) => { deck.name = e.target.value.trim() || deck.name; app.persist(); });
+  aiMode(app.settings).then((m) => node.querySelectorAll('.ai-on').forEach((el) => (el.hidden = !m)));
+  node.querySelector('[data-act=rewrite]').addEventListener('click', async (e) => {
+    const btn = e.target;
+    btn.disabled = true;
+    btn.textContent = 'Rewriting…';
+    try {
+      const before = deck.items.length;
+      deck.items = await aiRewriteDefs({ items: deck.items, settings: app.settings, onProgress: (i, n) => (btn.textContent = n > 1 ? `Rewriting… ${i + 1}/${n}` : 'Rewriting…') });
+      app.persist();
+      const dropped = before - deck.items.length;
+      toast(`Definitions rewritten${dropped ? `, ${dropped} junk card${dropped > 1 ? 's' : ''} removed` : ''}!`, 3500);
+      showDeck(app, deck, back);
+    } catch (err) {
+      toast('AI error: ' + err.message, 5000);
+      btn.disabled = false;
+      btn.textContent = '✨ Rewrite definitions as sentences';
+    }
+  });
   node.querySelectorAll('.items li button').forEach((b) =>
     b.addEventListener('click', () => {
       const li = b.closest('li');
@@ -855,7 +874,7 @@ export function showStudyHall(app, back) {
   };
   const render = () => {
     const front = card.kind === 'pair' ? card.term : card.q;
-    const backTxt = card.kind === 'pair' ? card.def : `${card.choices[card.answer]}${card.explain ? ` — ${card.explain}` : ''}`;
+    const backTxt = card.kind === 'pair' ? asSentence(card.def, 400) : `${card.choices[card.answer]}${card.explain ? ` — ${card.explain}` : ''}`;
     const node = mountScreen(h(`<div class="menu-screen dim">
       <div class="panel wide">
         <h2>🃏 Study Hall</h2>

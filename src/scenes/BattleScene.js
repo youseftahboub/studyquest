@@ -65,7 +65,7 @@ export default class BattleScene extends Phaser.Scene {
         cam.centerOn(GW / 2, (top + bottom) / 2);
       } else {
         // landscape: the panel covers the bottom ~45%, so fit the stage into the top part
-        cam.setViewport(0, 0, width, height).setZoom(Math.min(width / GW, (height * 0.56) / (bottom - top)));
+        cam.setViewport(0, 0, width, height).setZoom(Math.min(width / GW, (height * 0.5) / (bottom - top)));
         cam.centerOn(GW / 2, top + height / 2 / cam.zoom);
       }
     };
@@ -243,6 +243,8 @@ export default class BattleScene extends Phaser.Scene {
       let btns = [];
       if (q.mode === 'mc') {
         btns = this.setPanel(asker, `<div class="b-ask-sub">${esc(q.ask)}</div><p class="b-q">${esc(q.prompt)}</p>${abHtml}`, q.choices.map((c) => ({ label: c })));
+        // Long answers (definitions) read better one per row.
+        if (q.choices.some((c) => c.length > 45)) this.$choices.classList.remove('grid');
         btns.forEach((b, i) =>
           b.addEventListener('click', () => {
             btns.forEach((x) => (x.disabled = true));
@@ -341,7 +343,9 @@ export default class BattleScene extends Phaser.Scene {
         this.focus = Math.max(0, this.focus - 1);
         this.refreshBars();
         const heading = res.timeout ? '⏰ Time’s up!' : '✗ Not quite.';
-        let html = `<p>${heading} The answer is <b class="ans">${esc(q.answerText)}</b></p>`;
+        let html = q.term
+          ? `<p>${heading}</p><p><b>${esc(q.term)}</b> means: <b class="ans">${esc(q.answerText)}</b></p>`
+          : `<p>${heading} The answer is <b class="ans">${esc(q.answerText)}</b></p>`;
         if (res.typed) html += `<p class="dim">You wrote: ${esc(res.typed)}</p>`;
         if (q.explain && q.explain !== `${q.answerText}`) html += `<p class="explain">${esc(q.explain)}</p>`;
         await new Promise((resolve) => {

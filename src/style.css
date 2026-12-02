@@ -157,7 +157,7 @@ body.in-battle .hud-right, body.in-battle .hud-left { display: none; }
 /* ---------- battle panel */
 #battle-ui {
   position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-  width: min(760px, calc(100% - 16px)); max-height: 46%; overflow: auto; padding: 12px 14px; animation: rise .2s;
+  width: min(760px, calc(100% - 16px)); max-height: 56%; overflow: auto; padding: 12px 14px; animation: rise .2s;
 }
 .b-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font: 700 13px var(--pixel); color: var(--accent); }
 .b-timer { flex: 0 0 38%; height: 10px; background: #121225; border: 2px solid var(--ink); border-radius: 3px; overflow: hidden; }
@@ -277,3 +277,6 @@ body.in-battle .dpad { display: none !important; }
 body.in-battle .act-btn, body.in-battle .interact-prompt { display: none !important; }
 
 body.in-battle #toasts { padding-top: 96px; }
+
+.b-choices button { padding: 8px 12px; }
+.b-q { font-size: 19px !important; }

@@ -10,8 +10,8 @@ Return ONLY a JSON object, no prose, shaped like:
  "mcqs":[{"q":"...","choices":["...","...","...","..."],"answer":0,"explain":"..."}]}
 
 What to write:
-- "mcqs" are the main event: exam-style questions that test understanding of the material.
-- "pairs" are key terms (concepts, acronyms, named attacks, laws, people) with a definition.
+- "pairs" are the main event: key terms (concepts, acronyms, named attacks, laws, people, models) with a definition. In the game the term is the question and four definitions are the answer choices.
+- "mcqs" are extra exam-style questions for ideas that aren't a single term (processes, comparisons, cause and effect).
 
 Quality rules (very important):
 - Every question must make sense on its own, without seeing the slides. Never write "according to slide 4" or "which of these is listed".
@@ -23,9 +23,11 @@ Quality rules (very important):
 - Images: diagrams, charts, tables and screenshots carry real content. Read them and write questions about what they show. Ignore logos and decorative pictures.
 
 Length (it's a fast game on a phone):
-- "q": at most 15 words. Each choice: 1-6 words. "term": 1-4 words. "def": at most 15 words and identifies exactly one term. "explain": one short sentence.
+- "term": 1-4 words.
+- "def": ONE complete sentence of 8-20 words that starts with a capital letter and ends with a period, written in plain language, and identifying exactly one term. Example: "A program that looks useful but secretly installs malware on the victim's computer." Never a bullet fragment, a list of examples, or a phrase without a verb.
+- "q": at most 15 words. Each choice: 1-6 words. "explain": one short sentence.
 - "answer" is the 0-based index of the correct choice.
-- Aim for 1-2 mcqs and up to 1 pair per content-rich slide or page.`;
+- Aim for 1-2 pairs and up to 1 mcq per content-rich slide or page.`;
 
 // ------------------------------------------------------------- providers
 
@@ -53,7 +55,7 @@ async function blobToBase64(blob) {
   return btoa(s);
 }
 
-async function callWithKey({ apiKey, model }, text, images) {
+async function callWithKey({ apiKey, model }, text, images, system = SYSTEM_PROMPT) {
   const content = [];
   for (const img of images) content.push({ type: 'image', source: { type: 'base64', media_type: img.type || 'image/jpeg', data: await blobToBase64(img) } });
   content.push({ type: 'text', text });
@@ -65,7 +67,7 @@ async function callWithKey({ apiKey, model }, text, images) {
       'anthropic-version': '2023-06-01',
       'anthropic-dangerous-direct-browser-access': 'true',
     },
-    body: JSON.stringify({ model, max_tokens: 8000, system: SYSTEM_PROMPT, messages: [{ role: 'user', content }] }),
+    body: JSON.stringify({ model, max_tokens: 8000, system, messages: [{ role: 'user', content }] }),
   });
   if (!res.ok) {
     let msg = `${res.status}`;
@@ -78,7 +80,7 @@ async function callWithKey({ apiKey, model }, text, images) {
   return (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
 }
 
-async function callBuiltin(sample, text, images) {
+async function callBuiltin(sample, text, images, system = SYSTEM_PROMPT) {
   const opts = { modelTier: 'default' };
   if (images.length) {
     let allowed = 0;
@@ -86,7 +88,7 @@ async function callBuiltin(sample, text, images) {
     if (allowed) opts.images = images.slice(0, allowed);
   }
   try {
-    const res = await sample(`${SYSTEM_PROMPT}\n\n${text}`, opts);
+    const res = await sample(`${system}\n\n${text}`, opts);
     return res.text;
   } catch (err) {
     const code = err?.code;
@@ -162,6 +164,36 @@ export async function aiGenerate({ sections, settings, onProgress }) {
   }
   onProgress?.(groups.length, groups.length);
   return items;
+}
+
+const REWRITE_PROMPT = `You polish flashcards for a quiz game. You get a JSON list of {"term","def"} cards made from a student's course material.
+For each card, write the definition as ONE complete sentence of 8-20 words: it starts with a capital letter, ends with a period, uses plain language and identifies exactly that term.
+Fix bullet fragments, comma lists of examples and headings by writing what the term actually means, using the term and the old definition as context. Keep the meaning the course gave it.
+If a card isn't a real study term (a book title, a page footer, a heading like "Examples" or "Overview"), return null for it.
+Return ONLY JSON: {"defs": ["...", null, ...]} with exactly one entry per card, in the same order.`;
+
+/** Rewrites pair definitions as single sentences. Returns new items (junk cards dropped). */
+export async function aiRewriteDefs({ items, settings, onProgress }) {
+  const mode = await aiMode(settings);
+  if (!mode) throw new Error('NO_AI');
+  const sample = mode === 'builtin' ? await getBuiltinClaude() : null;
+  const pairs = items.filter((i) => i.kind === 'pair');
+  const others = items.filter((i) => i.kind !== 'pair');
+  const out = [];
+  const size = 30;
+  for (let i = 0; i < pairs.length; i += size) {
+    onProgress?.(i / size, Math.ceil(pairs.length / size));
+    const chunk = pairs.slice(i, i + size);
+    const text = JSON.stringify(chunk.map((p) => ({ term: p.term, def: p.def })));
+    const reply = mode === 'builtin' ? await callBuiltin(sample, text, [], REWRITE_PROMPT) : await callWithKey(settings, text, [], REWRITE_PROMPT);
+    const defs = parseJsonLoose(reply).defs || [];
+    chunk.forEach((p, k) => {
+      const d = defs[k];
+      if (d === null) return; // junk card
+      out.push(typeof d === 'string' && d.trim() ? { ...p, def: d.trim() } : p);
+    });
+  }
+  return [...out, ...others];
 }
 
 export async function testApiKey(apiKey, model) {
