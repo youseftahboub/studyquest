@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ENEMY_TYPES, BOSS_TYPES } from '../art.js';
+import { ENEMY_TYPES, BOSS_TYPES, enemyKind } from '../art.js';
 import { audio } from '../audio.js';
 import { ZONES } from '../world.js';
 import { drawBackdrop, addAmbience, BACKDROP } from '../backdrop.js';
@@ -9,6 +9,9 @@ import { known, learnedBetween, MAX_FOCUS } from '../abilities.js';
 import { ENEMY_DROPS, BOSS_DROPS, MATERIALS, TRINKETS, addMaterial, hasBuff } from '../items.js';
 import { updateHud, toast, wipe } from '../ui.js';
 import { escapeHtml as esc, rand, randInt } from '../util.js';
+
+/** Question text with any ____ shown as a clear, spaced-out blank instead of an underscore run that blends into the words. */
+const qtext = (t) => esc(t).replace(/\s*_{2,}\s*/g, ' <span class="blank" aria-label="blank"></span> ').trim();
 import { buildHeroTexture } from '../textures.js';
 
 const GW = 400, GH = 240;
@@ -194,22 +197,75 @@ export default class BattleScene extends Phaser.Scene {
   }
 
   startIdle() {
-    const e = this.enemySprite, b = this.enemyBase;
-    this.tweens.killTweensOf(e);
-    e.setPosition(b.x, b.y).setScale(b.scale).setAngle(0);
-    if (this.enemyFlies) {
-      this.enemyIdle = this.tweens.add({ targets: e, y: b.y - 7, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      this.tweens.add({ targets: this.enemyShadow, scaleX: 0.75, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const e = this.enemySprite, b = this.enemyBase, sh = this.enemyShadow;
+    this.stopIdle();
+    const kind = enemyKind(this.info.type, this.info.boss);
+    const loop = (cfg) => { const t = this.tweens.add({ repeat: -1, ...cfg }); this.idleTweens.push(t); return t; };
+    const every = (ms, fn) => this.idleTimers.push(this.time.addEvent({ delay: ms, loop: true, callback: fn }));
+    if (kind === 'bat') {
+      // flutters around in a lazy figure-eight
+      loop({ targets: e, x: b.x + 14, duration: 1400, yoyo: true, ease: 'Sine.easeInOut' });
+      loop({ targets: e, y: b.y - 8, duration: 700, yoyo: true, ease: 'Sine.easeInOut' });
+      loop({ targets: sh, x: b.x + 14, scaleX: 0.75, duration: 1400, yoyo: true, ease: 'Sine.easeInOut' });
+    } else if (kind === 'wraith') {
+      // drifts and flickers like a heat haze
+      loop({ targets: e, y: b.y - 6, duration: 1300, yoyo: true, ease: 'Sine.easeInOut' });
+      loop({ targets: e, x: b.x - 6, duration: 2100, yoyo: true, ease: 'Sine.easeInOut' });
+      loop({ targets: e, alpha: 0.78, duration: 520, yoyo: true, ease: 'Sine.easeInOut' });
+      loop({ targets: sh, x: b.x - 6, scaleX: 0.8, duration: 2100, yoyo: true, ease: 'Sine.easeInOut' });
+    } else if (kind === 'slime') {
+      // every so often it hops and lands with a splat
+      every(2300, () => {
+        if (!this.idleOn) return;
+        this.tweens.chain({ targets: e, tweens: [
+          { y: b.y - 14, scaleX: b.scale * 0.92, scaleY: b.scale * 1.1, duration: 220, ease: 'Quad.easeOut' },
+          { y: b.y, scaleX: b.scale, scaleY: b.scale, duration: 200, ease: 'Quad.easeIn' },
+          { scaleX: b.scale * 1.15, scaleY: b.scale * 0.85, y: b.y + 3, duration: 90, yoyo: true },
+        ] });
+        this.tweens.add({ targets: sh, scaleX: 0.7, duration: 220, yoyo: true, ease: 'Quad.easeOut' });
+      });
+    } else if (kind === 'shroom') {
+      // waddles side to side and puffs spores from its cap
+      loop({ targets: [e, sh], x: '+=10', duration: 1000, yoyo: true, ease: 'Sine.easeInOut' });
+      loop({ targets: e, angle: { from: -4, to: 4 }, duration: 500, yoyo: true, ease: 'Sine.easeInOut' });
+      every(1700, () => {
+        if (!this.idleOn) return;
+        const col = this.info.boss ? 0xd7bde2 : 0xf5deb3;
+        for (let i = 0; i < 6; i++) {
+          const d = this.add.circle(e.x + Phaser.Math.Between(-18, 18), e.y - 20, Phaser.Math.Between(1, 2), col, 0.9);
+          this.enemySide.add(d);
+          this.tweens.add({ targets: d, y: d.y - Phaser.Math.Between(16, 30), x: d.x + Phaser.Math.Between(-10, 10), alpha: 0, duration: Phaser.Math.Between(900, 1400), ease: 'Sine.easeOut', onComplete: () => d.destroy() });
+        }
+      });
+    } else if (kind === 'skeleton') {
+      // shuffles forward and back with a rattle on each step
+      every(1400, () => {
+        if (!this.idleOn) return;
+        const dir = (this.skStep = -(this.skStep || 1));
+        this.tweens.chain({ targets: e, tweens: [
+          { x: b.x + dir * 8, y: b.y - 4, duration: 160, ease: 'Quad.easeOut' },
+          { y: b.y, duration: 120, ease: 'Quad.easeIn' },
+          { angle: 3, duration: 50, yoyo: true, repeat: 2 },
+        ] });
+        this.tweens.add({ targets: sh, x: b.x + dir * 8, duration: 280 });
+      });
     } else {
-      this.enemyIdle = this.tweens.add({ targets: e, scaleY: b.scale * 0.92, scaleX: b.scale * 1.06, y: b.y + 2, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      loop({ targets: e, scaleY: b.scale * 0.92, scaleX: b.scale * 1.06, y: b.y + 2, duration: 650, yoyo: true, ease: 'Sine.easeInOut' });
     }
+    this.idleOn = true;
   }
 
   stopIdle() {
-    this.enemyIdle?.stop();
-    const b = this.enemyBase;
-    this.enemySprite.setPosition(b.x, b.y).setScale(b.scale);
+    this.idleOn = false;
+    for (const t of this.idleTweens || []) t.stop();
+    for (const t of this.idleTimers || []) t.remove();
+    this.idleTweens = []; this.idleTimers = [];
+    const e = this.enemySprite, b = this.enemyBase;
+    this.tweens.killTweensOf(e); this.tweens.killTweensOf(this.enemyShadow);
+    e.setPosition(b.x, b.y).setScale(b.scale).setAngle(0).setAlpha(1);
+    this.enemyShadow.setPosition(b.x, 100).setScale(1);
   }
+
 
   /** Little squares flying out from a point. */
   burst(x, y, colors, n = 10, speed = 40, life = 420) {
@@ -439,7 +495,7 @@ export default class BattleScene extends Phaser.Scene {
         : '';
       let btns = [];
       if (q.mode === 'mc') {
-        btns = this.setPanel(asker, `<div class="b-ask-sub">${esc(q.ask)}</div><p class="b-q">${esc(q.prompt)}</p>${abHtml}`, q.choices.map((c) => ({ label: c })));
+        btns = this.setPanel(asker, `<div class="b-ask-sub">${esc(q.ask)}</div><p class="b-q">${qtext(q.prompt)}</p>${abHtml}`, q.choices.map((c) => ({ html: qtext(c) })));
         // Long answers (definitions) read better one per row.
         if (q.choices.some((c) => c.length > 45)) this.$choices.classList.remove('grid');
         btns.forEach((b, i) =>
@@ -452,7 +508,7 @@ export default class BattleScene extends Phaser.Scene {
           })
         );
       } else {
-        this.setPanel(asker, `<div class="b-ask-sub">${esc(q.ask)}</div><p class="b-q">${esc(q.prompt)}</p>
+        this.setPanel(asker, `<div class="b-ask-sub">${esc(q.ask)}</div><p class="b-q">${qtext(q.prompt)}</p>
           <form class="type-form"><input autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Your answer"><button>Answer</button></form>
           <button class="ghost small idk">I don't know</button>`);
         const form = this.$text.querySelector('form');

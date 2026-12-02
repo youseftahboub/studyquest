@@ -132,6 +132,7 @@ export function maskTerm(def, term) {
   // "A firewall filters…" -> "Filters…" (the term is the subject of a verb)
   else d = d.replace(new RegExp(`^(?:(?:the|an?|this)\\s+)?(?:${alt})\\s+(?=[a-z]+s\\b)`, 'i'), '');
   d = d.replace(new RegExp(`(^|[^A-Za-z0-9])(?:${alt})(?=$|[^A-Za-z0-9])`, 'gi'), '$1____');
+  d = d.replace(/_{2,}(?:[\s-]+(?:of|the|and|an?)?\s*_{2,})+/gi, '____'); // "____ ____" -> one blank
   return d.charAt(0).toUpperCase() + d.slice(1);
 }
 
@@ -178,6 +179,25 @@ export function usableItem(it) {
   // Never show glued-together bullet points or trailing "…" as an answer, whatever deck it's from.
   if ((def.match(/;/g) || []).length >= 2 || /[.:];|\.{3,}|…/.test(def)) return false;
   if (term.length > 80 || def.length < 10 || def.split(/\s+/).length < 3) return false;
+  // Once the term is hidden, what's left has to still say something on its own.
+  return answerHoldsUp(def, maskTerm(def, term));
+}
+
+const FRAGMENT_START = /^(in|at|on|of|for|by|to|with|from|as|than|and|or|but|also|only|most|more|very|mainly|usually|often|which|that|who|whose|where|when|while)\b/i;
+/**
+ * A definition with its term hidden must still read as a real answer:
+ * "Relational databases are in widest use today" -> "In widest use today" says nothing about what one IS, so the card sits out.
+ */
+export function answerHoldsUp(def, masked) {
+  const words = (t) => t.replace(/_{2,}/g, ' ').split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w));
+  const left = words(masked), before = words(cleanLine(def));
+  const blanks = (masked.match(/_{2,}/g) || []).length;
+  if (blanks > 1) return false; // "TCP ____ ____ in order to…" is too hollowed out to read
+  if (FRAGMENT_START.test(masked.replace(/^_{2,}\s*/, '')) && left.length < 10) return false;
+  if (left.length < 3) return false;
+  // hiding the term ate most of the sentence
+  if (before.length - left.length >= 3 && left.length < 6) return false;
+  if (blanks && left.length < 5) return false;
   return true;
 }
 
