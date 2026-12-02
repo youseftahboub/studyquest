@@ -22,10 +22,18 @@ export const TOWN = { x0: 3, y0: 26, x1: 24, y1: 35 };
 export const SPAWN = [14, 33];
 
 export const NPCS = [
-  { id: 'healer', x: 6, y: 30, name: 'Nurse Ada' },
-  { id: 'shop', x: 12, y: 30, name: 'Merchant Kip' },
-  { id: 'librarian', x: 18, y: 30, name: 'Librarian Oz' },
-  { id: 'sage', x: 21, y: 33, name: 'Sage Mira' },
+  { id: 'healer', x: 8, y: 30, name: 'Nurse Ada' },
+  { id: 'shop', x: 13, y: 30, name: 'Merchant Kip' },
+  { id: 'librarian', x: 19, y: 30, name: 'Librarian Oz' },
+  { id: 'sage', x: 23, y: 33, name: 'Sage Mira' },
+];
+
+// Walk into a door to go inside.
+export const BUILDINGS = [
+  { id: 'clinic', name: 'Clinic', door: [6, 29], sign: 'CLINIC' },
+  { id: 'shop', name: 'Item & Gear Shop', door: [12, 29], sign: 'SHOP' },
+  { id: 'library', name: 'Great Library', door: [18, 29], sign: 'LIBRARY' },
+  { id: 'hall', name: 'Training Hall', door: [22, 29], sign: 'TRAINING' },
 ];
 
 export function zoneAt(tx, ty) {
@@ -106,6 +114,7 @@ export function buildWorld() {
   house(5, 28);
   house(11, 28);
   house(17, 28);
+  house(21, 28);
 
   // Scatter obstacles
   const nearKey = (x, y, pts, r) => pts.some(([px, py]) => Math.abs(px - x) <= r && Math.abs(py - y) <= r);

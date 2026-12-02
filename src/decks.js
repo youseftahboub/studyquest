@@ -121,7 +121,7 @@ export function slidesToPairsOffline(slides) {
     const key = term.toLowerCase();
     if (!term || !def || term.length > 80 || seen.has(key)) return;
     seen.add(key);
-    items.push({ id: uid('i_'), kind: 'pair', term, def: def.length > 260 ? def.slice(0, 257) + '…' : def });
+    items.push({ id: uid('i_'), kind: 'pair', term, def: def.length > 160 ? def.slice(0, 157).replace(/\s+\S*$/, '') + '…' : def });
   };
   for (const s of slides) {
     let used = false;
@@ -144,8 +144,9 @@ Return ONLY a JSON object, no prose, shaped like:
 {"pairs":[{"term":"...","def":"..."}],
  "mcqs":[{"q":"...","choices":["...","...","...","..."],"answer":0,"explain":"..."}]}
 Rules:
-- "pairs": the key terms, people, acronyms and concepts, each with a concise definition (under 30 words) written so it identifies exactly one term.
-- "mcqs": exam-style multiple-choice questions testing understanding (not trivia about slide numbers). Exactly 4 choices, one correct, plausible distractors of similar length. "answer" is the 0-based index of the correct choice. "explain" is one sentence on why.
+- KEEP EVERYTHING SHORT. This is a fast-paced game on a phone screen.
+- "pairs": key terms, people, acronyms and concepts. "term" is 1-4 words. "def" is at most 15 words and identifies exactly one term.
+- "mcqs": exam-style multiple-choice questions testing understanding (not trivia about slide numbers). "q" is at most 15 words. Exactly 4 choices, each 1-6 words, one correct, plausible distractors of similar length. "answer" is the 0-based index of the correct choice. "explain" is one short sentence on why.
 - Stick to facts stated or clearly implied by the material. Skip title/agenda/thank-you slides.
 - Aim for about 1 pair and 1 mcq per content-rich slide (more for dense material).`;
 

@@ -33,6 +33,11 @@ export function buildStaticTextures(scene) {
   }
 }
 
+export function buildCharTexture(scene, key, look) {
+  addSheet(scene, key, drawCharacterSheet(look), 16, 16);
+  charAnims(scene, key);
+}
+
 export function buildPlayerTexture(scene, look) {
   addSheet(scene, 'player', drawCharacterSheet(look), 16, 16);
   charAnims(scene, 'player');

@@ -11,7 +11,7 @@ function weightOf(save, item, now) {
   return w;
 }
 
-function pickWeighted(save, items, recent) {
+export function pickWeighted(save, items, recent) {
   const now = Date.now();
   const pool = items.filter((i) => !recent.includes(i.id));
   const list = pool.length ? pool : items;
@@ -29,7 +29,23 @@ function pickWeighted(save, items, recent) {
  * Builds one question from the save's active decks.
  * Returns { itemId, mode: 'mc'|'type', prompt, ask, choices, correct, answerText, explain } or null if no material.
  */
-export function makeQuestion(save, recent = [], { allowTyping = true } = {}) {
+const MAX_PROMPT = 140; // characters shown for a question
+const MAX_CHOICE = 70; // characters per answer button
+
+/** Shortens text to its first sentence, or to a word boundary with an ellipsis. */
+export function shorten(text, max) {
+  const t = String(text).replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const sentence = t.match(/^.{20,}?[.;!?](?=\s|$)/)?.[0];
+  if (sentence && sentence.length <= max) return sentence;
+  return t.slice(0, max).replace(/[\s,;:]+\S*$/, '') + '…';
+}
+
+/**
+ * Builds one short multiple-choice question from the save's active decks.
+ * Returns { itemId, mode, prompt, ask, choices, correct, answerText, explain } or null if no material.
+ */
+export function makeQuestion(save, recent = []) {
   const items = activeItems(save);
   if (!items.length) return null;
   const item = pickWeighted(save, items, recent);
@@ -40,8 +56,8 @@ export function makeQuestion(save, recent = [], { allowTyping = true } = {}) {
       itemId: item.id,
       mode: 'mc',
       ask: 'Choose the correct answer',
-      prompt: item.q,
-      choices: order.map((i) => item.choices[i]),
+      prompt: shorten(item.q, MAX_PROMPT + 40),
+      choices: order.map((i) => shorten(item.choices[i], MAX_CHOICE)),
       correct: order.indexOf(item.answer),
       answerText: item.choices[item.answer],
       explain: item.explain,
@@ -51,40 +67,34 @@ export function makeQuestion(save, recent = [], { allowTyping = true } = {}) {
   const others = items.filter((i) => i.kind === 'pair' && i.id !== item.id);
   const sameDeck = others.filter((i) => i.deckId === item.deckId);
   const pool = shuffle(sameDeck.length >= 3 ? sameDeck : others);
-  const box = save.cardStats[item.id]?.box || 0;
-  const wantType = allowTyping && (box >= 3 ? Math.random() < 0.45 : false);
 
-  if (wantType || pool.length === 0) {
+  if (pool.length === 0) {
+    // A one-card deck has nothing to build wrong answers from.
     return {
-      itemId: item.id,
-      mode: 'type',
-      ask: 'Type the term',
-      prompt: item.def,
-      choices: [],
-      correct: -1,
-      answerText: item.term,
-      explain: `${item.term}: ${item.def}`,
+      itemId: item.id, mode: 'type', ask: 'Type the term', prompt: shorten(item.def, MAX_PROMPT),
+      choices: [], correct: -1, answerText: item.term, explain: `${item.term}: ${item.def}`,
     };
   }
 
-  const defToTerm = Math.random() < 0.55;
-  const distractors = [];
-  const used = new Set([(defToTerm ? item.term : item.def).toLowerCase()]);
+  // Pick distractors first, then the direction: definitions only become buttons when they're short.
+  const picks = [];
+  const seen = new Set([item.term.toLowerCase()]);
   for (const o of pool) {
-    const v = defToTerm ? o.term : o.def;
-    if (used.has(v.toLowerCase())) continue;
-    used.add(v.toLowerCase());
-    distractors.push(v);
-    if (distractors.length === 3) break;
+    if (seen.has(o.term.toLowerCase())) continue;
+    seen.add(o.term.toLowerCase());
+    picks.push(o);
+    if (picks.length === 3) break;
   }
+  const defsShort = [item, ...picks].every((x) => x.def.length <= MAX_CHOICE);
+  const defToTerm = !defsShort || Math.random() < 0.55;
   const right = defToTerm ? item.term : item.def;
-  const choices = shuffle([right, ...distractors]);
+  const choices = shuffle([right, ...picks.map((o) => (defToTerm ? o.term : o.def))]);
   return {
     itemId: item.id,
     mode: 'mc',
-    ask: defToTerm ? 'Which term matches this definition?' : `What does this term mean?`,
-    prompt: defToTerm ? item.def : item.term,
-    choices,
+    ask: defToTerm ? 'Which term matches?' : 'What does it mean?',
+    prompt: defToTerm ? shorten(item.def, MAX_PROMPT) : item.term,
+    choices: choices.map((c) => shorten(c, MAX_CHOICE)),
     correct: choices.indexOf(right),
     answerText: right,
     explain: `${item.term}: ${item.def}`,

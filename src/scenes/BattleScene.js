@@ -4,6 +4,7 @@ import { audio } from '../audio.js';
 import { ZONES } from '../world.js';
 import { derivedStats, gainXp } from '../state.js';
 import { makeQuestion, recordAnswer, checkTyped } from '../quiz.js';
+import { known, learnedBetween, MAX_FOCUS } from '../abilities.js';
 import { updateHud, toast } from '../ui.js';
 import { escapeHtml as esc, rand, randInt } from '../util.js';
 
@@ -40,7 +41,11 @@ export default class BattleScene extends Phaser.Scene {
     this.info = data;
     this.zone = ZONES[data.zone];
     this.enemy = enemyStats(data.zone, data.boss);
-    this.enemyName = data.boss ? BOSS_TYPES[data.type].name : ENEMY_TYPES[data.type].name;
+    if (data.practice) Object.assign(this.enemy, { maxHp: 12, hp: 12, atk: 2, xp: 4, gold: 0 });
+    this.practice = !!data.practice;
+    this.startHp = this.save.hp;
+    this.shielded = false;
+    this.enemyName = data.practice ? 'Training Slime' : data.boss ? BOSS_TYPES[data.type].name : ENEMY_TYPES[data.type].name;
     this.focus = 0;
     this.recent = [];
     this.ended = false;
@@ -112,7 +117,7 @@ export default class BattleScene extends Phaser.Scene {
     bar(this.playerBox, GW - 146, 10, 132, pf, hpCol(pf));
     this.enemyLabel.setText(`${this.enemyName}${this.info.boss ? ' 👑' : ''}  HP ${Math.max(0, this.enemy.hp)}`);
     this.playerLabel.setText(`${this.save.name} Lv${this.save.level}  HP ${this.save.hp}/${st.maxHp}`);
-    this.focusLabel.setText(`FOCUS ${'◆'.repeat(Math.min(3, this.focus))}${'◇'.repeat(Math.max(0, 3 - this.focus))}`);
+    this.focusLabel.setText(`FOCUS ${'◆'.repeat(this.focus)}${'◇'.repeat(MAX_FOCUS - this.focus)}${this.shielded ? '  🛡' : ''}`);
     updateHud(this.app);
   }
 
@@ -168,9 +173,9 @@ export default class BattleScene extends Phaser.Scene {
 
   onKey(e) {
     if (e.target.tagName === 'INPUT') return;
-    const btns = [...this.$choices.querySelectorAll('button:not([disabled])')];
+    const btns = [...this.$choices.querySelectorAll('button')];
     const n = Number(e.key);
-    if (n >= 1 && n <= btns.length) btns[n - 1].click();
+    if (n >= 1 && n <= btns.length) { if (!btns[n - 1].disabled) btns[n - 1].click(); }
     else if ((e.key === 'Enter' || e.key === ' ') && btns.length === 1) { e.preventDefault(); btns[0].click(); }
   }
 
@@ -205,10 +210,15 @@ export default class BattleScene extends Phaser.Scene {
     });
   }
 
+  /** Abilities the player can use right now in a phase. */
+  abilities(phase) {
+    return known(this.save.level).filter((a) => a.phase === phase);
+  }
+
   ask(q) {
     const st = derivedStats(this.save);
-    const total = (q.mode === 'type' ? 30 : 20) + 1.5 * st.wis + (this.info.boss ? -3 : 0);
-    const useTimer = this.app.settings.timer;
+    let total = (q.mode === 'type' ? 30 : 20) + 1.5 * st.wis + (this.info.boss ? -3 : 0);
+    const useTimer = this.app.settings.timer && !this.practice;
     return new Promise((resolve) => {
       const start = performance.now();
       let done = false;
@@ -220,11 +230,17 @@ export default class BattleScene extends Phaser.Scene {
         resolve({ correct, pickedIdx, typed, fast: correct && useTimer && elapsed < total * 0.3, timeout: pickedIdx === -2 });
       };
       const asker = `${this.enemyName} asks…`;
+      const qAbs = this.abilities('question');
+      const abHtml = qAbs.length
+        ? `<div class="ab-bar">${qAbs.map((a) => `<button class="ab small" data-ab="${a.id}" title="${esc(a.desc)}">${a.icon} ${esc(a.name)} <small>${a.cost}◆</small></button>`).join('')}</div>`
+        : '';
+      let btns = [];
       if (q.mode === 'mc') {
-        const btns = this.setPanel(asker, `<div class="b-ask-sub">${esc(q.ask)}</div><p class="b-q">${esc(q.prompt)}</p>`, q.choices.map((c) => ({ label: c })));
+        btns = this.setPanel(asker, `<div class="b-ask-sub">${esc(q.ask)}</div><p class="b-q">${esc(q.prompt)}</p>${abHtml}`, q.choices.map((c) => ({ label: c })));
         btns.forEach((b, i) =>
           b.addEventListener('click', () => {
             btns.forEach((x) => (x.disabled = true));
+            this.$text.querySelectorAll('.ab').forEach((x) => (x.disabled = true));
             b.classList.add(i === q.correct ? 'right' : 'wrong');
             btns[q.correct].classList.add('right');
             setTimeout(() => finish(i === q.correct, i), 450);
@@ -244,12 +260,37 @@ export default class BattleScene extends Phaser.Scene {
         });
         this.$text.querySelector('.idk').addEventListener('click', () => finish(false, -1, ''));
       }
+
+      // question-phase abilities
+      const refreshAb = () =>
+        this.$text.querySelectorAll('.ab').forEach((b) => {
+          const a = qAbs.find((x) => x.id === b.dataset.ab);
+          b.disabled = done || this.focus < a.cost || b.dataset.used === '1' || (a.id === 'warp' && !useTimer) || (a.id === 'hint' && q.mode !== 'mc');
+        });
+      this.$text.querySelectorAll('.ab').forEach((b) =>
+        b.addEventListener('click', () => {
+          const a = qAbs.find((x) => x.id === b.dataset.ab);
+          if (this.focus < a.cost) return;
+          this.focus -= a.cost;
+          b.dataset.used = '1';
+          audio.sfxPlay('confirm');
+          if (a.id === 'hint') {
+            const wrong = btns.map((_, i) => i).filter((i) => i !== q.correct).sort(() => Math.random() - 0.5).slice(0, 2);
+            wrong.forEach((i) => { btns[i].disabled = true; btns[i].classList.add('struck'); });
+          }
+          if (a.id === 'warp') total += 10;
+          this.refreshBars();
+          refreshAb();
+        })
+      );
+      refreshAb();
+
       if (useTimer) {
         this.$timer.hidden = false;
         const bar = this.$timer.querySelector('i');
         this.timerId = setInterval(() => {
           const left = 1 - (performance.now() - start) / 1000 / total;
-          bar.style.width = `${Math.max(0, left * 100)}%`;
+          bar.style.width = `${Math.max(0, Math.min(1, left) * 100)}%`;
           bar.classList.toggle('low', left < 0.25);
           if (left <= 0) finish(false, -2);
         }, 100);
@@ -260,7 +301,9 @@ export default class BattleScene extends Phaser.Scene {
   // ------------------------------------------------------------- flow
 
   async run() {
-    const intro = this.info.boss
+    const intro = this.practice
+      ? `A <b>Training Slime</b> wobbles forward. This is practice: you can't lose anything here.`
+      : this.info.boss
       ? `<b>${esc(this.enemyName)}</b> rises! Every answer counts — its questions hit hard.`
       : `A wild <b>${esc(this.enemyName)}</b> appears! It attacks with questions.`;
     await this.say(intro);
@@ -279,16 +322,17 @@ export default class BattleScene extends Phaser.Scene {
 
       if (res.correct) {
         audio.sfxPlay('correct');
-        this.focus++;
-        const { gained, levels } = gainXp(this.save, 4 + this.info.zone * 3);
-        if (levels) this.levelUpFx(levels);
+        this.focus = Math.min(MAX_FOCUS, this.focus + (res.fast ? 2 : 1));
+        const before = this.save.level;
+        const { gained, levels } = gainXp(this.save, this.practice ? 2 : 4 + this.info.zone * 3);
+        if (levels) this.levelUpFx(levels, before);
         this.refreshBars();
-        const won = await this.playerTurn(res.fast, gained);
-        if (won === 'fled') return this.end('fled');
+        const r = await this.playerTurn(res.fast, gained);
+        if (r === 'fled') return this.end('fled');
         if (this.enemy.hp <= 0) return this.victory();
       } else {
         audio.sfxPlay('wrong');
-        this.focus = 0;
+        this.focus = Math.max(0, this.focus - 1);
         this.refreshBars();
         const heading = res.timeout ? '⏰ Time’s up!' : '✗ Not quite.';
         let html = `<p>${heading} The answer is <b class="ans">${esc(q.answerText)}</b></p>`;
@@ -306,53 +350,85 @@ export default class BattleScene extends Phaser.Scene {
   }
 
   async playerTurn(fast, gained) {
-    const blastReady = this.focus >= 3;
-    const header = fast ? `⚡ Correct and fast! +${gained} XP. Critical chance!` : `✔ Correct! +${gained} XP. Your move.`;
+    const header = fast ? `⚡ Correct and fast! +${gained} XP, +2 Focus.` : `✔ Correct! +${gained} XP, +1 Focus.`;
+    const turnAbs = this.abilities('turn');
+    const opts = [
+      ...turnAbs.map((a) => ({
+        id: a.id,
+        html: `${a.icon} ${esc(a.name)}${a.cost ? ` <small>${a.cost}◆</small>` : ''}`,
+        disabled: this.focus < a.cost,
+      })),
+      { id: 'potion', html: `🧪 Potion ×${this.save.potions}`, disabled: this.save.potions <= 0 },
+      { id: 'run', html: '🏃 Run', cls: 'ghost' },
+    ];
     const choice = await new Promise((resolve) => {
-      const btns = this.setPanel('Your turn', `<p>${header}</p>`, [
-        { label: '⚔ Attack' },
-        { label: blastReady ? '✨ Brain Blast (3 focus)' : `✨ Brain Blast (${this.focus}/3 focus)`, disabled: !blastReady },
-        { label: `🧪 Potion ×${this.save.potions}`, disabled: this.save.potions <= 0 },
-        { label: '🏃 Run', cls: 'ghost' },
-      ]);
-      btns.forEach((b, i) => b.addEventListener('click', () => resolve(i)));
+      const btns = this.setPanel('Your turn', `<p>${header}</p>`, opts);
+      btns.forEach((b, i) => b.addEventListener('click', () => resolve(opts[i].id)));
     });
-    if (choice === 3) {
+    const st = derivedStats(this.save);
+    const ability = turnAbs.find((a) => a.id === choice);
+    if (ability) this.focus -= ability.cost;
+
+    if (choice === 'run') {
       await this.say('You slipped away safely.');
       return 'fled';
     }
-    if (choice === 2) {
-      const st = derivedStats(this.save);
-      const heal = Math.ceil(st.maxHp / 2);
-      this.save.potions--;
+    if (choice === 'potion' || choice === 'heal') {
+      const heal = choice === 'potion' ? Math.ceil(st.maxHp / 2) : Math.ceil(st.maxHp * 0.35);
+      if (choice === 'potion') this.save.potions--;
       this.save.hp = Math.min(st.maxHp, this.save.hp + heal);
       audio.sfxPlay('heal');
+      this.setPanel('Your turn', `<p>${choice === 'potion' ? '🧪 You drink a potion.' : '💚 Recall! You remember why you’re here.'}</p>`);
+      this.playerSprite.setTint(0x7dffb0);
       this.floatText(110, 92, `+${heal}`, '#2ecc71');
       this.refreshBars();
-      await this.wait(500);
+      await this.wait(600);
+      this.playerSprite.clearTint();
       return;
     }
-    const st = derivedStats(this.save);
-    const blast = choice === 1;
-    if (blast) this.focus -= 3;
-    const crit = fast && Math.random() < 0.75;
-    let dmg = st.atk * rand(0.9, 1.1) - this.enemy.def * 0.5;
-    if (blast) dmg *= 2.3;
-    if (crit) dmg *= 1.75;
-    dmg = Math.max(1, Math.round(dmg));
-    this.setPanel('Your turn', `<p>${blast ? '✨ Brain Blast!' : '⚔ You attack!'}</p>`);
-    await this.playerAttackAnim(blast || crit);
-    audio.sfxPlay(crit || blast ? 'crit' : 'hit');
-    this.enemy.hp -= dmg;
-    this.floatText(285, 36, `${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#f1c40f' : '#ffffff');
+
+    const hit = async (mult, label, big) => {
+      const crit = fast && Math.random() < 0.75;
+      let dmg = st.atk * rand(0.9, 1.1) - this.enemy.def * 0.5;
+      dmg = Math.max(1, Math.round(dmg * mult * (crit ? 1.75 : 1)));
+      this.setPanel('Your turn', `<p>${label}</p>`);
+      await this.playerAttackAnim(big || crit);
+      audio.sfxPlay(crit || big ? 'crit' : 'hit');
+      this.enemy.hp -= dmg;
+      this.floatText(285, 36, `${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#f1c40f' : '#ffffff');
+      this.refreshBars();
+      await this.wait(350);
+    };
+    if (choice === 'strike') await hit(1, '⚔ You attack!');
+    if (choice === 'blast') await hit(2.3, '✨ Brain Blast!', true);
+    if (choice === 'shield') {
+      this.shielded = true;
+      await hit(1, '🛡 Mind Shield! You strike and raise a barrier.');
+    }
+    if (choice === 'double') {
+      await hit(0.9, '⚔ Double Strike!');
+      if (this.enemy.hp > 0) await hit(0.9, '⚔ …and again!');
+    }
+    if (choice === 'fury') {
+      this.focus = 0;
+      await hit(4, "🔥 Scholar's Fury!", true);
+      this.cameras.main.flash(200, 255, 200, 120);
+    }
     this.refreshBars();
-    await this.wait(450);
   }
 
   async enemyAttack() {
     const st = derivedStats(this.save);
-    const dmg = Math.max(1, Math.round(this.enemy.atk * rand(0.9, 1.1) - st.def * 0.5));
     await this.enemyAttackAnim();
+    if (this.shielded) {
+      this.shielded = false;
+      audio.sfxPlay('gate');
+      this.floatText(110, 92, 'BLOCKED', '#74b9ff');
+      this.refreshBars();
+      await this.wait(450);
+      return;
+    }
+    const dmg = Math.max(1, Math.round(this.enemy.atk * rand(0.9, 1.1) - st.def * 0.5));
     audio.sfxPlay('hurt');
     this.save.hp = Math.max(0, this.save.hp - dmg);
     this.floatText(110, 92, `-${dmg}`, '#ff6b6b');
@@ -360,10 +436,11 @@ export default class BattleScene extends Phaser.Scene {
     await this.wait(450);
   }
 
-  levelUpFx(levels) {
+  levelUpFx(levels, before) {
     audio.sfxPlay('levelup');
     this.floatText(110, 76, 'LEVEL UP!', '#f7d794');
-    toast(`🎉 Level ${this.save.level}! HP restored. +${3 * levels} stat points (Menu → Character).`, 4000);
+    const learned = learnedBetween(before, this.save.level);
+    toast(`🎉 Level ${this.save.level}! HP restored. +${3 * levels} stat points.${learned.length ? ` New ability: ${learned.map((a) => a.icon + ' ' + a.name).join(', ')}!` : ''}`, 5000);
   }
 
   async victory() {
@@ -371,13 +448,15 @@ export default class BattleScene extends Phaser.Scene {
     await this.tween({ targets: this.enemySprite, alpha: 0, scaleX: 0.5, scaleY: 6, duration: 400 });
     audio.stop();
     audio.sfxPlay('victory');
+    const before = this.save.level;
     const { gained, levels } = gainXp(this.save, this.enemy.xp);
     this.save.gold += this.enemy.gold;
-    this.save.totals.battlesWon++;
+    if (!this.practice) this.save.totals.battlesWon++;
     if (this.info.boss && !this.save.bossesDefeated.includes(this.info.type)) this.save.bossesDefeated.push(this.info.type);
-    if (levels) this.levelUpFx(levels);
+    if (levels) this.levelUpFx(levels, before);
+    if (this.practice) this.save.hp = Math.max(this.save.hp, this.startHp);
     this.refreshBars();
-    let msg = `<b>${esc(this.enemyName)}</b> was defeated!<br>+${gained} XP · +${this.enemy.gold} gold`;
+    let msg = `<b>${esc(this.enemyName)}</b> was defeated!<br>+${gained} XP${this.enemy.gold ? ` · +${this.enemy.gold} gold` : ''}`;
     if (this.info.boss) msg += `<br>👑 Guardian defeated! Your mastery grows.`;
     await this.say(msg, { ask: 'Victory!' });
     this.end('won');
@@ -386,13 +465,18 @@ export default class BattleScene extends Phaser.Scene {
   async defeat() {
     this.ended = true;
     audio.stop();
+    if (this.practice) {
+      this.save.hp = this.startHp;
+      await this.say('The Training Slime wins this round! No harm done. Your HP is back to where it was.', { ask: 'Practice over' });
+      return this.end('fled');
+    }
     audio.sfxPlay('defeat');
     await this.tween({ targets: this.playerSprite, alpha: 0, duration: 600 });
     const lost = Math.floor(this.save.gold * 0.25);
     this.save.gold -= lost;
     this.save.hp = derivedStats(this.save).maxHp;
     this.save.pos = null;
-    await this.say(`You blacked out… Nurse Ada patched you up back in town.${lost ? ` You dropped ${lost} gold.` : ''}<br><small>Tip: the cards you missed will come up more often — review them in 📚.</small>`, { ask: 'Defeated' });
+    await this.say(`You blacked out… Nurse Ada patched you up back in town.${lost ? ` You dropped ${lost} gold.` : ''}<br><small>Tip: the cards you missed will come up more often — review them in the Training Hall.</small>`, { ask: 'Defeated' });
     this.end('lost');
   }
 
@@ -400,7 +484,7 @@ export default class BattleScene extends Phaser.Scene {
     this.ended = true;
     this.app.persist();
     this.cleanup();
-    this.scene.wake('World', { outcome, boss: this.info.boss });
+    this.scene.wake('World', { outcome, boss: this.info.boss, practice: this.practice });
     this.scene.stop();
   }
 }
