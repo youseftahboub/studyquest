@@ -1,5 +1,5 @@
 // World layout: four zones in a loop, gated by level.
-//   Meadow (start, SW) -> Forest (NW, Lv 3) -> Desert (NE, Lv 6) -> Castle (SE, Lv 10)
+//   Meadow (start, SW) -> Forest (NW, Lv 5) -> Desert (NE, Lv 10) -> Castle (SE, Lv 15)
 import { T, BLOCKING } from './art.js';
 import { mulberry32 } from './util.js';
 
@@ -13,9 +13,9 @@ export const ZONES = [
 ];
 
 export const GATES = [
-  { id: 'forest', level: 3, tiles: [[14, 23], [15, 23], [14, 24], [15, 24]], to: 'Whisper Forest' },
-  { id: 'desert', level: 6, tiles: [[31, 10], [32, 10], [31, 11], [32, 11]], to: 'Sunscorch Desert' },
-  { id: 'castle', level: 10, tiles: [[46, 23], [47, 23], [46, 24], [47, 24]], to: 'Exam Castle' },
+  { id: 'forest', level: 5, tiles: [[14, 23], [15, 23], [14, 24], [15, 24]], to: 'Whisper Forest' },
+  { id: 'desert', level: 10, tiles: [[31, 10], [32, 10], [31, 11], [32, 11]], to: 'Sunscorch Desert' },
+  { id: 'castle', level: 15, tiles: [[46, 23], [47, 23], [46, 24], [47, 24]], to: 'Exam Castle' },
 ];
 
 export const TOWN = { x0: 3, y0: 26, x1: 24, y1: 35 };

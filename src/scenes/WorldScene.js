@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
-import { T, BLOCKING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS } from '../art.js';
+import { T, BLOCKING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf } from '../art.js';
 import { audio } from '../audio.js';
 import { buildWorld, ZONES, GATES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H } from '../world.js';
 import { buildStaticTextures, buildPlayerTexture, buildCharTexture } from '../textures.js';
 import { activeItems, derivedStats } from '../state.js';
 import { needsFixMessage } from '../quiz.js';
-import { dialog, toast, showZoneBanner, updateHud, showBuilding, showAddMaterial, showLibrary, showStory, releaseDpad, clearAllScreens } from '../ui.js';
+import { dialog, toast, showZoneBanner, updateHud, showBuilding, showAddMaterial, showLibrary, showStory, releaseDpad, clearAllScreens, wipe } from '../ui.js';
 import { pick } from '../util.js';
 
 const TS = 16;
@@ -19,13 +19,13 @@ const VILLAGER_LINES = [
   'Getting a question wrong isn\u2019t failing. It\u2019s finding out what to review next.',
 ];
 const SPEED = 82;
-const BOSS_LEVEL = [2, 5, 9, 13];
+const BOSS_LEVEL = [4, 9, 14, 19];
 const TIPS = [
   'Answer quickly for a critical hit — fast recall means you really know it.',
   'Cards you miss come back more often until you master them. That is spaced repetition at work.',
-  'Gates open at levels 3, 6 and 10. Each zone has a crowned guardian — beat it for a big reward.',
+  'Gates open at levels 5, 10 and 15. Each area also caps your level until you beat its crowned guardian.',
   'Only the decks you check in the library show up in battle. Check just one to cram for a single exam.',
-  'Level ups give 3 stat points. Spend them under Menu → Character.',
+  'Each level up gives 1 stat point. Spend it under Menu → Character.',
   'Wisdom gives you more time to answer and extra XP. Great for hard subjects.',
   'Use one save slot per class so your decks and progress stay separate.',
 ];
@@ -52,8 +52,8 @@ export default class WorldScene extends Phaser.Scene {
 
     // --- player
     const pos = save.pos || { x: SPAWN[0] * TS + 8, y: SPAWN[1] * TS + 8 };
-    this.player = this.physics.add.sprite(pos.x, pos.y, 'player', 0).setDepth(10);
-    this.player.body.setSize(10, 7).setOffset(3, 8);
+    this.player = this.physics.add.sprite(pos.x, pos.y - 4, 'player', 0).setDepth(10);
+    this.player.body.setSize(10, 7).setOffset(3, 16); // feet
     this.player.setCollideWorldBounds(true);
     this.facing = 0;
     this.physics.add.collider(this.player, this.layer, (_p, tile) => this.onBump(tile));
@@ -61,16 +61,15 @@ export default class WorldScene extends Phaser.Scene {
     // --- NPCs
     this.npcs = this.physics.add.staticGroup();
     for (const n of NPCS) {
-      const s = this.npcs.create(n.x * TS + 8, n.y * TS + 8, `npc-${n.id}`, 0).setDepth(9);
+      const s = this.npcs.create(n.x * TS + 8, n.y * TS + 4, `npc-${n.id}`, 0).setDepth(9);
       s.npc = n;
-      s.body.setSize(14, 14);
+      s.body.setSize(14, 12).setOffset(1, 11);
+      s.anims.play(`npc-${n.id}-idle-0`);
     }
     this.physics.add.collider(this.player, this.npcs); // talk with E, not by bumping
     this.npcs.children.iterate((s) => {
       s.nextLook = 0;
       s.baseY = s.y;
-      // gentle idle bob (visual only; the static body stays put)
-      this.tweens.add({ targets: s, y: s.y - 1, duration: Phaser.Math.Between(500, 800), yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: Phaser.Math.Between(0, 600) });
     });
 
     // --- wandering townsfolk
@@ -78,8 +77,8 @@ export default class WorldScene extends Phaser.Scene {
     VILLAGER_LOOKS.forEach((look, i) => {
       buildCharTexture(this, `villager-${i}`, look);
       const [tx, ty] = [[9, 33], [19, 34], [5, 34]][i];
-      const v = this.villagers.create(tx * TS + 8, ty * TS + 8, `villager-${i}`, 0).setDepth(9);
-      v.body.setSize(10, 7).setOffset(3, 8);
+      const v = this.villagers.create(tx * TS + 8, ty * TS + 4, `villager-${i}`, 0).setDepth(9);
+      v.body.setSize(10, 7).setOffset(3, 16);
       v.setPushable(false);
       v.key = `villager-${i}`;
       v.facing = 0;
@@ -105,7 +104,8 @@ export default class WorldScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, W * TS, H * TS).startFollow(this.player, true, 0.15, 0.15).setRoundPixels(true);
     const fitZoom = () => {
       const { width, height } = this.scale.gameSize;
-      this.cameras.main.setZoom(Math.max(1.5, Math.min(width, height) / 210));
+      this.baseZoom = Math.max(1.5, Math.min(width, height) / 210);
+      if (!this.busy) this.cameras.main.setZoom(this.baseZoom);
     };
     fitZoom();
     this.scale.on('resize', fitZoom);
@@ -200,8 +200,10 @@ export default class WorldScene extends Phaser.Scene {
 
   openGates(announce = true) {
     const lv = this.app.save.level;
+    const opened = (this.app.save.gatesOpened ??= []);
     for (const g of GATES) {
-      if (lv < g.level) continue;
+      if (lv < g.level && !opened.includes(g.id)) continue;
+      if (!opened.includes(g.id)) opened.push(g.id);
       const [x, y] = g.tiles[0];
       if (this.layer.getTileAt(x, y)?.index !== T.GATE) continue;
       for (const [gx, gy] of g.tiles) this.layer.putTileAt(T.GATE_OPEN, gx, gy);
@@ -391,19 +393,30 @@ export default class WorldScene extends Phaser.Scene {
     releaseDpad(this.app);
     this.pendingRef = info.ref;
     this.player.setVelocity(0);
+    this.player.anims.play(`player-idle-${this.facing}`, true);
     this.enemies.setVelocity(0, 0);
     this.persistPos();
     audio.sfxPlay('encounter');
-    this.cameras.main.flash(250, 255, 255, 255);
+    // Battle intro: "!" over the hero, the camera lunges in with a twist, a flash, then pixel blinds.
+    this.alert(this.player);
+    const cam = this.cameras.main;
+    cam.shake(220, 0.006);
     this.time.delayedCall(260, () => {
-      this.scene.sleep();
-      this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss, practice: info.practice });
+      cam.zoomTo(this.baseZoom * 1.7, 420, 'Cubic.easeIn');
+      cam.rotateTo?.(0.12, false, 420, 'Cubic.easeIn');
+      cam.flash(120, 255, 255, 255);
+      this.time.delayedCall(140, () => cam.flash(120, 255, 255, 255));
+      wipe('in').then(() => {
+        this.scene.sleep();
+        cam.setZoom(this.baseZoom).setRotation(0);
+        this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss, practice: info.practice });
+      });
     });
   }
 
   /** A little "!" when a monster spots you. */
   alert(e) {
-    const t = this.add.text(e.x, e.y - 14, '!', { fontFamily: 'system-ui, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#ffeb3b', stroke: '#1b1b2a', strokeThickness: 3 })
+    const t = this.add.text(e.x, e.y - (e === this.player ? 18 : 14), '!', { fontFamily: 'system-ui, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#ffeb3b', stroke: '#1b1b2a', strokeThickness: 3 })
       .setOrigin(0.5).setDepth(40).setResolution(8);
     t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.tweens.add({ targets: t, y: t.y - 6, alpha: 0, duration: 700, delay: 300, onComplete: () => t.destroy() });
@@ -455,7 +468,7 @@ export default class WorldScene extends Phaser.Scene {
     }
     if (result.practice && !this.app.save.practiceDone) {
       this.app.save.practiceDone = true;
-      this.time.delayedCall(300, () => this.modal(() => dialog('Nicely done! Real monsters roam outside the village. Gates open at levels 3, 6 and 10. Come back to the Clinic whenever you’re hurt.', ['Let’s go!'], { speaker: 'Sage Mira' })).then(() => this.openPendingFiles()));
+      this.time.delayedCall(300, () => this.modal(() => dialog('Nicely done! Real monsters roam outside the village. Gates open at levels 5, 10 and 15. Come back to the Clinic whenever you’re hurt.', ['Let’s go!'], { speaker: 'Sage Mira' })).then(() => this.openPendingFiles()));
     }
     this.openGates(true);
     this.zoneId = -1;
@@ -466,17 +479,17 @@ export default class WorldScene extends Phaser.Scene {
 
   refreshLook() {
     buildPlayerTexture(this, this.app.save.look);
-    this.player.setTexture('player', this.facing * 3);
+    this.player.setTexture('player', frameOf(this.facing, 0));
   }
 
   /** Finds who you're facing, shows the "E Talk" prompt, and talks on E / Space / Enter / the touch button. */
   updateInteract() {
     const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]];
     const [fx, fy] = dirs[this.facing];
-    const px = this.player.x + fx * 10, py = this.player.y + 4 + fy * 10;
+    const px = this.player.x + fx * 10, py = this.player.y + 8 + fy * 10;
     let best = null, bestD = 18;
     const consider = (s, kind) => {
-      const d = Phaser.Math.Distance.Between(px, py, s.x, (s.baseY ?? s.y) + 4);
+      const d = Phaser.Math.Distance.Between(px, py, s.x, (s.baseY ?? s.y) + 8);
       if (d < bestD) { bestD = d; best = { s, kind }; }
     };
     this.npcs.children.iterate((s) => consider(s, 'npc'));
@@ -488,7 +501,7 @@ export default class WorldScene extends Phaser.Scene {
       if (best) {
         const cam = this.cameras.main;
         const sx = (best.s.x - cam.worldView.x) * cam.zoom;
-        const sy = ((best.s.baseY ?? best.s.y) - 12 - cam.worldView.y) * cam.zoom;
+        const sy = ((best.s.baseY ?? best.s.y) - 14 - cam.worldView.y) * cam.zoom;
         el.style.transform = `translate(${Math.round(sx)}px, ${Math.round(sy)}px) translate(-50%, -100%)`;
         el.hidden = false;
       } else el.hidden = true;
@@ -510,10 +523,10 @@ export default class WorldScene extends Phaser.Scene {
     this.npcs.children.iterate((s) => {
       const dx = px - s.x, dy = py - s.baseY;
       if (Math.hypot(dx, dy) < 40) {
-        s.setFrame(faceToward(dx, dy) * 3);
+        s.anims.play(`${s.texture.key}-idle-${faceToward(dx, dy)}`, true);
       } else if (time > s.nextLook) {
         s.nextLook = time + Phaser.Math.Between(1500, 4000);
-        s.setFrame(Phaser.Math.Between(0, 3) * 3);
+        s.anims.play(`${s.texture.key}-idle-${Phaser.Math.Between(0, 3)}`, true);
       }
     });
     this.villagers.children.iterate((v) => {
@@ -535,9 +548,9 @@ export default class WorldScene extends Phaser.Scene {
       }
       if (v.body.velocity.length() > 1) v.anims.play(`${v.key}-walk-${v.facing}`, true);
       else {
-        v.anims.stop();
         const dx = px - v.x, dy = py - v.y;
-        v.setFrame((Math.hypot(dx, dy) < 32 ? faceToward(dx, dy) : v.facing) * 3);
+        const fd = Math.hypot(dx, dy) < 32 ? faceToward(dx, dy) : v.facing;
+        v.anims.play(`${v.key}-idle-${fd}`, true);
       }
       v.setDepth(10 + v.y / 1000);
     });
@@ -582,8 +595,7 @@ export default class WorldScene extends Phaser.Scene {
       this.player.anims.play(`player-walk-${this.facing}`, true);
     } else {
       this.player.setVelocity(0);
-      this.player.anims.stop();
-      this.player.setFrame(this.facing * 3);
+      this.player.anims.play(`player-idle-${this.facing}`, true);
     }
     this.player.setDepth(10 + this.player.y / 1000);
 

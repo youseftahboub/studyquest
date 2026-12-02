@@ -37,6 +37,11 @@ const app = {
     sm.stop('World');
     sm.start('World');
     showHud(this);
+    if (save.respecNotice) {
+      delete save.respecNotice;
+      this.persist();
+      setTimeout(() => toast(`⚖ Game rebalanced: you now get 1 stat point per level. Your ${save.statPoints} point${save.statPoints === 1 ? ' was' : 's were'} refunded. Spend ${save.statPoints === 1 ? 'it' : 'them'} under Menu → Character.`, 7000), 1500);
+    }
   },
 
   openMenu(sub, files = null) {
