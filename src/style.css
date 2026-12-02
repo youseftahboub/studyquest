@@ -302,3 +302,5 @@ body.in-battle #toasts { padding-top: 96px; }
 @keyframes goodPulse { 30% { box-shadow: 0 0 0 3px var(--ink), 0 0 0 7px #2ecc71, 0 8px 24px rgba(0,0,0,.5); } }
 @keyframes badPulse { 20%, 60% { transform: translateX(-50%) translateX(-6px); } 40%, 80% { transform: translateX(-50%) translateX(6px); } }
 @media (orientation: portrait) { @keyframes badPulse { 20%, 60% { transform: translateX(-50%) translateX(-6px); } 40%, 80% { transform: translateX(-50%) translateX(6px); } } }
+
+.pool-size { font-size: 14px; background: var(--panel2); border-radius: 6px; padding: 8px 10px; margin: 0 0 10px; }
