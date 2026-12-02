@@ -16,7 +16,7 @@ Answer correctly to strike back. Miss, and they hit you. The only way to level u
   - **Notes → AI**: paste lecture notes or a study guide and get questions back
   - `.txt` / `.csv` / `.tsv` files with one `term, definition` per line
 - **Story intro and tutorial**: opening story pages, a guided walkthrough with Sage Mira, and a practice battle you can't lose
-- **Turn-based quiz combat**: short multiple-choice questions in both directions (term → definition and definition → term), a timer, critical hits for fast answers, potions and running away
+- **Turn-based quiz combat**: the monster names a term and you pick its definition from four one-sentence answers (plus Claude-written exam questions), a timer, critical hits for fast answers, potions and running away
 - **Abilities**: correct answers build Focus ◆, which you spend on abilities learned as you level: 💡 Hint, ✨ Brain Blast, 🛡 Mind Shield, 💚 Recall, ⏳ Time Warp, ⚔ Double Strike, 🔥 Scholar's Fury
 - **Town buildings you can enter**: Clinic (free healing), Item & Gear Shop (potions, weapon and armor upgrades), Great Library (decks), Training Hall (flashcard Study Hall, practice battles, how-to-play guide)
 - **Living town**: NPCs look around and turn to face you, and villagers wander the streets
