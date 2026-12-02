@@ -4,6 +4,7 @@ import { audio } from '../audio.js';
 import { buildWorld, ZONES, GATES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H } from '../world.js';
 import { buildStaticTextures, buildPlayerTexture, buildCharTexture } from '../textures.js';
 import { activeItems, derivedStats } from '../state.js';
+import { needsFixMessage } from '../quiz.js';
 import { dialog, toast, showZoneBanner, updateHud, showBuilding, showAddMaterial, showLibrary, showStory, releaseDpad, clearAllScreens } from '../ui.js';
 import { pick } from '../util.js';
 
@@ -354,6 +355,12 @@ export default class WorldScene extends Phaser.Scene {
 
   encounter(e) {
     if (this.busy || this.time.now < this.safeUntil || !e.active) return;
+    const fixMsg = needsFixMessage(this.app.save);
+    if (fixMsg) {
+      this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 4000);
+      toast(fixMsg, 5000);
+      return;
+    }
     if (!activeItems(this.app.save).length) {
       this.safeUntil = Math.max(this.safeUntil || 0, this.time.now + 3000);
       toast('Your spellbook is empty! Tap 📚 and check a deck (or add one) so monsters have something to ask.', 4000);
@@ -598,20 +605,26 @@ export default class WorldScene extends Phaser.Scene {
         // finishing the trip home
       } else {
         const d = Phaser.Math.Distance.Between(e.x, e.y, this.player.x, this.player.y);
-        // Monsters notice you only up close (3 tiles) and give up once you're 5 tiles away.
+        // Lazy monsters: they notice you only within ~2 tiles, chase slowly for at most 2.5 s,
+        // never stray more than 4 tiles from home, then rest for 6 s before they'll chase again.
+        const fromHome = Phaser.Math.Distance.Between(e.x, e.y, e.home.x, e.home.y);
         const able = !safe && pz === e.zone && time > this.safeUntil && time > (e.chaseCooldown || 0);
-        if (able && !e.chasing && d < 48) { e.chasing = true; this.alert(e); }
-        if (!able || d > 80) {
-          if (e.chasing) { e.chasing = false; e.chaseCooldown = time + 2500; e.setVelocity(0); e.nextMove = time + 800; }
+        if (able && !e.chasing && d < 36 && fromHome < 64) { e.chasing = true; e.chaseEnd = time + 2500; this.alert(e); }
+        if (e.chasing && (!able || d > 56 || time > e.chaseEnd || fromHome > 64)) {
+          e.chasing = false;
+          e.chaseCooldown = time + 6000;
+          this.physics.moveTo(e, e.home.x, e.home.y, 28);
+          e.returnUntil = time + 1500;
         }
         const canChase = e.chasing;
         if (canChase && d < 7) {
           e.setVelocity(0); // arrived: don't twitch on top of the player
         } else if (canChase) {
-          this.physics.moveToObject(e, this.player, e.flying ? 42 : 36);
+          this.physics.moveToObject(e, this.player, 30);
         } else if (time > e.nextMove) {
           e.nextMove = time + Phaser.Math.Between(900, 2200);
-          if (Math.random() < 0.3) e.setVelocity(0);
+          if (Phaser.Math.Distance.Between(e.x, e.y, e.home.x, e.home.y) > 64) this.physics.moveTo(e, e.home.x, e.home.y, 24);
+          else if (Math.random() < 0.3) e.setVelocity(0);
           else {
             const a = Math.random() * Math.PI * 2;
             const sp = e.flying ? 30 : 24;

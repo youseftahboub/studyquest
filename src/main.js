@@ -3,7 +3,7 @@ import './style.css';
 import WorldScene from './scenes/WorldScene.js';
 import BattleScene from './scenes/BattleScene.js';
 import { audio } from './audio.js';
-import { getBuiltinClaude } from './ai.js';
+import { aiMode } from './ai.js';
 import { loadSettings, saveSlot, derivedStats, migrateSave } from './state.js';
 import { showTitle, showHud, hideHud, showMenu, showLibrary, showAddMaterial, updateHud, toast, releaseDpad } from './ui.js';
 
@@ -76,7 +76,7 @@ const app = {
 };
 
 audio.setVolumes(app.settings.musicVol, app.settings.sfxVol);
-getBuiltinClaude(); // start looking for the Claude app's built-in AI early
+aiMode(app.settings); // find out early whether Claude is available (built in, or via API key)
 
 app.game = new Phaser.Game({
   type: Phaser.AUTO,

@@ -8,7 +8,7 @@ import {
 } from './state.js';
 import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, mergeItems } from './decks.js';
 import { aiGenerate, aiMode, testApiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
-import { weakSpots, pickWeighted, asSentence } from './quiz.js';
+import { weakSpots, pickWeighted, asSentence, isGuessedDeck } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
 
 const $ui = () => document.getElementById('ui');
@@ -449,6 +449,7 @@ export function showSettings(app, back) {
       st[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? Number(inp.value) : inp.value.trim();
       saveSettings(st);
       audio.setVolumes(st.musicVol, st.sfxVol);
+      if (k === 'apiKey') aiMode(st);
     })
   );
   getBuiltinClaude().then((b) => {
@@ -484,6 +485,35 @@ export function showApiHelp() {
 
 // ---------------------------------------------------------------- library
 
+/** Repairs guessed decks with Claude: real terms, one-sentence definitions, junk removed. */
+async function fixDecks(app, decks, btn, done) {
+  btn.disabled = true;
+  const label = btn.textContent;
+  let removed = 0, kept = 0;
+  try {
+    for (let i = 0; i < decks.length; i++) {
+      const d = decks[i];
+      const before = d.items.length;
+      d.items = await aiRewriteDefs({
+        items: d.items, settings: app.settings,
+        onProgress: (p, n) => (btn.textContent = `Fixing${decks.length > 1 ? ` deck ${i + 1}/${decks.length}` : ''}${n > 1 ? ` · ${p + 1}/${n}` : ''}…`),
+      });
+      d.polished = true;
+      d.guessed = false;
+      d.source = `${d.source || ''} (fixed by Claude)`.trim();
+      removed += before - d.items.length;
+      kept += d.items.length;
+      app.persist();
+    }
+    toast(`✨ Fixed! ${kept} cards ready${removed ? `, ${removed} junk card${removed > 1 ? 's' : ''} removed` : ''}.`, 4000);
+    done();
+  } catch (err) {
+    toast('AI error: ' + err.message, 5000);
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
 export function showLibrary(app, back) {
   const s = app.save;
   const active = new Set(s.activeDeckIds);
@@ -491,6 +521,8 @@ export function showLibrary(app, back) {
     <div class="panel wide">
       <h2>📚 Study decks</h2>
       <p class="hint">Enemies quiz you from the <b>checked</b> decks. Mastery rises as you answer cards correctly over time.</p>
+      <div class="fix-banner" hidden><b>⚠ Some decks were made without Claude.</b> Their cards were guessed from slide bullets, so they sit out of battles until fixed.
+        <div class="row" style="justify-content:flex-start"><button data-act="fixall">✨ Fix all with Claude</button></div></div>
       <div class="decks">${s.decks.length ? '' : '<p class="hint">No decks yet.</p>'}</div>
       <div class="row"><button data-act="add">＋ Add study material</button><button class="ghost" data-act="back">Back</button></div>
     </div>
@@ -498,9 +530,11 @@ export function showLibrary(app, back) {
   const list = node.querySelector('.decks');
   for (const d of s.decks) {
     const m = deckMastery(s, d);
-    const row = h(`<div class="deck-row">
+    const guessed = isGuessedDeck(d);
+    const row = h(`<div class="deck-row ${guessed ? 'guessed' : ''}">
       <label class="deck-check"><input type="checkbox" ${active.has(d.id) ? 'checked' : ''}></label>
       <div class="deck-info"><b>${esc(d.name)}</b><br><small>${d.items.length} cards · ${esc(d.source || '')}</small>
+        ${guessed ? `<div class="guess-note">⚠ Made without Claude <button class="small fix-one">✨ Fix with Claude</button></div>` : ''}
         <div class="bar mastery"><i style="width:${m}%"></i><span>Mastery ${m}%</span></div></div>
       <div class="deck-btns"><button class="ghost small" data-act="view">View</button><button class="ghost small danger" data-act="del">✕</button></div>
     </div>`);
@@ -510,6 +544,7 @@ export function showLibrary(app, back) {
       app.persist();
     });
     row.querySelector('[data-act=view]').addEventListener('click', () => showDeck(app, d, () => showLibrary(app, back)));
+    row.querySelector('.fix-one')?.addEventListener('click', (e) => fixDecks(app, [d], e.target, () => showLibrary(app, back)));
     row.querySelector('[data-act=del]').addEventListener('click', async () => {
       if ((await dialog(`Delete the deck "${d.name}"?`, ['Cancel', 'Delete'])) !== 1) return;
       s.decks = s.decks.filter((x) => x !== d);
@@ -520,6 +555,12 @@ export function showLibrary(app, back) {
     list.appendChild(row);
   }
   node.querySelector('[data-act=add]').addEventListener('click', () => showAddMaterial(app, () => showLibrary(app, back)));
+  const guessedDecks = s.decks.filter(isGuessedDeck);
+  aiMode(app.settings).then((m) => {
+    node.querySelector('.fix-banner').hidden = !m || !guessedDecks.length;
+    node.querySelectorAll('.fix-one').forEach((b) => (b.hidden = !m));
+  });
+  node.querySelector('[data-act=fixall]').addEventListener('click', (e) => fixDecks(app, guessedDecks, e.target, () => showLibrary(app, back)));
   node.querySelector('[data-act=back]').addEventListener('click', back);
 }
 
@@ -533,7 +574,7 @@ function showDeck(app, deck, back) {
     <div class="panel wide">
       <h2><input class="deck-name" value="${esc(deck.name)}" maxlength="40"></h2>
       <p class="hint">${deck.items.length} cards. Tap ✕ to remove a card that came out wrong.</p>
-      <div class="row ai-on" hidden style="justify-content:flex-start"><button class="ghost" data-act="rewrite">✨ Rewrite definitions as sentences</button></div>
+      <div class="row ai-on" hidden style="justify-content:flex-start"><button class="ghost" data-act="rewrite">✨ Fix with Claude</button></div>
       <ul class="items">${deck.items.map((it, i) => `<li data-i="${i}"><span>${itemHtml(it)}</span><button class="ghost small danger">✕</button></li>`).join('')}</ul>
       <div class="row"><button data-act="back">Back</button></div>
     </div>
@@ -546,15 +587,17 @@ function showDeck(app, deck, back) {
     btn.textContent = 'Rewriting…';
     try {
       const before = deck.items.length;
-      deck.items = await aiRewriteDefs({ items: deck.items, settings: app.settings, onProgress: (i, n) => (btn.textContent = n > 1 ? `Rewriting… ${i + 1}/${n}` : 'Rewriting…') });
+      deck.items = await aiRewriteDefs({ items: deck.items, settings: app.settings, onProgress: (i, n) => (btn.textContent = n > 1 ? `Fixing… ${i + 1}/${n}` : 'Fixing…') });
+      deck.polished = true;
+      deck.guessed = false;
       app.persist();
       const dropped = before - deck.items.length;
-      toast(`Definitions rewritten${dropped ? `, ${dropped} junk card${dropped > 1 ? 's' : ''} removed` : ''}!`, 3500);
+      toast(`Deck fixed${dropped ? `, ${dropped} junk card${dropped > 1 ? 's' : ''} removed` : ''}!`, 3500);
       showDeck(app, deck, back);
     } catch (err) {
       toast('AI error: ' + err.message, 5000);
       btn.disabled = false;
-      btn.textContent = '✨ Rewrite definitions as sentences';
+      btn.textContent = '✨ Fix with Claude';
     }
   });
   node.querySelectorAll('.items li button').forEach((b) =>
@@ -585,7 +628,6 @@ export function showAddMaterial(app, back, initialFiles = null) {
         <ul class="file-list"></ul>
         <label class="field check merge-opt" hidden><input type="checkbox" checked class="merge"> Merge into one deck (e.g. everything for one exam)</label>
         <div class="row file-actions" hidden>
-          <button class="ghost ai-on" data-act="offline" hidden>Quick extract (no AI)</button>
           <button class="ai-off" data-act="offline">Extract terms</button>
           <button class="ai-on" data-act="ai" hidden>✨ Make questions with Claude</button>
         </div>
@@ -650,7 +692,7 @@ export function showAddMaterial(app, back, initialFiles = null) {
   const save = () => {
     const s = app.save;
     for (const p of pending) {
-      const deck = { id: uid('d_'), name: p.name.trim() || 'New deck', source: p.source, createdAt: Date.now(), items: p.items };
+      const deck = { id: uid('d_'), name: p.name.trim() || 'New deck', source: p.source, createdAt: Date.now(), items: p.items, ...(p.guessed ? { guessed: true } : {}) };
       s.decks.push(deck);
       s.activeDeckIds.push(deck.id);
     }
@@ -719,9 +761,9 @@ export function showAddMaterial(app, back, initialFiles = null) {
     const results = [];
     for (let i = 0; i < ok.length; i++) results.push(await perFile(ok[i], i, ok.length));
     if ($('.merge').checked && ok.length > 1) {
-      return [{ name: groupName(ok), source: `${ok.map((f) => f.file.name).join(', ')}${label}`, items: mergeItems(results) }];
+      return [{ name: groupName(ok), source: `${ok.map((f) => f.file.name).join(', ')}${label}`, items: mergeItems(results), guessed: !label && ok.some((f) => f.res.kind !== 'text') }];
     }
-    return ok.map((f, i) => ({ name: f.base, source: f.file.name + label, items: results[i] }));
+    return ok.map((f, i) => ({ name: f.base, source: f.file.name + label, items: results[i], guessed: !label && f.res.kind !== 'text' }));
   };
 
   node.querySelectorAll('[data-act=offline]').forEach((btn) => btn.addEventListener('click', async () => {

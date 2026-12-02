@@ -4,7 +4,7 @@ import { audio } from '../audio.js';
 import { ZONES } from '../world.js';
 import { drawBackdrop, addAmbience, BACKDROP } from '../backdrop.js';
 import { derivedStats, gainXp } from '../state.js';
-import { makeQuestion, recordAnswer, checkTyped } from '../quiz.js';
+import { makeQuestion, recordAnswer, checkTyped, needsFixMessage } from '../quiz.js';
 import { known, learnedBetween, MAX_FOCUS } from '../abilities.js';
 import { updateHud, toast } from '../ui.js';
 import { escapeHtml as esc, rand, randInt } from '../util.js';
@@ -319,7 +319,7 @@ export default class BattleScene extends Phaser.Scene {
     while (!this.ended) {
       const q = makeQuestion(this.save, this.recent);
       if (!q) {
-        await this.say('You have no study material checked! Fleeing to add some…');
+        await this.say(needsFixMessage(this.save) || 'You have no study material checked! Fleeing to add some…');
         return this.end('fled');
       }
       this.recent.push(q.itemId);

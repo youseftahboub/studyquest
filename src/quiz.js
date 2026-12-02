@@ -2,6 +2,7 @@
 import { activeItems } from './state.js';
 import { shuffle, answersMatch } from './util.js';
 import { cleanLine, isGenericTerm, isBoilerplate } from './decks.js';
+import { isAiReady } from './ai.js';
 
 function weightOf(save, item, now) {
   const s = save.cardStats[item.id];
@@ -86,25 +87,74 @@ export function looksIncomplete(def) {
  * Builds one short multiple-choice question from the save's active decks.
  * Returns { itemId, mode, prompt, ask, choices, correct, answerText, explain } or null if no material.
  */
+// Category labels that turn up as "terms" when slides are guessed at, e.g. "Other: avalanches, fires, floods".
+const LABEL_WORDS = new Set(('other others misc miscellaneous general types type kinds kind natural human manmade man-made environmental ' +
+  'technical physical logical administrative internal external examples example causes effects benefits advantages disadvantages pros cons ' +
+  'risks threats controls steps phases stages goals purpose notes terms categories category factors components elements features ' +
+  'characteristics methods approaches options considerations requirements issues problems solutions tips facts details results ' +
+  'cost costs impact impacts process processes tools uses use cases scope background history today summary goal goals objective objectives ' +
+  'role roles responsibility responsibilities definition description key important note reason reasons purpose result outcome').split(' '));
+
+/** Stricter checks for cards that weren't written by Claude (guessed from slide bullets). */
+export function guessedCardOk(term, def) {
+  const t = term.toLowerCase().replace(/[^a-z\s-]/g, '').trim();
+  if (LABEL_WORDS.has(t)) return false;
+  if (/^(types?|kinds?|examples?|other|categories|list|forms?) (of|for)\b/.test(t) || /^other\b/.test(t)) return false;
+  const d = cleanLine(def);
+  const words = d.split(/\s+/).length;
+  if (words < 5) return false; // "Portion of asset damaged."
+  if (/^(for|e\.g\.?|eg|ex\.?|example|such as|i\.e\.?|see)\b/i.test(d)) return false; // "For theft, EF = 100%"
+  if (words < 6) return false;
+  if (/[=<>≤≥%]/.test(d)) return false; // formulas and figures
+  if (/;/.test(d)) return false; // several bullet points glued together
+  if ((d.match(/,/g) || []).length >= 2) return false; // lists of examples
+  if (/\(or\b|\betc\b|\.\.\.|…/i.test(d)) return false;
+  return true;
+}
+
 /** Cards that can make a fair question. Catches junk from older imports (generic slide titles, fragments). */
 export function usableItem(it) {
   if (it.kind === 'mcq') return it.choices?.length >= 2 && String(it.q).trim().length > 5;
   const term = cleanLine(it.term), def = cleanLine(it.def);
   if (!term || !def || isGenericTerm(term) || isBoilerplate(term)) return false;
   if (isGenericTerm(def) || isBoilerplate(def) || looksIncomplete(def)) return false;
+  // Never show glued-together bullet points or trailing "…" as an answer, whatever deck it's from.
+  if ((def.match(/;/g) || []).length >= 2 || /[.:];|\.{3,}|…/.test(def)) return false;
   if (term.length > 80 || def.length < 10 || def.split(/\s+/).length < 3) return false;
   return true;
 }
 
 const skel = (t) => String(t).toLowerCase().replace(/[\d\W_]+/g, ' ').trim();
 
+const BY_CLAUDE = /claude|\(ai\)|built-in/i;
+
+/** Slide/PDF decks pulled out without Claude (guesses from bullets) and not yet fixed. */
+export function isGuessedDeck(d) {
+  if (d.polished || d.id === 'sample' || BY_CLAUDE.test(d.source || '')) return false;
+  return !!d.guessed || /\.(pptx|pdf)\b|files\)|combined/i.test(`${d.source || ''} ${d.name || ''}`);
+}
+
+/** Why a battle can't start, if all checked decks still need fixing. */
+export function needsFixMessage(save) {
+  if (!isAiReady()) return null;
+  const active = save.decks.filter((d) => save.activeDeckIds.includes(d.id));
+  if (active.length && active.every(isGuessedDeck)) return 'Your checked decks were made without Claude and need a quick fix first. Open 📚, then tap ✨ Fix with Claude on each deck.';
+  return null;
+}
+
 function questionItems(save) {
-  const all = activeItems(save).map((it) => (it.kind === 'pair' ? { ...it, term: cleanLine(it.term), def: cleanLine(it.def) } : it));
+  const guessed = new Set(save.decks.filter(isGuessedDeck).map((d) => d.id));
+  const ai = isAiReady();
+  const all = activeItems(save)
+    // With Claude available, guessed decks sit out until fixed; without it, only their cleanest cards play.
+    .filter((it) => !guessed.has(it.deckId) || !ai)
+    .map((it) => (it.kind === 'pair' ? { ...it, term: cleanLine(it.term), def: cleanLine(it.def) } : it))
+    .filter((it) => it.kind !== 'pair' || !guessed.has(it.deckId) || guessedCardOk(it.term, it.def));
   // Terms that repeat (ignoring numbers) across a deck are running headers, e.g. "Book Title 2e 30", "Book Title 2e 31".
   const counts = new Map();
   for (const it of all) if (it.kind === 'pair') counts.set(skel(it.term), (counts.get(skel(it.term)) || 0) + 1);
   const good = all.filter((it) => usableItem(it) && (it.kind !== 'pair' || counts.get(skel(it.term)) < 3));
-  return good.length ? good : all.filter((it) => it.kind === 'mcq');
+  return good;
 }
 
 export function makeQuestion(save, recent = []) {

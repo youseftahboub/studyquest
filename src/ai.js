@@ -23,7 +23,7 @@ Quality rules (very important):
 - Images: diagrams, charts, tables and screenshots carry real content. Read them and write questions about what they show. Ignore logos and decorative pictures.
 
 Length (it's a fast game on a phone):
-- "term": 1-4 words.
+- "term": 1-5 words, specific enough to make sense with no slide in front of you. Write "Bluetooth data rate" or "Network switch", never a bare heading like "Data rate", "Goal" or "Other".
 - "def": ONE complete sentence of 8-20 words that starts with a capital letter and ends with a period, written in plain language, and identifying exactly one term. Example: "A program that looks useful but secretly installs malware on the victim's computer." Never a bullet fragment, a list of examples, or a phrase without a verb.
 - "q": at most 15 words. Each choice: 1-6 words. "explain": one short sentence.
 - "answer" is the 0-based index of the correct choice.
@@ -41,8 +41,18 @@ export function getBuiltinClaude() {
   return samplePromise;
 }
 
+// Known synchronously once checked, so battles can decide whether guessed decks need fixing first.
+let aiReadyFlag = false;
+export const isAiReady = () => aiReadyFlag;
+
 /** 'builtin' | 'key' | null */
 export async function aiMode(settings) {
+  const m = await aiModeInner(settings);
+  aiReadyFlag = !!m;
+  return m;
+}
+
+async function aiModeInner(settings) {
   if (await getBuiltinClaude()) return 'builtin';
   if (settings.apiKey) return 'key';
   return null;
@@ -166,13 +176,16 @@ export async function aiGenerate({ sections, settings, onProgress }) {
   return items;
 }
 
-const REWRITE_PROMPT = `You polish flashcards for a quiz game. You get a JSON list of {"term","def"} cards made from a student's course material.
-For each card, write the definition as ONE complete sentence of 8-20 words: it starts with a capital letter, ends with a period, uses plain language and identifies exactly that term.
-Fix incomplete or cut-off sentences, bullet fragments, comma lists of examples and headings by writing what the term actually means, using the term and the old definition as context. Keep the meaning the course gave it.
-If a card isn't a real study term (a book title, a page footer, a heading like "Examples" or "Overview"), return null for it.
-Return ONLY JSON: {"defs": ["...", null, ...]} with exactly one entry per card, in the same order.`;
+const REWRITE_PROMPT = `You repair flashcards for a quiz game. You get a JSON list of {"term","def"} cards that were pulled automatically from a student's slides, so many are broken.
+In the game, the TERM is shown as the question ("What does this mean?") and four DEFINITIONS are the answer choices.
+For each card return either null or a fixed {"term","def"}:
+- Return null when the card isn't a real study term: category labels ("Other", "Natural", "Types", "Examples", "Human"), book titles, page footers, headings, or cards whose meaning you can't tell.
+- "term": the concept, 1-6 words, specific enough to make sense with no slide in front of you. Fix vague terms using the definition as context (e.g. "Data rate" with "1Mbit/s – 3Mbit/s" -> "Bluetooth data rate"; "EF" -> "Exposure factor (EF)"). If you can't tell what it refers to, return null.
+- "def": ONE complete sentence of 8-20 words, starting with a capital and ending with a period, in plain language, that defines exactly that term. Never a list of examples, a formula, a fragment, or a sentence missing its subject.
+Keep the meaning the course gave it; use the term and the old definition as context.
+Return ONLY JSON: {"cards": [ {"term":"...","def":"..."}, null, ... ]} with exactly one entry per input card, in the same order.`;
 
-/** Rewrites pair definitions as single sentences. Returns new items (junk cards dropped). */
+/** Repairs guessed cards with Claude: fixes terms and definitions, drops junk. Returns the new item list. */
 export async function aiRewriteDefs({ items, settings, onProgress }) {
   const mode = await aiMode(settings);
   if (!mode) throw new Error('NO_AI');
@@ -186,11 +199,13 @@ export async function aiRewriteDefs({ items, settings, onProgress }) {
     const chunk = pairs.slice(i, i + size);
     const text = JSON.stringify(chunk.map((p) => ({ term: p.term, def: p.def })));
     const reply = mode === 'builtin' ? await callBuiltin(sample, text, [], REWRITE_PROMPT) : await callWithKey(settings, text, [], REWRITE_PROMPT);
-    const defs = parseJsonLoose(reply).defs || [];
+    const json = parseJsonLoose(reply);
+    const cards = json.cards || (json.defs || []).map((d) => (d === null ? null : { def: d }));
     chunk.forEach((p, k) => {
-      const d = defs[k];
-      if (d === null) return; // junk card
-      out.push(typeof d === 'string' && d.trim() ? { ...p, def: d.trim() } : p);
+      const c = cards[k];
+      if (c === null) return; // junk card
+      if (c && typeof c.def === 'string' && c.def.trim()) out.push({ ...p, term: (c.term || p.term).trim(), def: c.def.trim() });
+      else out.push(p);
     });
   }
   return [...out, ...others];
