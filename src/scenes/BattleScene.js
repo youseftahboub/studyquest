@@ -112,6 +112,18 @@ export default class BattleScene extends Phaser.Scene {
     this.enemyFlies = /bat|wraith|phantom|pharaoh/.test(this.info.type);
     this.enemySprite = this.add.sprite(this.enemyBase.x, this.enemyBase.y, key, 0).setScale(this.enemyBase.scale);
     this.enemySprite.play(`${key}-idle`);
+    // Stand the monster on its platform: line its lowest painted pixel up with the pad's surface.
+    {
+      const fr = this.textures.getFrame(key, 0), fh = fr.height;
+      let low = fh - 1;
+      scan: for (let y = fh - 1; y >= 0; y--) for (let x = 0; x < fr.width; x++) {
+        if (this.textures.getPixelAlpha(x, y, key, 0) > 0) { low = y; break scan; }
+      }
+      const groundY = 101; // just inside the top of the pad so it reads as standing on it
+      const lift = this.enemyFlies ? 16 : 0; // flyers hover a little above their shadow
+      this.enemyBase.y = groundY - lift - (low + 1 - fh / 2) * this.enemyBase.scale;
+      this.enemySprite.y = this.enemyBase.y;
+    }
     this.enemyShadow = this.add.ellipse(285, 100, 60, 12, 0x000000, 0.25);
     // The hero, drawn large and facing the monster, holding the weapon from the shop.
     buildHeroTexture(this, this.save.look, this.save.gear?.weapon || 0);
