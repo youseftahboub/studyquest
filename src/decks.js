@@ -140,6 +140,7 @@ export async function extractPptx(file) {
   }
   // Pictures repeated on many slides are template art (logos, banners): drop them.
   for (const s of slides) s.media = s.media.filter((p) => mediaUse.get(p) <= 2);
+  stripBoilerplate(slides);
   return { slides, zip };
 }
 
@@ -172,6 +173,40 @@ function slideText(s, label) {
   return t;
 }
 
+// ------------------------------------------------------ headers & footers
+
+/** Text with digits, punctuation and spacing removed, for spotting repeated lines. */
+const skeleton = (l) => String(l).toLowerCase().replace(/[\d\W_]+/g, ' ').trim();
+
+const BOILER = /(\b\d+(st|nd|rd|th)?\s*ed(ition|\.)?\b|\b\d+e\b|\bedition\b|copyright|©|\(c\)\s*\d{4}|all rights reserved|\bcengage\b|\bpearson\b|mcgraw|wiley|o'reilly|\bslide\s*\d+|\bpage\s*\d+|\bchapter\s*\d+\b|\blecture\s*\d+\b|www\.|https?:\/\/|\.(com|edu|org)\b|confidential|proprietary)/i;
+
+/** True for running headers/footers, book titles, page numbers and similar non-content lines. */
+export function isBoilerplate(line) {
+  const l = cleanLine(line);
+  if (!l) return true;
+  if (/^[\d\s./|–-]+$/.test(l)) return true; // just numbers
+  if (BOILER.test(l)) return true;
+  if (/\s\d{1,3}$/.test(l) && l.split(/\s+/).length >= 3 && /^[A-Z]/.test(l) && !/[.!?]\s*\d+$/.test(l)) return true; // "Book Title 30"
+  return false;
+}
+
+/** Removes lines that repeat on many slides/pages (running headers/footers) and obvious boilerplate. Mutates slides. */
+export function stripBoilerplate(slides) {
+  const count = new Map();
+  for (const s of slides) {
+    const seen = new Set([s.title, ...s.lines].map(skeleton).filter((k) => k.length > 3));
+    for (const k of seen) count.set(k, (count.get(k) || 0) + 1);
+  }
+  const limit = Math.max(3, Math.ceil(slides.length * 0.3));
+  const repeated = (l) => (count.get(skeleton(l)) || 0) >= limit;
+  for (const s of slides) {
+    s.lines = s.lines.filter((l) => !repeated(l) && !isBoilerplate(l));
+    if (s.title && (repeated(s.title) || isBoilerplate(s.title))) s.title = s.lines.shift() || '';
+    s.title = cleanLine(s.title || '').replace(/\s*\(cont(inued|\.|'d)?\)\s*;?$/i, '');
+  }
+  return slides;
+}
+
 // ------------------------------------------------------------ offline mode
 
 const BULLET = /^[\s•▪▫◦○●■□►▶➢➤✓✔\-–—*·>]+|^\(?\d{1,2}[.)]\s+|^[a-z][.)]\s+/i;
@@ -180,8 +215,8 @@ export const cleanLine = (l) => String(l).replace(BULLET, '').replace(/\s+/g, ' 
 const GENERIC = /^(examples?|overview|introduction|intro|summary|conclusions?|agenda|outline|objectives?|learning objectives|goals|review|recap|questions\??|q\s*&\s*a|discussion|references|sources|bibliography|thank you|thanks|key (points|terms|concepts|takeaways)|definitions?|terms|notes|background|continued|cont\.?|part \d+|chapter \d+|lecture \d+|week \d+|module \d+|section \d+|appendix|case study|activity|exercise|homework|lab|today|next time|announcements?|why\??|how\??|what\??)\b[\s:.!?()\d-]*$/i;
 
 export function isGenericTerm(t) {
-  const c = cleanLine(t);
-  return !c || GENERIC.test(c) || /\(cont(inued|\.)?\)/i.test(c);
+  const c = cleanLine(t).replace(/[;:,.]+$/, '');
+  return !c || GENERIC.test(c) || /\(cont(inued|\.|'d)?\)/i.test(c);
 }
 
 const wordCount = (s) => s.split(/\s+/).filter(Boolean).length;
@@ -195,8 +230,8 @@ export function slidesToPairsOffline(slides) {
     term = cleanLine(term).replace(/[:\-–—]+$/, '').trim();
     def = cleanLine(def);
     const key = term.toLowerCase();
-    if (!term || !def || seen.has(key) || isGenericTerm(term)) return;
-    if (wordCount(term) > 6 || term.length > 60 || wordCount(def) < 3) return;
+    if (!term || !def || seen.has(key) || isGenericTerm(term) || isBoilerplate(term) || isBoilerplate(def)) return;
+    if (wordCount(term) > 6 || term.length > 60 || wordCount(def) < 4) return;
     seen.add(key);
     items.push({ id: uid('i_'), kind: 'pair', term, def: def.length > 160 ? def.slice(0, 157).replace(/\s+\S*$/, '') + '…' : def });
   };
@@ -255,6 +290,7 @@ export async function extractPdf(file) {
     pages.push({ n, title: clean[0] || '', lines: clean.slice(1), notes: [], isPdf: true, lowText: pageChars < 200 });
     page.cleanup();
   }
+  stripBoilerplate(pages);
   return { pages, pageCount: doc.numPages, scanned: chars < 30 * doc.numPages, doc };
 }
 

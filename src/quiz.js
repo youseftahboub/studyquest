@@ -1,7 +1,7 @@
 // Question generation with Leitner-style spaced repetition.
 import { activeItems } from './state.js';
 import { shuffle, answersMatch } from './util.js';
-import { cleanLine, isGenericTerm } from './decks.js';
+import { cleanLine, isGenericTerm, isBoilerplate } from './decks.js';
 
 function weightOf(save, item, now) {
   const s = save.cardStats[item.id];
@@ -50,15 +50,21 @@ export function shorten(text, max) {
 export function usableItem(it) {
   if (it.kind === 'mcq') return it.choices?.length >= 2 && String(it.q).trim().length > 5;
   const term = cleanLine(it.term), def = cleanLine(it.def);
-  if (!term || !def || isGenericTerm(term)) return false;
-  if (term.length > 80 || def.length < 10) return false;
+  if (!term || !def || isGenericTerm(term) || isBoilerplate(term)) return false;
+  if (isGenericTerm(def) || isBoilerplate(def)) return false;
+  if (term.length > 80 || def.length < 10 || def.split(/\s+/).length < 3) return false;
   return true;
 }
 
+const skel = (t) => String(t).toLowerCase().replace(/[\d\W_]+/g, ' ').trim();
+
 function questionItems(save) {
   const all = activeItems(save).map((it) => (it.kind === 'pair' ? { ...it, term: cleanLine(it.term), def: cleanLine(it.def) } : it));
-  const good = all.filter(usableItem);
-  return good.length ? good : all;
+  // Terms that repeat (ignoring numbers) across a deck are running headers, e.g. "Book Title 2e 30", "Book Title 2e 31".
+  const counts = new Map();
+  for (const it of all) if (it.kind === 'pair') counts.set(skel(it.term), (counts.get(skel(it.term)) || 0) + 1);
+  const good = all.filter((it) => usableItem(it) && (it.kind !== 'pair' || counts.get(skel(it.term)) < 3));
+  return good.length ? good : all.filter((it) => it.kind === 'mcq');
 }
 
 export function makeQuestion(save, recent = []) {
