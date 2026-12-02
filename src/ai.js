@@ -18,6 +18,7 @@ Quality rules (very important):
 - Never use a slide heading as a term when it is a generic label ("Examples", "Overview", "Introduction", "Summary", "Key points", "Review", "Agenda", "Objectives"). Teach the content under it instead.
 - All 4 choices must be the same kind of thing as the correct answer (all attacks, all protocols, all years, all frameworks…), similar in length and plausible, with exactly one correct.
 - Choices are complete ideas, never fragments of a sentence or comma-separated lists copied from a slide.
+- Ignore running headers and footers, book and course titles, edition names, author/publisher names, page and slide numbers, and copyright lines. They are never terms, questions, answers or distractors.
 - Only use facts stated or clearly shown in the material (text, speaker notes and images). Skip title, agenda and thank-you slides.
 - Images: diagrams, charts, tables and screenshots carry real content. Read them and write questions about what they show. Ignore logos and decorative pictures.
 

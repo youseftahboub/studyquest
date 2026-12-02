@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ENEMY_TYPES, BOSS_TYPES } from '../art.js';
 import { audio } from '../audio.js';
 import { ZONES } from '../world.js';
+import { drawBackdrop, addAmbience, BACKDROP } from '../backdrop.js';
 import { derivedStats, gainXp } from '../state.js';
 import { makeQuestion, recordAnswer, checkTyped } from '../quiz.js';
 import { known, learnedBetween, MAX_FOCUS } from '../abilities.js';
@@ -56,16 +57,17 @@ export default class BattleScene extends Phaser.Scene {
     const fit = () => {
       const { width, height } = this.scale.gameSize;
       const cam = this.cameras.main;
+      // Show from a bit above the horizon down to the player's platform, so the landscape reads.
+      const top = -40, bottom = 172;
       if (height > width) {
-        // portrait: stage in the top band, question panel below it
-        const vh = Math.round(height * 0.4);
-        cam.setViewport(0, 0, width, vh).setZoom(Math.min(width / GW, vh / 160));
+        const vh = Math.round(height * 0.4); // portrait: stage band on top, question panel below
+        cam.setViewport(0, 0, width, vh).setZoom(Math.min(width / GW, vh / (bottom - top)));
+        cam.centerOn(GW / 2, (top + bottom) / 2);
       } else {
-        // landscape: panel overlays the bottom, so frame the stage in the top ~55%
-        cam.setViewport(0, 0, width, height).setZoom(Math.min(width / GW, (height * 0.55) / 160));
-        cam.setFollowOffset(0, 0);
+        // landscape: the panel covers the bottom ~45%, so fit the stage into the top part
+        cam.setViewport(0, 0, width, height).setZoom(Math.min(width / GW, (height * 0.56) / (bottom - top)));
+        cam.centerOn(GW / 2, top + height / 2 / cam.zoom);
       }
-      cam.centerOn(GW / 2, height > width ? 80 : 80 + (height * 0.45) / 2 / cam.zoom);
     };
     fit();
     this.scale.on('resize', fit);
@@ -77,14 +79,17 @@ export default class BattleScene extends Phaser.Scene {
   // ------------------------------------------------------------- visuals
 
   drawStage() {
-    const [top, ground] = this.zone.bg;
+    // The landscape of the region you're fighting in
+    const zid = this.info.zone;
+    const bgKey = `backdrop-${zid}`;
+    if (!this.textures.exists(bgKey)) this.textures.addCanvas(bgKey, drawBackdrop(zid));
+    this.add.image(BACKDROP.x, BACKDROP.y, bgKey).setOrigin(0).setScale(2).setDepth(-10);
+    addAmbience(this, zid);
+    const pad = [[0x7fd06a, 0x4e9a3c], [0x3f8a4a, 0x24552c], [0xf3d08c, 0xc99a55], [0x6b6b7b, 0x3d3d4a]][zid];
     const g = this.add.graphics();
-    g.fillGradientStyle(Phaser.Display.Color.HexStringToColor(top).color, Phaser.Display.Color.HexStringToColor(top).color, 0x1b1b2a, 0x1b1b2a, 1);
-    g.fillRect(-600, -400, GW + 1200, GH + 800);
-    const gc = Phaser.Display.Color.HexStringToColor(ground).color;
-    g.fillStyle(gc, 1).fillEllipse(285, 100, 140, 30);
-    g.fillStyle(gc, 1).fillEllipse(110, 150, 150, 32);
-    g.fillStyle(0x000000, 0.18).fillEllipse(285, 103, 100, 15).fillEllipse(110, 153, 100, 15);
+    g.fillStyle(0x000000, 0.22).fillEllipse(285, 104, 128, 22).fillEllipse(110, 154, 138, 24);
+    g.fillStyle(pad[1], 1).fillEllipse(285, 101, 134, 26).fillEllipse(110, 151, 144, 28);
+    g.fillStyle(pad[0], 1).fillEllipse(285, 99, 124, 20).fillEllipse(110, 149, 134, 22);
 
     const key = this.info.boss ? `boss-${this.info.type}` : `enemy-${this.info.type}`;
     this.enemySprite = this.add.sprite(285, this.info.boss ? 62 : 70, key, 0).setScale(this.info.boss ? 3 : 3.5);
