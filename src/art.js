@@ -754,28 +754,30 @@ function drawHeroFrame(look, pose, weaponTier = 0) {
   U(10, 33, pantsSh, 13, 1); // belt
   U(17, 33, '#d4ac0d', 3, 1);
 
-  // ------------------------------------------------ head (3/4 view, facing right)
-  const rows = [[4, 11, 20], [5, 9, 22], [6, 8, 23], [17, 9, 22], [18, 10, 21], [19, 12, 19]];
+  // ------------------------------------------------ head (3/4 view, turned toward the monster on the right)
+  // Back of the head and the ear sit on the left; the face (eyes, nose, mouth) is pushed to the right.
+  const rows = [[4, 11, 20], [5, 9, 22], [6, 8, 23], [17, 10, 23], [18, 12, 22], [19, 14, 21]];
   for (let y = 6; y <= 16; y++) U(8, y, skin, 16, 1);
   for (const [y, a, b] of rows) U(a, y, skin, b - a + 1, 1);
-  U(8, 7, skinSh, 2, 10); U(9, 17, skinSh, 2, 1); // shaded back of head
-  U(20, 7, skinHi, 2, 3);
-  U(15, 20, skinSh, 4, 1); // neck
-  U(10, 12, skinSh, 2, 3); U(11, 13, skin, 1, 1); // ear
+  U(24, 12, skin, 1, 3); U(25, 13, skin, 1, 1); // nose pokes out toward the enemy
+  U(24, 14, skinSh, 1, 1);
+  U(8, 7, skinSh, 3, 10); U(10, 17, skinSh, 3, 1); // shaded side/back of the head
+  U(21, 7, skinHi, 2, 3); // light on the forehead
+  U(16, 20, skinSh, 4, 1); // neck
+  U(11, 11, skinSh, 3, 4); U(12, 12, skin, 1, 2); // ear
   // face
   if (pose === 3) {
     // hurt: squeezed eyes
-    U(13, 12, eye, 3, 1); U(14, 13, eye, 1, 1); U(19, 12, eye, 3, 1); U(20, 13, eye, 1, 1);
-    U(18, 16, '#7a3b2e', 3, 1);
+    U(16, 12, eye, 2, 1); U(17, 13, eye, 1, 1); U(20, 12, eye, 3, 1); U(21, 13, eye, 1, 1);
+    U(20, 16, '#7a3b2e', 3, 1);
   } else {
-    U(13, 11, eye, 2, 3); U(13, 11, white, 1, 1); // far eye
-    U(19, 11, eye, 2, 3); U(19, 11, white, 1, 1); // near eye
-    U(13, 9, hairSh, 2, 1); U(19, 9, hairSh, 3, 1); // brows
-    if (pose === 4 || pose === 2) { U(18, 16, '#7a3b2e', 3, 1); U(19, 17, '#c0392b', 1, 1); } // open smile / shout
-    else U(18, 16, '#7a3b2e', 2, 1);
+    U(16, 11, eye, 1, 3); // far eye: narrower, it's turned away
+    U(20, 11, eye, 2, 3); U(20, 11, white, 1, 1); // near eye with a highlight
+    U(15, 9, hairSh, 2, 1); U(20, 9, hairSh, 3, 1); // brows
+    if (pose === 4 || pose === 2) { U(20, 16, '#7a3b2e', 3, 1); U(21, 17, '#c0392b', 1, 1); } // open smile / shout
+    else U(21, 16, '#7a3b2e', 2, 1);
   }
-  U(23, 13, skinSh, 1, 2); // nose
-  U(12, 15, blush, 2, 1); U(20, 15, blush, 2, 1);
+  U(15, 15, blush, 2, 1); U(22, 15, blush, 2, 1);
 
   // ------------------------------------------------ hair
   const hs = look.hairStyle;
@@ -801,8 +803,8 @@ function drawHeroFrame(look, pose, weaponTier = 0) {
   const acc = look.accessory;
   if (acc === 'glasses') {
     const lens = mix(skin, '#d6ecff', 0.45), rim = shade(skin, -0.55);
-    U(12, 10, rim, 4, 1); U(18, 10, rim, 5, 1); U(12, 11, lens, 4, 3); U(18, 11, lens, 5, 3); U(16, 11, rim, 2, 1); U(9, 11, rim, 3, 1);
-    if (pose !== 3) { U(13, 11, eye, 2, 3); U(19, 11, eye, 2, 3); }
+    U(15, 10, rim, 3, 1); U(19, 10, rim, 5, 1); U(15, 11, lens, 3, 3); U(19, 11, lens, 5, 3); U(18, 11, rim, 1, 1); U(11, 10, rim, 4, 1);
+    if (pose !== 3) { U(16, 11, eye, 1, 3); U(20, 11, eye, 2, 3); }
   } else if (acc === 'headband') {
     const c1 = look.accColor || '#e74c3c', c2 = shade(c1, -0.25);
     U(8, 8, c1, 16, 2); U(4, 9, c1, 4, 1); U(3, 10, c2, 3, 2);
