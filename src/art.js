@@ -416,26 +416,118 @@ function trimTop(rows) {
   return rows.slice(i);
 }
 
-/** 2-frame idle sheet (frame 1 is a squash/bob). Bosses get a crown and are 16x20. */
+// ---- per-monster idle animation: each body type moves in its own way ----
+export const ENEMY_FRAMES = 6;
+const blankRows = (n = 16) => Array.from({ length: n }, () => '.'.repeat(16));
+const grid = (rows) => rows.map((r) => r.padEnd(16, '.').split(''));
+const ungrid = (g) => g.map((r) => r.join(''));
+/** Move the pixels picked by `pick(x,y,ch)` by (dx,dy); everything else stays put. */
+function movePart(rows, pick, dx, dy) {
+  const src = grid(rows), out = grid(rows), moved = [];
+  src.forEach((r, y) => r.forEach((ch, x) => { if (ch !== '.' && pick(x, y, ch)) { moved.push([x, y, ch]); out[y][x] = '.'; } }));
+  for (const [x, y, ch] of moved) { const nx = x + dx, ny = y + dy; if (nx >= 0 && nx < 16 && ny >= 0 && ny < out.length) out[ny][nx] = ch; }
+  return ungrid(out);
+}
+/** Nearest-neighbour rescale of the whole body, anchored at its feet (bottom centre). */
+function scaleBody(rows, sx, sy) {
+  const g = grid(rows), h = g.length;
+  let bottom = 0; g.forEach((r, y) => { if (r.some((c) => c !== '.')) bottom = y; });
+  const out = grid(blankRows(h)), cx = 7.5;
+  for (let y = 0; y < h; y++) for (let x = 0; x < 16; x++) {
+    const sxp = Math.round(cx + (x - cx) / sx), syp = Math.round(bottom - (bottom - y) / sy);
+    if (syp >= 0 && syp < h && sxp >= 0 && sxp < 16) out[y][x] = g[syp][sxp];
+  }
+  return ungrid(out);
+}
+const replaceChars = (rows, map) => rows.map((r) => r.replace(/./g, (c) => map[c] ?? c));
+
+/** Six idle frames for a body type, plus how far the head drifts each frame (for a boss's crown). */
+function idleFrames(kind, rows) {
+  const F = [], head = [];
+  const add = (r, hx = 0, hy = 0) => { F.push(r); head.push([hx, hy]); };
+  if (kind === 'slime') {
+    // squash, squish, spring up tall, settle, wobble, blink
+    add(rows); add(scaleBody(rows, 1.12, 0.86), 0, 2); add(scaleBody(rows, 1.2, 0.76), 0, 3);
+    add(scaleBody(rows, 0.9, 1.14), 0, -2); add(scaleBody(rows, 1.05, 0.95), 0, 1);
+    add(replaceChars(rows, { e: 'a', p: 'b' }));
+  } else if (kind === 'bat') {
+    // wings flap: tips swing furthest, body bobs against them
+    for (const k of [-2, -1, 0, 1, 2, 1]) {
+      let r = rows;
+      for (const reach of [1, 2]) r = movePart(r, (x, y, c) => c === 'b' && Math.abs(x - 7.5) > (reach === 1 ? 4 : 5.5), 0, Math.sign(k) * (Math.abs(k) >= reach ? 1 : 0));
+      const body = k > 0 ? -1 : k < 0 ? 1 : 0;
+      add(movePart(r, () => true, 0, body > 0 ? 1 : 0), 0, body > 0 ? 1 : 0);
+    }
+  } else if (kind === 'shroom') {
+    // waddle: the cap sways over the stem and each foot lifts in turn, with a blink
+    const cap = (x, y) => y <= 6, leftFoot = (x, y) => y >= 12 && x <= 7, rightFoot = (x, y) => y >= 12 && x >= 8;
+    add(rows);
+    add(movePart(rows, cap, -1, 0), -1);
+    add(movePart(movePart(rows, cap, -1, 1), leftFoot, 0, -1), -1, 1);
+    add(movePart(rows, cap, 0, 1), 0, 1);
+    add(movePart(rows, cap, 1, 0), 1);
+    add(replaceChars(movePart(movePart(rows, cap, 1, 1), rightFoot, 0, -1), { e: 'd', p: 'b' }), 1, 1);
+  } else if (kind === 'wraith') {
+    // the tail ripples like cloth while the head drifts
+    for (let i = 0; i < 6; i++) {
+      const g = grid(rows), out = grid(blankRows(rows.length)), ph = (i / 6) * Math.PI * 2;
+      g.forEach((r, y) => {
+        const dx = y >= 9 ? Math.round(Math.sin(ph + y * 0.9) * (y >= 12 ? 1.4 : 1)) : Math.round(Math.sin(ph) * 0.6);
+        r.forEach((c, x) => { if (c !== '.' && x + dx >= 0 && x + dx < 16) out[y][x + dx] = c; });
+      });
+      add(ungrid(out), Math.round(Math.sin(ph) * 0.6));
+    }
+  } else if (kind === 'skeleton') {
+    // rattles: skull tilts, jaw clacks, arms swing out of step
+    const skull = (x, y) => y <= 6, jaw = (x, y) => y === 6;
+    const lArm = (x, y) => y >= 8 && y <= 10 && x <= 4, rArm = (x, y) => y >= 8 && y <= 10 && x >= 11;
+    add(rows);
+    add(movePart(movePart(rows, skull, 1, 0), lArm, 0, -1), 1);
+    add(movePart(movePart(movePart(rows, skull, 1, 0), jaw, 0, 1), lArm, 0, -1), 1);
+    add(rows);
+    add(movePart(movePart(rows, skull, -1, 0), rArm, 0, -1), -1);
+    add(movePart(movePart(movePart(rows, skull, -1, 0), jaw, 0, 1), rArm, 0, -1), -1);
+  } else {
+    for (let i = 0; i < 6; i++) add(i % 2 ? movePart(rows, () => true, 0, 1) : rows);
+  }
+  return { frames: F, head };
+}
+
+export function enemyKind(typeKey, isBoss = false) {
+  const t = isBoss ? ENEMY_TYPES[BOSS_TYPES[typeKey].base] : ENEMY_TYPES[typeKey];
+  return t.map;
+}
+
+/** Idle sheet of ENEMY_FRAMES frames. Bosses get a crown that rides on the head and are 16x20. */
 export function drawEnemySheet(typeKey, isBoss = false) {
-  let rows, pal;
+  let base, pal;
   if (isBoss) {
     const b = BOSS_TYPES[typeKey];
-    const base = ENEMY_TYPES[b.base];
-    pal = { ...base.pal, ...(b.pal || {}), k: '#f1c40f', r: '#e74c3c' };
-    rows = [...CROWN, ...trimTop(ENEMY_MAPS[base.map])].slice(0, 20);
+    const bt = ENEMY_TYPES[b.base];
+    pal = { ...bt.pal, ...(b.pal || {}), k: '#f1c40f', r: '#e74c3c' };
+    base = ENEMY_MAPS[bt.map];
   } else {
-    const t = ENEMY_TYPES[typeKey];
-    pal = t.pal;
-    rows = ENEMY_MAPS[t.map];
+    pal = ENEMY_TYPES[typeKey].pal;
+    base = ENEMY_MAPS[ENEMY_TYPES[typeKey].map];
   }
+  const kind = enemyKind(typeKey, isBoss);
+  const { frames, head } = idleFrames(kind, base);
   const h = isBoss ? 20 : 16;
-  const [frame0] = makeCanvas(16, h);
-  drawMap(rows, pal, frame0.getContext('2d'));
-  outline(frame0);
-  const [sheet, sctx] = makeCanvas(32, h);
-  sctx.drawImage(frame0, 0, 0);
-  sctx.drawImage(frame0, 0, 0, 16, h - 1, 16, 1, 16, h - 1);
+  const top = base.findIndex((r) => /[^.]/.test(r));
+  const [sheet, sctx] = makeCanvas(16 * ENEMY_FRAMES, h);
+  frames.forEach((rows, i) => {
+    const [fc] = makeCanvas(16, h);
+    const ctx = fc.getContext('2d');
+    if (isBoss) {
+      // body sits under a 4-row crown; the crown follows the head
+      const shift = 4 - top;
+      drawMap(rows, pal, ctx, shift);
+      const [hx, hy] = head[i];
+      CROWN.forEach((row, y) => { for (let x = 0; x < 16; x++) { const ch = row[x]; if (ch === '.') continue; ctx.fillStyle = pal[ch]; ctx.fillRect(x + hx, y + hy, 1, 1); } });
+    } else drawMap(rows, pal, ctx);
+    outline(fc);
+    sctx.drawImage(fc, i * 16, 0);
+  });
   return sheet;
 }
 
@@ -762,7 +854,6 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
   U(24, 11, skin, 1, 3); U(25, 12, skin, 1, 2); U(24, 13, skinSh, 1, 1); // nose
   U(21, 7, skinHi, 2, 2); // light on the forehead
   U(15, 20, skinSh, 5, 1); U(13, 18, skinSh, 3, 1); // neck / under the jaw
-  U(13, 10, skin, 3, 5); U(13, 10, skinSh, 1, 5); U(14, 11, skinSh, 1, 3); U(15, 14, skinSh, 1, 1); // ear
   if (pose === 3) {
     U(19, 11, eye, 3, 1); U(20, 12, eye, 2, 1); // squeezed shut
     U(21, 16, '#7a3b2e', 2, 1);
@@ -780,15 +871,17 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
   if (hs === 'cap') {
     H(8, 2, 17, 6, capCol); H(10, 2, 6, 1, shade(capCol, 0.22)); H(8, 6, 4, 2, capSh);
     H(18, 7, 10, 2, capSh); H(19, 7, 8, 1, capCol); // brim forward
-    H(7, 8, 6, 8); H(7, 14, 3, 2, hairSh); // hair under cap
+    H(7, 8, 10, 3); H(7, 11, 9, 2); H(7, 13, 7, 2); H(7, 13, 3, 3, hairSh); H(15, 11, 1, 2, hairSh); // hair under cap
   } else if (hs === 'buzz') {
-    H(9, 4, 14, 3); H(8, 6, 5, 7); H(10, 4, 5, 1, hairHi); H(8, 11, 2, 2, hairSh); H(13, 7, 9, 1);
+    H(9, 4, 14, 3); H(8, 6, 9, 5); H(8, 11, 7, 2); H(8, 13, 5, 1); H(10, 4, 5, 1, hairHi); H(8, 11, 2, 3, hairSh); H(13, 7, 9, 1); H(16, 9, 1, 2, hairSh);
   } else {
     H(10, 2, 11, 2); H(8, 3, 15, 3); H(7, 5, 17, 3); // crown
     H(11, 3, 6, 1, hairHi); H(9, 5, 4, 1, hairHi);
-    H(7, 8, 6, 9); H(7, 14, 3, 3, hairSh); H(12, 8, 2, 2); // back of the head
+    // the side of the head is all hair, sweeping down to a tapered sideburn (no ear)
+    H(7, 8, 11, 3); H(7, 11, 10, 2); H(7, 13, 9, 1); H(7, 14, 8, 1); H(7, 15, 6, 2);
+    H(7, 13, 3, 4, hairSh); H(10, 15, 3, 1, hairSh); H(16, 11, 1, 2, hairSh); H(15, 13, 1, 1, hairSh);
+    H(10, 9, 5, 1, hairHi); // a strand catching the light
     H(14, 7, 8, 1); H(16, 8, 3, 1); H(22, 6, 2, 3); H(23, 6, 1, 3, hairSh); // fringe over the brow
-    H(16, 9, 1, 3); // sideburn in front of the ear
     if (hs === 'long') { H(6, 10, 6, 20); H(6, 26, 6, 4, hairSh); H(10, 16, 2, 10, hairSh); }
     if (hs === 'spiky') { H(9, 0, 2, 3); H(13, -1 + 1, 2, 3); H(17, 0, 2, 3); H(21, 1, 3, 3); H(5, 6, 3, 2); H(6, 10, 2, 2); }
     if (hs === 'ponytail') { H(2, 9, 6, 4); H(1, 12, 5, 10); H(2, 21, 3, 3, hairSh); H(6, 9, 2, 2, '#e74c3c'); }
@@ -799,7 +892,7 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
   if (acc === 'glasses') {
     const lens = mix(skin, '#d6ecff', 0.45), rim = shade(skin, -0.55);
     U(19, 9, rim, 5, 1); U(19, 13, rim, 5, 1); U(23, 10, rim, 1, 3); U(19, 10, lens, 4, 3); // lens in front of the eye
-    U(13, 10, rim, 6, 1); // arm back to the ear
+    U(16, 10, rim, 3, 1); // arm tucks into the hair
     if (pose !== 3) { U(20, 10, eye, 2, 3); U(21, 10, white, 1, 1); } else { U(19, 11, eye, 3, 1); }
   } else if (acc === 'headband') {
     const c1 = look.accColor || '#e74c3c', c2 = shade(c1, -0.25);

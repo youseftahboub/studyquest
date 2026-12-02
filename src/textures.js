@@ -1,5 +1,5 @@
 // Registers procedurally drawn canvases as Phaser textures + animations.
-import { drawTileset, drawCharacterSheet, drawEnemySheet, drawHeroSheet, ENEMY_TYPES, BOSS_TYPES, NPC_LOOKS, CHAR_W, CHAR_H, HERO_W, HERO_H, frameOf } from './art.js';
+import { drawTileset, drawCharacterSheet, drawEnemySheet, enemyKind, drawHeroSheet, ENEMY_TYPES, BOSS_TYPES, NPC_LOOKS, CHAR_W, CHAR_H, HERO_W, HERO_H, frameOf } from './art.js';
 
 function addSheet(scene, key, canvas, fw, fh) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
@@ -29,13 +29,24 @@ export function buildStaticTextures(scene) {
     addSheet(scene, `npc-${id}`, drawCharacterSheet(look), CHAR_W, CHAR_H);
     charAnims(scene, `npc-${id}`);
   }
+  const IDLE = {
+    slime: { seq: [0, 0, 1, 2, 1, 3, 4, 0, 0, 0, 5, 0], fps: 8 },
+    bat: { seq: [0, 1, 2, 3, 4, 3, 2, 1], fps: 14 },
+    shroom: { seq: [0, 1, 2, 1, 0, 3, 0, 4, 5, 4, 0, 3], fps: 6 },
+    wraith: { seq: [0, 1, 2, 3, 4, 5], fps: 7 },
+    skeleton: { seq: [0, 1, 2, 1, 0, 3, 4, 5, 4, 3], fps: 7 },
+  };
+  const idleAnim = (tex, kind, slow) => {
+    const a = IDLE[kind] || { seq: [0, 1], fps: 3 };
+    scene.anims.create({ key: `${tex}-idle`, frames: a.seq.map((f) => ({ key: tex, frame: f })), frameRate: Math.round(a.fps * (slow ? 0.8 : 1)), repeat: -1 });
+  };
   for (const key of Object.keys(ENEMY_TYPES)) {
     addSheet(scene, `enemy-${key}`, drawEnemySheet(key), 16, 16);
-    scene.anims.create({ key: `enemy-${key}-idle`, frames: [0, 1].map((f) => ({ key: `enemy-${key}`, frame: f })), frameRate: 3, repeat: -1 });
+    idleAnim(`enemy-${key}`, enemyKind(key), false);
   }
   for (const key of Object.keys(BOSS_TYPES)) {
     addSheet(scene, `boss-${key}`, drawEnemySheet(key, true), 16, 20);
-    scene.anims.create({ key: `boss-${key}-idle`, frames: [0, 1].map((f) => ({ key: `boss-${key}`, frame: f })), frameRate: 2, repeat: -1 });
+    idleAnim(`boss-${key}`, enemyKind(key, true), true);
   }
 }
 
