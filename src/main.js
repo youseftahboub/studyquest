@@ -102,7 +102,8 @@ app.game = new Phaser.Game({
   parent: 'game',
   pixelArt: true,
   backgroundColor: '#1b1b2a',
-  physics: { default: 'arcade', arcade: { debug: false } },
+  // physics steps with the display (smooth on 90/120 Hz screens too)
+  physics: { default: 'arcade', arcade: { debug: false, fixedStep: false } },
   scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
   input: { keyboard: { capture: [] } },
   scene: [Boot, WorldScene, BattleScene],

@@ -24,7 +24,7 @@ Quality rules (very important):
 
 Length (it's a fast game on a phone):
 - "term": 1-5 words, specific enough to make sense with no slide in front of you. Write "Bluetooth data rate" or "Network switch", never a bare heading like "Data rate", "Goal" or "Other".
-- "def": ONE complete sentence of 8-20 words that starts with a capital letter and ends with a period, written in plain language, and identifying exactly one term. Example: "A program that looks useful but secretly installs malware on the victim's computer." Never a bullet fragment, a list of examples, or a phrase without a verb.
+- "def": ONE complete sentence of 8-20 words that starts with a capital letter and ends with a period, written in plain language, and identifying exactly one term. NEVER include the term itself, its acronym or its full name in the definition (the term is the question). Example: "A program that looks useful but secretly installs malware on the victim's computer." Never a bullet fragment, a list of examples, or a phrase without a verb.
 - "q": at most 15 words. Each choice: 1-6 words. "explain": one short sentence.
 - "answer" is the 0-based index of the correct choice.
 - Aim for 1-2 pairs and up to 1 mcq per content-rich slide or page.`;
@@ -181,7 +181,7 @@ In the game, the TERM is shown as the question ("What does this mean?") and four
 For each card return either null or a fixed {"term","def"}:
 - Return null when the card isn't a real study term: category labels ("Other", "Natural", "Types", "Examples", "Human"), book titles, page footers, headings, or cards whose meaning you can't tell.
 - "term": the concept, 1-6 words, specific enough to make sense with no slide in front of you. Fix vague terms using the definition as context (e.g. "Data rate" with "1Mbit/s – 3Mbit/s" -> "Bluetooth data rate"; "EF" -> "Exposure factor (EF)"). If you can't tell what it refers to, return null.
-- "def": ONE complete sentence of 8-20 words, starting with a capital and ending with a period, in plain language, that defines exactly that term. Never a list of examples, a formula, a fragment, or a sentence missing its subject.
+- "def": ONE complete sentence of 8-20 words, starting with a capital and ending with a period, in plain language, that defines exactly that term without ever naming the term, its acronym or its full name. Never a list of examples, a formula, a fragment, or a sentence missing its subject.
 Keep the meaning the course gave it; use the term and the old definition as context.
 Return ONLY JSON: {"cards": [ {"term":"...","def":"..."}, null, ... ]} with exactly one entry per input card, in the same order.`;
 

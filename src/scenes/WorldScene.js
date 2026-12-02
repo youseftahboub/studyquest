@@ -21,6 +21,7 @@ const VILLAGER_LINES = [
 ];
 const SPEED = 82;
 const BOSS_LEVEL = [4, 9, 14, 19];
+const REMATCH_MS = 5 * 60 * 1000; // a beaten guardian returns after 5 minutes
 const TIPS = [
   'Answer quickly for a critical hit — fast recall means you really know it.',
   'Cards you miss come back more often until you master them. That is spaced repetition at work.',
@@ -108,10 +109,12 @@ export default class WorldScene extends Phaser.Scene {
     this.openGates(false);
 
     // --- camera
-    this.cameras.main.setBounds(0, 0, W * TS, H * TS).startFollow(this.player, true, 0.15, 0.15).setRoundPixels(true);
+    // Camera locked to the hero (no catch-up lag) so the hero never jitters against the pixel grid.
+    this.cameras.main.setBounds(0, 0, W * TS, H * TS).startFollow(this.player, false, 1, 1).setRoundPixels(false);
     const fitZoom = () => {
       const { width, height } = this.scale.gameSize;
-      this.baseZoom = Math.max(1.5, Math.min(width, height) / 210);
+      // whole-number zoom keeps every pixel the same size, so scrolling is smooth
+      this.baseZoom = Math.max(2, Math.round(Math.min(width, height) / 210));
       if (!this.busy) this.cameras.main.setZoom(this.baseZoom);
     };
     fitZoom();
@@ -134,6 +137,7 @@ export default class WorldScene extends Phaser.Scene {
     this.checkZone(true);
 
     this.time.addEvent({ delay: 15000, loop: true, callback: () => this.persistPos() });
+    this.time.addEvent({ delay: 5000, loop: true, callback: () => this.checkBossReturns() });
     // minimap in the HUD
     this.time.addEvent({ delay: 200, loop: true, callback: () => {
       const cv = document.querySelector('#hud .minimap canvas');
@@ -197,17 +201,38 @@ export default class WorldScene extends Phaser.Scene {
     e.lastPos = { x: e.x, y: e.y, t: 0 };
   }
 
+  /** Guardians stand at their posts; a beaten one comes back for a rematch after a rest. */
   placeBosses() {
     this.bosses.clear(true, true);
+    const save = this.app.save;
+    const now = Date.now();
+    this.bossKey = '';
     ZONES.forEach((z) => {
-      if (this.app.save.bossesDefeated.includes(z.boss)) return;
+      const beaten = save.bossesDefeated.includes(z.boss);
+      const back = !beaten || now - (save.bossBeatenAt?.[z.boss] || 0) >= REMATCH_MS;
+      this.bossKey += back ? '1' : '0';
+      if (!back) return;
       const [x, y] = z.bossPos;
       const b = this.bosses.create(x * TS + 8, y * TS + 6, `boss-${z.boss}`, 0).setScale(1.5).setDepth(9);
       b.refreshBody();
       b.play(`boss-${z.boss}-idle`);
       b.btype = z.boss;
       b.zone = z.id;
+      b.rematch = beaten;
+      if (beaten) b.setTint(0xffe9a8); // a golden glow marks a rematch
     });
+  }
+
+  /** Brings back rested guardians without disturbing anything else. */
+  checkBossReturns() {
+    if (this.busy) return;
+    const save = this.app.save, now = Date.now();
+    const key = ZONES.map((z) => (!save.bossesDefeated.includes(z.boss) || now - (save.bossBeatenAt?.[z.boss] || 0) >= REMATCH_MS ? '1' : '0')).join('');
+    if (key !== this.bossKey) {
+      const returned = ZONES.filter((z, i) => key[i] === '1' && this.bossKey[i] === '0');
+      this.placeBosses();
+      for (const z of returned) toast(`👑 ${BOSS_TYPES[z.boss].name} is back for a rematch in the ${z.name}!`, 4000);
+    }
   }
 
   openGates(announce = true) {
@@ -391,11 +416,13 @@ export default class WorldScene extends Phaser.Scene {
     const rec = BOSS_LEVEL[b.zone];
     this.modal(async () => {
       const c = await dialog(
-        `${BOSS_TYPES[b.btype].name} guards this land. Its questions hit hard.\nRecommended level: ${rec}. You are level ${save.level}.`,
-        ['Fight!', 'Not yet'],
+        b.rematch
+          ? `${BOSS_TYPES[b.btype].name} is back for a rematch! Win again for XP, gold and a big bundle of materials.`
+          : `${BOSS_TYPES[b.btype].name} guards this land. Its questions hit hard.\nRecommended level: ${rec}. You are level ${save.level}.`,
+        [b.rematch ? 'Rematch!' : 'Fight!', 'Not yet'],
         { speaker: BOSS_TYPES[b.btype].name }
       );
-      if (c === 0) this.time.delayedCall(10, () => this.startBattle({ type: b.btype, zone: b.zone, boss: true, ref: b }));
+      if (c === 0) this.time.delayedCall(10, () => this.startBattle({ type: b.btype, zone: b.zone, boss: true, rematch: !!b.rematch, ref: b }));
       else this.player.y += 10;
     });
   }
@@ -421,7 +448,7 @@ export default class WorldScene extends Phaser.Scene {
       wipe('in').then(() => {
         this.scene.sleep();
         cam.setZoom(this.baseZoom).setRotation(0);
-        this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss, practice: info.practice });
+        this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss, rematch: info.rematch, practice: info.practice });
       });
     });
   }

@@ -96,6 +96,45 @@ export function looksIncomplete(def) {
   return /\b(and|or|of|the|to|a|an|with|for|in|on|by|as|also|such|is|are|that|which|from|into|between|than|e\.g|i\.e|aka)$/i.test(t);
 }
 
+const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Words too common to hide when they're part of a longer term.
+const COMMON = new Set('about after against among based between could every other their there these those under using where which while would should system systems process method methods control controls information software security network networks attack attacks access level levels model models type types data first second third'.split(' '));
+
+/** Regex sources for a term: the whole phrase, its parts in parentheses, and stems of its key words. */
+function termPatterns(term) {
+  const t = cleanLine(term);
+  const phrases = new Set([t, t.replace(/\s*\([^)]*\)/g, '').trim()]);
+  for (const m of t.matchAll(/\(([^)]+)\)/g)) phrases.add(m[1].trim());
+  const pats = [...phrases].filter((v) => v.length >= 2).sort((a, b) => b.length - a.length).map((v) => `${reEsc(v)}(?:e?s)?`);
+  // key words: "Heterogeneity in defense in depth" -> heterogeneity, defense, depth (matched by stem: heterogene*)
+  const words = t.replace(/\([^)]*\)/g, ' ').split(/[^A-Za-z0-9-]+/).filter((w) => w.length >= 5 && !COMMON.has(w.toLowerCase()));
+  if (phrases.size && t.split(/\s+/).length > 1) for (const w of words) pats.push(`${reEsc(w.slice(0, Math.max(5, w.length - 3)))}[A-Za-z-]*`);
+  // single-word terms also match their own inflections (hashing -> hash, hashes)
+  if (t.split(/\s+/).length === 1 && t.length >= 6) pats.push(`${reEsc(t.slice(0, Math.max(4, t.length - 3)))}[A-Za-z-]*`);
+  return pats;
+}
+
+/**
+ * Hides a term inside its own definition so the answer doesn't give itself away:
+ * "Hashing is a one-way function…" -> "A one-way function…";
+ * "Heterogeneity means using…" -> "Using…"; other mentions become "____".
+ */
+export function maskTerm(def, term) {
+  let d = cleanLine(def);
+  const pats = termPatterns(term);
+  if (!pats.length) return d;
+  const alt = pats.join('|');
+  // Drop a leading "<term words…> is / are / means / refers to / describes / :" so the sentence starts with what it is.
+  const lead = new RegExp(`^(?:(?:the|an?|this|these)\\s+)?(?:\\S+\\s+){0,4}?(?:${alt})(?:\\s*\\([^)]*\\))?(?:\\s+\\S+){0,3}?\\s*(?:is|are|was|were|means|refers to|describes|involves|occurs when|:|–|—)\\s+`, 'i');
+  const m = d.match(lead);
+  if (m && m[0].split(/\s+/).length <= 9) d = d.slice(m[0].length);
+  // "A firewall filters…" -> "Filters…" (the term is the subject of a verb)
+  else d = d.replace(new RegExp(`^(?:(?:the|an?|this)\\s+)?(?:${alt})\\s+(?=[a-z]+s\\b)`, 'i'), '');
+  d = d.replace(new RegExp(`(^|[^A-Za-z0-9])(?:${alt})(?=$|[^A-Za-z0-9])`, 'gi'), '$1____');
+  return d.charAt(0).toUpperCase() + d.slice(1);
+}
+
 /**
  * Builds one short multiple-choice question from the save's active decks.
  * Returns { itemId, mode, prompt, ask, choices, correct, answerText, explain } or null if no material.
@@ -127,7 +166,12 @@ export function guessedCardOk(term, def) {
 
 /** Cards that can make a fair question. Catches junk from older imports (generic slide titles, fragments). */
 export function usableItem(it) {
-  if (it.kind === 'mcq') return it.choices?.length >= 2 && String(it.q).trim().length > 5;
+  if (it.kind === 'mcq') {
+    if (!(it.choices?.length >= 2 && String(it.q).trim().length > 5)) return false;
+    // a question that contains its own answer gives itself away
+    const ans = cleanLine(it.choices[it.answer] || '').toLowerCase();
+    return !(ans.length >= 4 && String(it.q).toLowerCase().includes(ans));
+  }
   const term = cleanLine(it.term), def = cleanLine(it.def);
   if (!term || !def || isGenericTerm(term) || isBoilerplate(term)) return false;
   if (isGenericTerm(def) || isBoilerplate(def) || looksIncomplete(def)) return false;
@@ -222,7 +266,7 @@ export function makeQuestion(save, recent = []) {
     mode: 'mc',
     ask: 'What does this mean?',
     prompt: item.term,
-    choices: choices.map((c) => asSentence(c.def)),
+    choices: choices.map((c) => asSentence(maskTerm(c.def, c.term))),
     correct: choices.indexOf(item),
     answerText: asSentence(item.def, 400),
     term: item.term,

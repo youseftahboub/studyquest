@@ -655,7 +655,10 @@ export default class BattleScene extends Phaser.Scene {
     const out = [];
     if (this.info.boss) {
       const d = BOSS_DROPS[this.info.type];
-      if (d) {
+      if (d && this.info.rematch) {
+        // rematches: no second core, but a bigger bundle of materials
+        for (const [m, n] of Object.entries(d.mats)) out.push([m, n + 2]);
+      } else if (d) {
         out.push([d.core, 1]);
         for (const [m, n] of Object.entries(d.mats)) out.push([m, n]);
       }
@@ -679,14 +682,19 @@ export default class BattleScene extends Phaser.Scene {
     if (capNews) this.capToast();
     this.save.gold += this.enemy.gold;
     if (!this.practice) this.save.totals.battlesWon++;
-    if (this.info.boss && !this.save.bossesDefeated.includes(this.info.type)) this.save.bossesDefeated.push(this.info.type);
+    if (this.info.boss) {
+      if (!this.save.bossesDefeated.includes(this.info.type)) this.save.bossesDefeated.push(this.info.type);
+      (this.save.bossBeatenAt ||= {})[this.info.type] = Date.now(); // starts the rematch timer
+    }
     if (levels) this.levelUpFx(levels, before);
     if (this.practice) this.save.hp = Math.max(this.save.hp, this.startHp);
     this.refreshBars();
     let msg = `<b>${esc(this.enemyName)}</b> was defeated!<br>+${gained} XP${this.enemy.gold ? ` · +${this.enemy.gold} gold` : ''}`;
     const drops = this.rollDrops();
     if (drops.length) msg += `<br>Dropped: ${drops.map(([m, n]) => `${MATERIALS[m].icon} ${esc(MATERIALS[m].name)}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`;
-    if (this.info.boss) {
+    if (this.info.boss && this.info.rematch) {
+      msg += `<br>👑 Rematch won! It will be back again in 5 minutes.`;
+    } else if (this.info.boss) {
       const c = areaCaps(this.save);
       msg += c ? `<br>👑 Guardian defeated! New limits: Lv ${c.level}, ATK ${c.atk}, DEF ${c.def}, HP ${c.maxHp}.` : `<br>👑 Every guardian has fallen. No more limits!`;
       const t = Object.entries(TRINKETS).find(([, v]) => v.from === this.enemyName);
