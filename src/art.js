@@ -33,7 +33,9 @@ function outline(canvas, color = OUTLINE) {
 
 export const AVATAR_OPTIONS = {
   skin: ['#ffdbb5', '#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5c3a21'],
-  hairStyle: ['short', 'messy', 'spiky', 'long', 'ponytail', 'buzz', 'cap'],
+  hairStyle: ['short', 'messy', 'spiky', 'buzz', 'cap', 'bob', 'long', 'ponytail', 'twintails', 'bun'],
+  top: ['tee', 'hoodie', 'vest', 'jacket', 'suit'],
+  bottom: ['pants', 'shorts', 'skirt', 'dress'],
   hair: ['#2b1d14', '#5a3825', '#a0522d', '#e6be62', '#f3d9a4', '#d9d9d9', '#c0392b', '#2e86de', '#8e44ad'],
   dyeStyle: ['none', 'streak', 'tips', 'under'],
   dye: ['#2d3436', '#5a3825', '#f3d9a4', '#ecf0f1', '#e74c3c', '#e84393', '#f39c12', '#2ecc71', '#2e86de', '#8e44ad'],
@@ -42,6 +44,7 @@ export const AVATAR_OPTIONS = {
   accColor: ['#e74c3c', '#e84393', '#f39c12', '#f1c40f', '#2ecc71', '#1abc9c', '#3498db', '#9b59b6', '#ecf0f1', '#2d3436'],
 };
 export const DYE_LABELS = { none: 'none', streak: 'streak', tips: 'tips', under: 'underside' };
+export const STYLE_LABELS = { twintails: 'twin tails', tee: 't-shirt' };
 
 /**
  * Things you can wear. Each sits in one slot. price 0 = free from the start; trinket = forged guardian accessory
@@ -92,6 +95,7 @@ export const DEFAULT_LOOK = {
   dye: '#2d3436',
   shirt: AVATAR_OPTIONS.shirt[0],
   pants: AVATAR_OPTIONS.pants[0],
+  top: 'tee', outer: '#2d3436', bottom: 'pants', belt: true, lashes: false,
   head: 'none', face: 'none', neck: 'none', back: 'none',
   accColor: '#e74c3c',
   trinket: 'none',
@@ -166,56 +170,86 @@ function drawCharFrame(look, dir, frame) {
   const stepL = walk === 0, stepR = walk === 2; // which leg is lifted (front/back) or forward (side)
   const U = (y) => y + bob; // upper body rows move with the bob
 
+  // ---------------------------------------------------------------- clothes setup
+  const top_ = look.top || 'tee', bottom = look.bottom || 'pants';
+  const outer = look.outer || '#2d3436', outerSh = shade(outer, -0.28), outerHi = shade(outer, 0.18);
+  const coat = top_ === 'jacket' || top_ === 'suit' || top_ === 'vest';
+  const sleeve = top_ === 'jacket' || top_ === 'suit' ? outer : shirt, sleeveSh = top_ === 'jacket' || top_ === 'suit' ? outerSh : shirtSh;
+  const skirtCol = bottom === 'dress' ? shirt : pants, skirtSh = shade(skirtCol, -0.28);
+  const bare = bottom === 'skirt' || bottom === 'dress';
+  const legCol = (y, base) => (bare || (bottom === 'shorts' && y >= 20) ? (base === pantsSh ? skinSh : skin) : base);
+  const col = (x, y, c, w = 1, h = 1) => { for (let k = 0; k < h; k++) p(x, y + k, legCol(y + k, c), w, 1); };
+
   // ---------------------------------------------------------------- legs
   if (!side) {
     const leg = (x, lifted, sh) => {
-      const top = 18, bottom = lifted ? 20 : 21;
-      p(x, top, pants, 3, bottom - top + 1);
-      p(x + (sh ? 2 : 0), top, pantsSh, 1, bottom - top + 1);
-      p(x - (x < 8 ? 1 : 0), bottom + 1, shoe, 4, 1);
-      p(x - (x < 8 ? 1 : 0), bottom + 1, shoeHi, 1, 1);
+      const top = 18, bottomY = lifted ? 20 : 21;
+      col(x + (bare ? (x < 8 ? 1 : 0) : 0), top, pants, bare ? 2 : 3, bottomY - top + 1);
+      if (!bare) col(x + (sh ? 2 : 0), top, pantsSh, 1, bottomY - top + 1);
+      p(x - (x < 8 ? 1 : 0), bottomY + 1, shoe, 4, 1);
+      p(x - (x < 8 ? 1 : 0), bottomY + 1, shoeHi, 1, 1);
     };
     leg(5, view === 'front' ? stepL : stepR, false);
     leg(8, view === 'front' ? stepR : stepL, true);
   } else {
     if (walk === 0 || walk === 2) {
-      // stride: front leg forward, back leg back
-      p(8, 18, pants, 3, 4); p(10, 18, pantsSh, 1, 4); p(9, 22, shoe, 4, 1); p(12, 22, shoeHi);
-      p(4, 18, pantsSh, 3, 3); p(3, 21, shoe, 3, 1);
-      p(6, 18, pants, 3, 1);
+      col(8, 18, pants, bare ? 2 : 3, 4); if (!bare) col(10, 18, pantsSh, 1, 4); p(9, 22, shoe, 4, 1); p(12, 22, shoeHi);
+      col(4, 18, pantsSh, bare ? 2 : 3, 3); p(3, 21, shoe, 3, 1);
+      if (!bare) col(6, 18, pants, 3, 1);
     } else {
-      p(6, 18, pants, 4, 4); p(6, 18, pantsSh, 1, 4); p(6, 22, shoe, 5, 1); p(10, 22, shoeHi);
+      col(6, 18, pants, bare ? 3 : 4, 4); if (!bare) col(6, 18, pantsSh, 1, 4); p(6, 22, shoe, 5, 1); p(10, 22, shoeHi);
     }
   }
 
   // ---------------------------------------------------------------- torso + arms
   const armSwing = walk === 0 ? 1 : walk === 2 ? -1 : 0; // + = right arm forward (front view: lower hand)
+  const belt = look.belt !== false && bottom !== 'dress';
   if (!side) {
     const top = U(12);
     p(4, top, shirt, 8, 17 - top);
     p(10, top, shirtSh, 2, 17 - top);
     p(5, top + 1, shirtHi, 1, Math.max(1, 15 - top));
     if (view === 'front') { p(7, top, skinSh, 2, 1); p(6, top, shirtHi, 1, 1); p(9, top, shirtHi, 1, 1); }
-    // belt
-    p(4, 17, pantsSh, 8, 1);
-    if (view === 'front') p(7, 17, '#d4ac0d', 2, 1);
+    if (coat) {
+      if (view === 'back') { p(4, top, outer, 8, 18 - top); p(10, top, outerSh, 2, 18 - top); p(5, top + 1, outerHi, 1, 2); }
+      else {
+        p(4, top, outer, 2, 18 - top); p(10, top, outerSh, 2, 18 - top); p(5, top + 1, outerHi, 1, 2);
+        if (top_ === 'suit') { p(6, top, outerSh, 1, 2); p(9, top, outerSh, 1, 2); p(5, top + 3, '#d4ac0d'); }
+      }
+    } else if (top_ === 'hoodie') {
+      if (view === 'front') { p(4, top, shirtSh, 1, 1); p(11, top, shirtSh, 1, 1); p(6, top + 1, '#ecf0f1', 1, 2); p(9, top + 1, '#ecf0f1', 1, 2); p(5, top + 3, shirtSh, 6, 1); }
+      else p(5, top, shirtSh, 6, 2);
+    }
+    // waist: belt, or just the top of the trousers
+    if (bare) { /* skirt covers it */ } else if (belt) { p(4, 17, pantsSh, 8, 1); if (view === 'front') p(7, 17, '#d4ac0d', 2, 1); }
+    else p(4, 17, pants, 8, 1);
+    if (bare) {
+      p(4, 17, skirtCol, 8, 1); p(3, 18, skirtCol, 10, bottom === 'dress' ? 3 : 2); p(3, bottom === 'dress' ? 20 : 19, skirtSh, 10, 1);
+      for (let x = 4; x < 12; x += 2) p(x, 18, skirtSh, 1, 1);
+      if (belt) { p(4, 17, shade(skirtCol, -0.4), 8, 1); if (view === 'front') p(7, 17, '#d4ac0d', 2, 1); }
+    }
     // arms: sleeve, then hand
-    const arm = (x, swing, col) => {
-      p(x, top, col, 1, 3);
-      p(x, top + 3, shirtSh, 1, 1);
+    const arm = (x, swing, c) => {
+      p(x, top, c, 1, 3);
+      p(x, top + 3, sleeveSh, 1, 1);
       p(x, top + 4 + swing, skin, 1, 2);
     };
-    arm(3, view === 'front' ? -armSwing : armSwing, shirt);
-    arm(12, view === 'front' ? armSwing : -armSwing, shirtSh);
+    arm(3, view === 'front' ? -armSwing : armSwing, sleeve);
+    arm(12, view === 'front' ? armSwing : -armSwing, sleeveSh);
   } else {
     const top = U(12);
     p(5, top, shirt, 6, 17 - top);
     p(5, top, shirtSh, 1, 17 - top);
     p(9, top + 1, shirtHi, 1, Math.max(1, 15 - top));
-    p(5, 17, pantsSh, 6, 1);
+    if (coat) { p(5, top, outer, 4, 18 - top); p(5, top, outerSh, 1, 18 - top); if (top_ === 'suit') p(8, top, outerSh, 1, 3); }
+    else if (top_ === 'hoodie') { p(5, top, shirtSh, 3, 2); p(10, top + 1, '#ecf0f1', 1, 2); }
+    if (bare) {
+      p(5, 17, skirtCol, 6, 1); p(4, 18, skirtCol, 8, bottom === 'dress' ? 3 : 2); p(4, bottom === 'dress' ? 20 : 19, skirtSh, 8, 1);
+      if (belt) p(5, 17, shade(skirtCol, -0.4), 6, 1);
+    } else p(5, 17, belt ? pantsSh : pants, 6, 1);
     // near arm swings forward/back
     const ax = walk === 0 ? 9 : walk === 2 ? 5 : 7;
-    p(ax, top, shirtSh, 2, 3);
+    p(ax, top, sleeveSh, 2, 3);
     p(ax, top + 3, skin, 2, 2);
     p(ax + (walk === 0 ? 1 : 0), top + 4, skinSh, 1, 1);
   }
@@ -234,6 +268,7 @@ function drawCharFrame(look, dir, frame) {
       if (blink) { p(6, hy + 7, eye); p(9, hy + 7, eye); }
       else { p(6, hy + 6, eye, 1, 2); p(9, hy + 6, eye, 1, 2); p(6, hy + 6, '#4a4a6a'); p(9, hy + 6, '#4a4a6a'); }
       p(5, hy + 8, blush); p(10, hy + 8, blush);
+      if (look.lashes && !blink) { p(5, hy + 5, eye); p(10, hy + 5, eye); }
     }
   } else {
     p(6, hy + 3, skin, 5, 1);
@@ -242,7 +277,7 @@ function drawCharFrame(look, dir, frame) {
     p(12, hy + 7, skin); // nose
     p(5, hy + 4, skinSh, 1, 6);
     p(7, hy + 11, skinSh, 2, 1);
-    if (blink) p(10, hy + 7, eye); else { p(10, hy + 6, eye, 1, 2); p(10, hy + 6, '#4a4a6a'); }
+    if (blink) p(10, hy + 7, eye); else { p(10, hy + 6, eye, 1, 2); p(10, hy + 6, '#4a4a6a'); if (look.lashes) p(11, hy + 5, eye); }
     p(10, hy + 8, blush);
     p(7, hy + 7, skinSh); // ear
   }
@@ -274,6 +309,22 @@ function drawCharFrame(look, dir, frame) {
       if (view === 'front') { H(3, 2, 1, 2); H(12, 3, 1, 2, hairSh); H(5, 0, 1, 1); H(8, 0, 1, 1); H(10, 0, 1, 2); H(7, 4, 1, 2); H(9, 4, 1, 1); H(4, 6, 1, 1, hairSh); H(11, 6, 1, 1, hairSh); }
       else if (view === 'back') { H(3, 3, 1, 2); H(12, 2, 1, 2, hairSh); H(5, 0, 1, 1); H(8, 0, 1, 1); H(10, 0, 1, 1); H(5, 10, 1, 1); H(8, 10, 1, 1, hairSh); H(10, 10, 1, 1, hairSh); }
       else { H(4, 2, 1, 2); H(6, 0, 1, 1); H(9, 0, 1, 1); H(12, 2, 1, 2); H(11, 5, 1, 1); H(4, 6, 1, 2, hairSh); H(8, 4, 1, 1); }
+    }
+    if (hs === 'bob') {
+      if (view === 'front') { H(3, 3, 1, 7, hairSh); H(12, 3, 1, 7, hairSh); H(4, 6, 1, 4); H(11, 6, 1, 4, hairSh); H(4, 10, 2, 1, hairSh); H(10, 10, 2, 1, hairSh); }
+      else if (view === 'back') { H(3, 3, 1, 7, hairSh); H(12, 3, 1, 7, hairSh); H(4, 10, 8, 1, hairSh); }
+      else { H(4, 3, 2, 7); H(4, 9, 3, 1, hairSh); H(7, 7, 1, 3, hairSh); }
+    }
+    if (hs === 'twintails') {
+      const tie = look.accColor || '#e74c3c';
+      if (view === 'front') { H(2, 5, 2, 7, hairSh); H(12, 5, 2, 7, hairSh); H(2, 11, 1, 1, hairSh); H(13, 11, 1, 1, hairSh); H(3, 4, 1, 1, tie); H(12, 4, 1, 1, tie); }
+      else if (view === 'back') { H(2, 5, 2, 7); H(12, 5, 2, 7); H(3, 4, 1, 1, tie); H(12, 4, 1, 1, tie); }
+      else { H(3, 5, 2, 8); H(3, 12, 2, 1, hairSh); H(5, 4, 1, 1, tie); }
+    }
+    if (hs === 'bun') {
+      if (view === 'front') { H(6, 0, 4, 1, hairSh); }
+      else if (view === 'back') { H(6, 0, 4, 3); H(6, 2, 4, 1, hairSh); H(7, 0, 1, 1, hairHi); }
+      else { H(3, 1, 3, 3); H(3, 3, 3, 1, hairSh); }
     }
     if (hs === 'long') {
       if (view === 'front') { H(3, 4, 1, 9, hairSh); H(4, 6, 1, 7); H(12, 4, 1, 9, hairSh); H(11, 6, 1, 7, hairSh); }
@@ -1019,6 +1070,14 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
   const worn = wornItems(look);
   const c1 = look.accColor || '#e74c3c', c2 = shade(c1, -0.28), c3 = shade(c1, 0.3);
   const gold = '#f1c40f', goldSh = '#c79a00';
+  const top_ = look.top || 'tee', bottom = look.bottom || 'pants';
+  const outer = look.outer || '#2d3436', outerSh = shade(outer, -0.28), outerDk = shade(outer, -0.42), outerHi = shade(outer, 0.18);
+  const coat = top_ === 'jacket' || top_ === 'suit' || top_ === 'vest';
+  const sleeved = top_ === 'jacket' || top_ === 'suit';
+  const slv = sleeved ? outer : shirt, slvSh = sleeved ? outerSh : shirtSh, slvDk = sleeved ? outerDk : shirtDk;
+  const bare = bottom === 'skirt' || bottom === 'dress';
+  const skirtCol = bottom === 'dress' ? shirt : pants, skirtSh = shade(skirtCol, -0.28);
+  const belt = look.belt !== false && bottom !== 'dress';
 
   const breathe = pose === 1 ? 1 : 0;
   const ox = pose === 2 ? 2 : pose === 3 ? -2 : 0; // attack leans in, hurt recoils
@@ -1038,24 +1097,45 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
   const Hp = pen(hl.getContext('2d'), ox, TOP + oy);
   const hs = look.hairStyle;
 
-  // ------------------------------------------------ back arm (far side)
-  if (pose === 4) { U.poly([[10, 22], [13, 22], [11, 15], [8, 15]], shirtDk); U.ell(9.5, 13.5, 1.8, 1.8, skinDk); }
-  else { U.poly([[10, 22], [13.5, 22], [12, 29], [8.5, 29]], shirtDk); U.ell(10, 30.5, 1.9, 1.8, skinDk); }
+  // ------------------------------------------------ far (left) arm: reaches forward to the hilt for a two-handed grip
+  const grip = pose === 2 ? null : pose === 4 ? null : true;
+  if (grip) { U.poly([[13, 21.6], [16.4, 21.6], [22.6, 27], [21.4, 29.4], [14.6, 26]], slvDk); U.ell(23, 28.6, 1.8, 1.7, skinDk); }
+  else if (pose === 2) { U.poly([[12, 22], [15.4, 22], [12.6, 28.6], [9.4, 28]], slvDk); U.ell(10.4, 29.4, 1.8, 1.7, skinDk); } // swung back for balance
+  else { U.poly([[12, 22], [15.4, 22], [14.4, 29], [11.2, 29]], slvDk); U.ell(12.6, 30.4, 1.8, 1.7, skinDk); }
 
-  // ------------------------------------------------ legs (one foot forward, knees soft)
-  B.poly([[11, 32], [16, 32], [15.5, 38], [15, 44], [11, 44], [11.6, 38]], pantsSh);
-  B.poly([[16, 32], [22.5, 32], [23, 37], [25, 43.5], [20.5, 44], [18.8, 38.5]], pants);
-  B.line(21.5, 34, 22.5, 39, pantsHi);
-  B.poly([[9, 44], [15.5, 44], [15.5, 46.5], [8.5, 46.5]], shoe); B.px(10, 44, shoeHi, 3, 1);
-  B.poly([[19.8, 43.6], [25.2, 43.2], [27.6, 45], [27.6, 46.5], [19.8, 46.5]], shoe); B.px(21, 43.6, shoeHi, 3, 1);
+  // ------------------------------------------------ legs: side-on ready stance, right (near) foot forward, knees bent
+  const legBack = [[13, 32], [17, 32], [15.6, 37.8], [13.4, 44], [9.8, 44], [12, 37.4]];
+  const legFront = [[15.4, 32], [21, 32], [22.6, 37.2], [22.6, 44], [18.8, 44], [18.6, 38.4], [16, 36]];
+  if (bare) {
+    B.poly([[14, 36], [16, 36], [13.6, 44], [11.2, 44]], skinSh); B.poly([[18.2, 36], [21.6, 36], [22, 44], [19.4, 44]], skin);
+  } else {
+    B.poly(legBack, pantsSh); B.poly(legFront, pants); B.line(20.8, 33.6, 21.8, 37.6, pantsHi);
+    if (bottom === 'shorts') { B.poly([[12.6, 37.6], [15.8, 37.6], [13.4, 44], [10.6, 44]], skinSh); B.poly([[18.4, 38], [22.6, 37.6], [22.6, 44], [18.8, 44]], skin); B.px(12.4, 37, pantsSh, 4, 1); B.px(18.2, 37, shade(pants, -0.15), 5, 1); }
+  }
+  B.poly([[8, 44], [14, 44], [14.4, 46.5], [7.6, 46.5]], shoe); B.px(9, 44, shoeHi, 3, 1);
+  B.poly([[18.2, 44], [23.4, 43.6], [26.4, 45.2], [26.4, 46.5], [18.2, 46.5]], shoe); B.px(19.4, 44, shoeHi, 3, 1);
 
-  // ------------------------------------------------ torso (turned slightly toward the viewer)
-  U.poly([[10, 22.5], [13, 20.5], [20.5, 20.5], [23, 22.5], [23.5, 27.5], [22.5, 33], [11, 33], [9.6, 27.5]], shirt);
-  U.poly([[10, 22.5], [13, 20.5], [13.6, 33], [11, 33], [9.6, 27.5]], shirtSh); // far side in shadow
-  U.line(21, 23, 21.6, 30, shirtHi);
-  U.poly([[15, 20.5], [19.8, 20.5], [17.4, 23.8]], skinSh); // open collar
-  U.px(14, 20.6, shirtHi, 2, 1); U.px(19.5, 20.6, shirtHi, 2, 1);
-  U.px(10.6, 32, pantsSh, 12.5, 2); U.px(18, 32, '#d4ac0d', 2, 2); // belt + buckle
+  // ------------------------------------------------ torso, side-on: chest to the right, back to the left
+  U.poly([[11.6, 22.6], [14, 20.6], [20, 20.6], [22.4, 22.6], [23, 27.4], [21.8, 33], [12.6, 33], [11.2, 27.6]], shirt);
+  U.poly([[11.6, 22.6], [14, 20.6], [15, 20.6], [14.6, 33], [12.6, 33], [11.2, 27.6]], shirtSh); // back in shadow
+  U.line(21.4, 23, 21.8, 30.6, shirtHi);
+  U.poly([[18.6, 20.6], [21.4, 20.6], [20.6, 23.4]], skinSh); // collar opens at the front
+  U.px(17.6, 20.6, shirtHi, 1, 1);
+  if (coat) {
+    U.poly([[11.6, 22.6], [14, 20.6], [18.4, 20.6], [19.4, 25], [19, top_ === 'suit' ? 35 : 33.6], [12.2, top_ === 'suit' ? 35 : 33.6], [11.2, 27.6]], outer);
+    U.poly([[11.6, 22.6], [14, 20.6], [15, 20.6], [14.6, 33.6], [12.2, 33.6], [11.2, 27.6]], outerSh);
+    U.line(18.4, 20.8, 19.4, 25, outerDk); U.line(16, 23, 16.4, 31, outerHi);
+    if (top_ === 'suit') { U.px(19, 28, '#d4ac0d'); U.px(19, 31, '#d4ac0d'); U.line(18.6, 21, 17.4, 24, outerDk); }
+  } else if (top_ === 'hoodie') {
+    U.poly([[11, 19.6], [16, 19], [15.4, 23.6], [11.6, 24.2]], shirtSh); U.line(12, 21.6, 15, 21.2, shirtDk);
+    U.line(20.4, 22, 20.6, 26.4, '#ecf0f1'); U.line(15.6, 28.8, 21.6, 28.8, shirtSh);
+  }
+  if (bare) {
+    U.poly([[11.6, 31.6], [21.8, 31.6], [24.8, 39.6], [9.4, 39.6]], skirtCol); U.poly([[11.6, 31.6], [14.4, 31.6], [13.4, 39.6], [9.4, 39.6]], skirtSh);
+    U.line(17.2, 33, 17.6, 39, skirtSh); U.line(21, 33, 22.6, 39, skirtSh); U.px(9.6, 39, skirtSh, 15, 1);
+    if (belt) { U.px(12, 31.6, shade(skirtCol, -0.45), 10, 1.6); U.px(20.2, 31.6, '#d4ac0d', 2, 1.6); }
+  } else if (belt) { U.px(12.2, 32, pantsSh, 10, 2); U.px(20.2, 32, '#d4ac0d', 2, 2); } // belt, buckle at the front
+  else U.px(12.2, 32.4, pants, 10, 1.6);
 
   // ------------------------------------------------ head: round skull, soft jaw toward the monster
   U.px(14.5, 18, skinDk, 5, 3); // neck
@@ -1069,6 +1149,7 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
     U.px(21, 16, mouth, 3, 1); U.px(21, 17, mouth);
   } else {
     U.px(20, 9, eye, 2, 4); U.px(20, 11, iris, 2, 2); U.px(21, 10, white); U.px(22, 9, eye); // big eye with a shine
+    if (look.lashes) { U.px(22, 8, eye); U.px(23, 7.6, eye); U.px(19.4, 9, eye); }
     U.line(19, 8, 22.5, 7, hairSh);
     if (pose === 2 || pose === 4) { U.px(21, 16, mouth, 3, 2); U.px(22, 17, '#e17055', 1, 1); }
     else { U.px(21, 16, mouth, 2, 1); U.px(23, 15, mouth); }
@@ -1097,6 +1178,14 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
     H.line(9, 5, 14, 2.5, hairHi); H.poly([[7, 11], [12, 13], [11, 16], [7.5, 14.5]], hairSh);
   } else {
     if (hs === 'long') { H.poly([[6, 9], [14.5, 11], [14, 25], [11.5, 31], [7.5, 32], [5, 26]], hair); H.line(9, 16, 9, 29, hairSh); H.line(12, 18, 11.5, 28, hairSh); H.poly([[5.4, 26], [11.5, 31], [7.5, 32]], hairSh); }
+    if (hs === 'bob') { H.poly([[6.4, 8], [16.4, 8.4], [17.4, 16], [16.6, 19.2], [12, 19.6], [7, 17.4]], hair); H.poly([[7, 15], [12.6, 17.6], [16.6, 19.2], [12, 19.6], [7, 17.4]], hairSh); H.line(10, 10, 11, 17, hairSh); }
+    if (hs === 'twintails') {
+      const tie = look.accColor || '#e74c3c';
+      H.poly([[8, 7], [4, 8.6], [1.6, 16], [2.4, 26], [5, 21], [8.4, 12]], hairSh); // far tail
+      H.poly([[12.4, 8], [16, 8.6], [16.4, 16], [15, 27], [12.2, 22], [11, 14]], hair); H.line(13.8, 12, 13.8, 24, hairSh); // near tail over the shoulder
+      H.px(12.4, 7.6, tie, 3, 2); H.px(6.4, 7.6, tie, 2, 2);
+    }
+    if (hs === 'bun') { H.ell(8.4, 3.6, 4, 3.6, hair); H.ell(8.4, 3.6, 4, 3.6, hairSh, (x, y) => y > 4.4); H.line(6.4, 1.6, 9, 1, hairHi); }
     if (hs === 'ponytail') { H.poly([[6.5, 9], [3, 10], [1, 17], [1.6, 24], [3.6, 20], [6.6, 13.5]], hair); H.line(2.4, 14, 2, 22, hairSh); H.px(5, 9, '#e74c3c', 2, 3); }
     base();
     if (hs === 'spiky') {
@@ -1179,26 +1268,29 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
     for (const [x, y, k] of [[7.6, 6.6, l], [6.6, 9.4, ld], [9.4, 4.2, l], [12.2, 2.8, l], [17.6, 2.6, l], [21, 3.8, l], [23.4, 5.6, ld]]) U.ell(x, y, 1.4, 1, k);
   }
 
-  // ------------------------------------------------ front arm + weapon
+  // ------------------------------------------------ near (right) arm + sword
   if (pose === 2) {
-    U.poly([[18, 21.5], [22.5, 21.2], [28, 22.6], [27.6, 26], [21, 26]], shirt); U.line(21, 25.4, 27.4, 25.6, shirtSh);
+    // lunge: right arm thrust straight at the monster
+    U.poly([[15.4, 21.4], [19.6, 21.2], [28, 22.6], [27.6, 26], [17.6, 26]], slv); U.line(18, 25.4, 27.4, 25.6, slvSh);
     U.ell(29, 24, 2, 1.9, skin);
-    U.px(30, 20.5, W.hilt, 2, 7); U.px(28, 23, W.hilt, 2, 2);
+    U.px(30, 20.5, W.hilt, 2, 7); U.px(27.4, 23, W.hilt, 2, 2);
     for (let i = 0; i < 9; i++) U.px(32 + i, 23, W.blade, 1, 2);
     U.px(41, 23.4, W.edge); U.px(33, 23, W.edge, 6, 1);
   } else if (pose === 4) {
-    U.poly([[20, 23.4], [23.6, 22.4], [30.4, 14.6], [27.6, 13]], shirt); U.line(23.4, 22.6, 30, 15, shirtSh);
-    U.ell(29.6, 12.4, 2, 2, skin);
-    U.px(26.6, 9.4, W.hilt, 6, 1.6); U.px(28.8, 10.6, W.hilt, 2, 3);
-    for (let i = 0; i < 13; i++) U.px(29, -4 + i, W.blade, 2, 1);
-    U.px(29, -5, W.edge, 2, 1); U.px(29, -3, W.edge, 1, 10);
+    // victory: right arm raised, sword to the sky
+    U.poly([[15.6, 22.4], [19.4, 21.4], [28.4, 14.6], [25.6, 13]], slv); U.line(19, 21.8, 28, 15, slvSh);
+    U.ell(27.6, 12.4, 2, 2, skin);
+    U.px(24.6, 9.4, W.hilt, 6, 1.6); U.px(26.8, 10.6, W.hilt, 2, 3);
+    for (let i = 0; i < 13; i++) U.px(27, -4 + i, W.blade, 2, 1);
+    U.px(27, -5, W.edge, 2, 1); U.px(27, -3, W.edge, 1, 10);
   } else {
-    U.poly([[18, 21.6], [22.4, 21.6], [23.4, 28], [19.6, 28.6]], shirt); U.line(22.6, 22.6, 23.2, 27.6, shirtSh);
-    U.poly([[19.6, 28], [23.2, 28], [23.6, 30.6], [20.4, 31.2]], skin);
-    U.line(21, 32.5, 26.2, 26.2, W.hilt, 2); // grip runs up through the fist
-    U.ell(22.4, 31, 2, 1.8, skin); U.px(21.6, 31.6, skinSh, 2, 1);
-    U.line(24.4, 26.4, 28.4, 30.4, W.hilt, 1.4); // cross-guard
-    U.line(27, 26, 35, 16, W.blade, 2); U.line(27.6, 25.2, 34.6, 16.4, W.edge, 1);
+    // guard: both hands on the hilt in front of the belly, blade angled up at the monster
+    U.line(21.4, 31.6, 25.6, 26.8, W.hilt, 2); // grip
+    U.poly([[15.2, 21.4], [19.2, 21.4], [19.6, 27], [17, 27.6]], slv); // upper arm hangs from the near shoulder
+    U.poly([[17, 26], [19.8, 25.6], [24, 28.2], [23, 30.6]], slv); U.line(17.6, 27.4, 22.8, 30, slvSh); // forearm forward
+    U.ell(24.4, 29.6, 2, 1.8, skin); U.px(23.6, 30.4, skinSh, 2, 1); // right fist below the left
+    U.line(24.2, 25.4, 28, 29, W.hilt, 1.4); // cross-guard
+    U.line(26.6, 26, 35, 16.6, W.blade, 2); U.line(27.2, 25.2, 34.6, 16.8, W.edge, 1);
   }
 
   return outline(c);

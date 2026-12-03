@@ -1,5 +1,5 @@
 // DOM menus layered over the game canvas.
-import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview, drawHeroFrame, HERO_W, HERO_H, WEARABLES, WEAR_SLOTS, SLOT_LABELS, FREE_WEARABLES, DYE_LABELS } from './art.js';
+import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview, drawHeroFrame, HERO_W, HERO_H, WEARABLES, WEAR_SLOTS, SLOT_LABELS, FREE_WEARABLES, DYE_LABELS, STYLE_LABELS } from './art.js';
 import { ABILITIES } from './abilities.js';
 import { MATERIALS, TRINKETS, WEAPON_RECIPES, ARMOR_RECIPES, canAfford, pay, recipeChips, equipped } from './items.js';
 import { audio } from './audio.js';
@@ -244,8 +244,36 @@ function showBackup(app, n, save) {
 
 // ------------------------------------------------------------------ avatar
 
-const LABELS = { skin: 'Skin', hairStyle: 'Hair', hair: 'Hair color', dyeStyle: 'Dye', dye: 'Dye color', shirt: 'Shirt', pants: 'Pants', accColor: 'Accent color' };
-const APPEARANCE = ['skin', 'hairStyle', 'hair', 'dyeStyle', 'dye', 'shirt', 'pants'];
+
+// ---- colour helpers for the look sliders
+const SKIN_STOPS = ['#ffe3c8', '#ffdbb5', '#f1c27d', '#e0ac69', '#c68642', '#a86b3c', '#8d5524', '#5c3a21', '#3d2614'];
+const hexRgb = (hx) => [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16));
+const rgbHex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+function skinAt(t) {
+  const i = Math.min(SKIN_STOPS.length - 2, Math.floor(t)), f = t - i;
+  const a = hexRgb(SKIN_STOPS[i]), b = hexRgb(SKIN_STOPS[i + 1]);
+  return rgbHex(...a.map((v, k) => v + (b[k] - v) * f));
+}
+function skinIndex(hex) {
+  const c = hexRgb(hex);
+  let best = 0, bd = Infinity;
+  for (let t = 0; t <= SKIN_STOPS.length - 1; t += 0.05) { const d = hexRgb(skinAt(t)).reduce((n, v, k) => n + (v - c[k]) ** 2, 0); if (d < bd) { bd = d; best = t; } }
+  return best;
+}
+function hslToHex(h, s, l) {
+  s /= 100; l /= 100;
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return rgbHex(f(0) * 255, f(8) * 255, f(4) * 255);
+}
+function hexToHsl(hex) {
+  const [r, g, b] = hexRgb(hex).map((v) => v / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, Math.round(l * 100)];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [Math.round((h * 60 + 360) % 360), Math.round(s * 100), Math.round(l * 100)];
+}
 
 /** Everything you own that fits a slot (free basics + bought vanity items). */
 export const ownedWearables = (save) => new Set([...FREE_WEARABLES, ...(save?.vanity || [])]);
@@ -288,51 +316,116 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
     </div>
   </div>`));
   const opts = node.querySelector('.avatar-opts');
-  const addRow = (key, label, values, fmt = (v) => v, meta = () => ({})) => {
+  // ---- tabs keep the options in small, related groups
+  const TABS = [['body', '🧍 Body'], ['hair', '💇 Hair'], ['clothes', '👕 Clothes'], ['wear', '🎀 Extras'], ...(existing ? [['guard', '✨ Accessory']] : [])];
+  opts.innerHTML = `<div class="tabs look-tabs">${TABS.map(([id, l], i) => `<button class="tab ${i ? '' : 'on'}" data-tab="${id}">${l}</button>`).join('')}</div>`
+    + TABS.map(([id], i) => `<div class="look-pane" data-pane="${id}" ${i ? 'hidden' : ''}></div>`).join('');
+  const pane = (id) => opts.querySelector(`[data-pane="${id}"]`);
+  opts.querySelectorAll('[data-tab]').forEach((t) => t.addEventListener('click', () => {
+    opts.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === t));
+    opts.querySelectorAll('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== t.dataset.tab));
+  }));
+  const sliders = []; // refreshed when Random changes the look
+  const addRow = (where, key, label, values, fmt = (v) => v, meta = () => ({})) => {
     const row = h(`<div class="opt-row"><span>${esc(label)}</span><div class="opt-vals"></div></div>`);
     const vals = row.querySelector('.opt-vals');
     values.forEach((v) => {
-      const isColor = typeof v === 'string' && v.startsWith('#');
       const { locked = false, title = fmt(v), cls = '' } = meta(v);
-      const b = h(`<button class="opt ${isColor ? 'swatch' : 'word'} ${cls}" ${isColor ? `style="background:${v}"` : ''} title="${esc(title)}" ${locked ? 'disabled' : ''}>${isColor ? '' : esc((locked ? '🔒 ' : '') + fmt(v))}</button>`);
-      b.addEventListener('click', () => {
-        look[key] = v;
-        if (key === 'dye' && look.dyeStyle === 'none') look.dyeStyle = 'streak'; // picking a dye colour turns dye on
-        render();
-        if (key === 'trinket' && TRINKETS[v]) toast(`${TRINKETS[v].name}: ${TRINKETS[v].buff}`);
-      });
+      const b = h(`<button class="opt word ${cls}" title="${esc(title)}" ${locked ? 'disabled' : ''}>${esc((locked ? '🔒 ' : '') + fmt(v))}</button>`);
+      b.addEventListener('click', () => { look[key] = v; render(); if (key === 'trinket' && TRINKETS[v]) toast(`${TRINKETS[v].name}: ${TRINKETS[v].buff}`); });
       b.dataset.key = key; b.dataset.val = v;
       vals.appendChild(b);
     });
-    opts.appendChild(row);
+    where.appendChild(row);
     return row;
   };
-  opts.appendChild(h('<h3>Appearance</h3>'));
-  for (const key of APPEARANCE) addRow(key, LABELS[key], AVATAR_OPTIONS[key], key === 'dyeStyle' ? (v) => DYE_LABELS[v] : undefined);
-  opts.appendChild(h(`<h3>Wearing <small class="hint">${existing ? 'buy more at the Shop’s boutique' : 'more in the Shop’s boutique later'}</small></h3>`));
+  /** Colour picked with sliders: hue / vividness / lightness (skin uses one light-to-deep slider). */
+  const addColor = (where, key, label, { skinTone = false } = {}) => {
+    const row = h(`<div class="color-row"><span>${esc(label)}</span><i class="chip-now"></i><div class="sliders"></div></div>`);
+    const box = row.querySelector('.sliders');
+    const mk = (name, max, grad) => {
+      const r = h(`<label class="sl"><small>${name}</small><input type="range" min="0" max="${max}" step="1"></label>`);
+      box.appendChild(r);
+      return { input: r.querySelector('input'), grad };
+    };
+    let parts;
+    if (skinTone) {
+      const s0 = mk('Tone', SKIN_STOPS.length * 20 - 20);
+      parts = [s0];
+      s0.input.style.background = `linear-gradient(90deg, ${SKIN_STOPS.join(',')})`;
+      s0.input.addEventListener('input', () => { look[key] = skinAt(+s0.input.value / 20); sync(); render(); });
+    } else {
+      const hue = mk('Hue', 360), sat = mk('Vivid', 100), lig = mk('Light', 100);
+      parts = [hue, sat, lig];
+      const upd = () => { look[key] = hslToHex(+hue.input.value, +sat.input.value, +lig.input.value); sync(true); render(); };
+      for (const q of parts) q.input.addEventListener('input', upd);
+    }
+    const chip = row.querySelector('.chip-now');
+    const sync = (fromSlider = false) => {
+      chip.style.background = look[key];
+      if (skinTone) { if (!fromSlider) parts[0].input.value = Math.round(skinIndex(look[key]) * 20); return; }
+      const [hh, ss, ll] = hexToHsl(look[key]);
+      if (!fromSlider) { parts[0].input.value = hh; parts[1].input.value = ss; parts[2].input.value = ll; }
+      const [H, S, L] = parts.map((q) => +q.input.value);
+      parts[0].input.style.background = `linear-gradient(90deg, ${[0, 60, 120, 180, 240, 300, 360].map((x) => hslToHex(x, Math.max(S, 35), Math.min(Math.max(L, 30), 70))).join(',')})`;
+      parts[1].input.style.background = `linear-gradient(90deg, ${hslToHex(H, 0, L)}, ${hslToHex(H, 100, L)})`;
+      parts[2].input.style.background = `linear-gradient(90deg, #000, ${hslToHex(H, S, 50)}, #fff)`;
+    };
+    sliders.push(() => sync());
+    sync();
+    where.appendChild(row);
+  };
+  const nice = (v) => STYLE_LABELS[v] || v;
+  // Body
+  addColor(pane('body'), 'skin', 'Skin', { skinTone: true });
+  addRow(pane('body'), 'lashes', 'Eyes', [false, true], (v) => (v ? 'lashes' : 'plain'));
+  // Clothes
+  const C = pane('clothes');
+  addRow(C, 'top', 'Top', AVATAR_OPTIONS.top, nice);
+  addColor(C, 'shirt', 'Shirt');
+  const coatBox = h('<div class="sub-box"></div>'); C.appendChild(coatBox);
+  addColor(coatBox, 'outer', 'Jacket');
+  addRow(C, 'bottom', 'Bottom', AVATAR_OPTIONS.bottom);
+  const pantsBox = h('<div class="sub-box"></div>'); C.appendChild(pantsBox);
+  addColor(pantsBox, 'pants', 'Color');
+  addRow(C, 'belt', 'Belt', [true, false], (v) => (v ? 'on' : 'off'));
+  // Hair
+  addRow(pane('hair'), 'hairStyle', 'Style', AVATAR_OPTIONS.hairStyle, nice);
+  addColor(pane('hair'), 'hair', 'Color');
+  addRow(pane('hair'), 'dyeStyle', 'Dye', AVATAR_OPTIONS.dyeStyle, (v) => DYE_LABELS[v]);
+  const dyeBox = h('<div class="dye-box"></div>');
+  pane('hair').appendChild(dyeBox);
+  addColor(dyeBox, 'dye', 'Dye color');
+  // Outfit
+  pane('wear').appendChild(h(`<p class="hint">${existing ? 'Buy more in the Shop’s boutique.' : 'More to unlock in the Shop’s boutique later.'}</p>`));
   for (const sl of WEAR_SLOTS) {
     const items = Object.keys(WEARABLES).filter((k) => WEARABLES[k].slot === sl && !WEARABLES[k].trinket);
-    addRow(sl, SLOT_LABELS[sl], ['none', ...items], (v) => (v === 'none' ? 'none' : WEARABLES[v].name), (v) => {
+    addRow(pane('wear'), sl, SLOT_LABELS[sl], ['none', ...items], (v) => (v === 'none' ? 'none' : WEARABLES[v].name), (v) => {
       const locked = v !== 'none' && !owned.has(v);
       return { locked, title: locked ? `${WEARABLES[v].name}: ${WEARABLES[v].price}g at the Shop` : v === 'none' ? 'nothing' : WEARABLES[v].name };
     });
   }
-  addRow('accColor', LABELS.accColor, AVATAR_OPTIONS.accColor);
+  addColor(pane('wear'), 'accColor', 'Accent color');
+  // Guardian accessory
   if (existing) {
-    opts.appendChild(h('<h3>✨ Guardian accessory <small class="hint">gives a buff</small></h3>'));
-    addRow('trinket', 'Equipped', ['none', ...Object.keys(TRINKETS)], (v) => (v === 'none' ? 'none' : TRINKETS[v].name), (v) => {
+    pane('guard').appendChild(h('<p class="hint">Forged from a guardian’s core. Gives a buff.</p>'));
+    addRow(pane('guard'), 'trinket', 'Equipped', ['none', ...Object.keys(TRINKETS)], (v) => (v === 'none' ? 'none' : TRINKETS[v].name), (v) => {
       if (v === 'none') return {};
       const t = TRINKETS[v], locked = !trinketsOwned.includes(v);
       return { locked, cls: 'trinket', title: `${t.name}: ${t.buff}${locked ? ` (forge it at the Shop after defeating ${t.from})` : ''}` };
     });
     const sw = h(`<label class="check show-trinket"><input type="checkbox"> Show it on my character <small class="hint">(the buff works either way)</small></label>`);
     sw.querySelector('input').addEventListener('change', (e) => { look.showTrinket = e.target.checked; render(); });
-    opts.appendChild(sw);
+    pane('guard').appendChild(sw);
   }
   const drawPreview = mountLookPreview(node, () => look);
   function render() {
     drawPreview();
     node.querySelectorAll('.opt').forEach((b) => b.classList.toggle('on', String(look[b.dataset.key]) === b.dataset.val));
+    dyeBox.hidden = !look.dyeStyle || look.dyeStyle === 'none';
+    coatBox.hidden = !['jacket', 'suit', 'vest'].includes(look.top);
+    pantsBox.hidden = look.bottom === 'dress';
+    node.querySelectorAll('.opt[data-key=belt]').forEach((b) => (b.closest('.opt-row').hidden = look.bottom === 'dress'));
     const sw = node.querySelector('.show-trinket');
     if (sw) { sw.querySelector('input').checked = look.showTrinket !== false; sw.hidden = !look.trinket || look.trinket === 'none'; }
     const shownTrinket = look.trinket && look.trinket !== 'none' && look.showTrinket !== false ? WEARABLES[look.trinket] : null;
@@ -340,10 +433,19 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
     if (shownTrinket) node.querySelector(`.opt[data-key="${shownTrinket.slot}"]`)?.closest('.opt-row').classList.add('covered');
   }
   node.querySelector('[data-act=random]').addEventListener('click', () => {
-    const pick = (k) => AVATAR_OPTIONS[k][Math.floor(Math.random() * AVATAR_OPTIONS[k].length)];
-    for (const k of APPEARANCE) look[k] = pick(k);
-    if (Math.random() < 0.55) look.dyeStyle = 'none';
-    look.accColor = pick('accColor');
+    const r = (a, b) => a + Math.random() * (b - a);
+    look.skin = skinAt(r(0, SKIN_STOPS.length - 1));
+    look.hairStyle = AVATAR_OPTIONS.hairStyle[Math.floor(Math.random() * AVATAR_OPTIONS.hairStyle.length)];
+    look.hair = Math.random() < 0.7 ? hslToHex(r(15, 45), r(25, 65), r(10, 80)) : hslToHex(r(0, 360), r(40, 80), r(35, 60));
+    look.shirt = hslToHex(r(0, 360), r(35, 80), r(30, 65));
+    look.pants = hslToHex(r(190, 260), r(10, 40), r(15, 40));
+    look.accColor = hslToHex(r(0, 360), r(55, 85), r(45, 60));
+    look.dyeStyle = Math.random() < 0.6 ? 'none' : AVATAR_OPTIONS.dyeStyle[1 + Math.floor(Math.random() * 3)];
+    look.dye = hslToHex(r(0, 360), r(50, 85), r(25, 70));
+    const one = (a) => a[Math.floor(Math.random() * a.length)];
+    look.top = one(AVATAR_OPTIONS.top); look.bottom = one(AVATAR_OPTIONS.bottom); look.lashes = Math.random() < 0.5;
+    look.outer = hslToHex(r(0, 360), r(10, 60), r(15, 45)); look.belt = Math.random() < 0.7;
+    sliders.forEach((f) => f());
     render();
   });
   node.querySelector('[data-act=back]').addEventListener('click', () => (onDone ? onDone(null) : showSlots(app)));
