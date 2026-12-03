@@ -9,7 +9,7 @@ import {
   derivedStats, xpToNext, deckMastery, saveSettings, SLOT_COUNT, WEAPONS, ARMORS, activeItems, areaCaps,
 } from './state.js';
 import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, mergeItems } from './decks.js';
-import { aiGenerate, aiMode, testApiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
+import { aiGenerate, aiMode, testApiKey, testGeminiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
 import { weakSpots, pickWeighted, asSentence, isGuessedDeck, playablePoolSize } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
 
@@ -723,13 +723,24 @@ export function showSettings(app, back) {
       <h3>AI question maker</h3>
       <p class="hint ai-status">Checking…</p>
       <div class="key-section">
-      <p class="hint">Outside the Claude app (for example on GitHub Pages), the game needs your own Claude API key. It is stored on this device only and sent only to Anthropic.</p>
+      <p class="hint">Outside the Claude app (for example on GitHub Pages), the game needs an AI key to turn slides, PDFs and notes into questions. Keys are stored on this device only and sent only to that company.</p>
+      <div class="opt-row"><span>Use</span><div class="opt-vals">
+        <button class="opt word ${st.provider !== 'claude' ? 'on' : ''}" data-prov="gemini">Google Gemini · free key</button>
+        <button class="opt word ${st.provider === 'claude' ? 'on' : ''}" data-prov="claude">Claude · paid key</button>
+      </div></div>
+      <div class="prov" data-for="gemini" ${st.provider === 'claude' ? 'hidden' : ''}>
+        <label class="field">Gemini key <input type="password" placeholder="AIza..." value="${esc(st.geminiKey || '')}" data-k="geminiKey" autocomplete="off"></label>
+        <p class="hint">Free from Google, with a daily limit. If you hit it, the game waits or tells you to try tomorrow.</p>
+        <div class="row"><button class="ghost" data-act="ghelp">How do I get a free key?</button><button class="ghost" data-act="gtest">Test key</button></div>
+      </div>
+      <div class="prov" data-for="claude" ${st.provider === 'claude' ? '' : 'hidden'}>
       <label class="field">API key <input type="password" placeholder="sk-ant-..." value="${esc(st.apiKey)}" data-k="apiKey" autocomplete="off"></label>
       <label class="field">Model <select data-k="model">
         ${[['claude-sonnet-5-5', 'Claude Sonnet 5.5 (best questions)'], ['claude-haiku-5-5', 'Claude Haiku 5.5 (cheapest, fastest)'], ['claude-opus-5-5', 'Claude Opus 5.5 (most thorough)']]
           .map(([v, l]) => `<option value="${v}" ${st.model === v ? 'selected' : ''}>${l}</option>`).join('')}
       </select></label>
       <div class="row"><button class="ghost" data-act="help">How do I get a key?</button><button class="ghost" data-act="test">Test key</button></div>
+      </div>
       </div>
       <div class="row"><button data-act="back">Done</button></div>
     </div>
@@ -740,14 +751,29 @@ export function showSettings(app, back) {
       st[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? Number(inp.value) : inp.value.trim();
       saveSettings(st);
       audio.setVolumes(st.musicVol, st.sfxVol);
-      if (k === 'apiKey') aiMode(st);
+      if (k === 'apiKey' || k === 'geminiKey') { aiMode(st); paintStatus(); }
     })
   );
-  getBuiltinClaude().then((b) => {
+  node.querySelectorAll('[data-prov]').forEach((b) => b.addEventListener('click', () => {
+    st.provider = b.dataset.prov; saveSettings(st); aiMode(st); paintStatus();
+    node.querySelectorAll('[data-prov]').forEach((x) => x.classList.toggle('on', x === b));
+    node.querySelectorAll('.prov').forEach((p) => (p.hidden = p.dataset.for !== st.provider));
+  }));
+  const paintStatus = () => getBuiltinClaude().then((b) => {
+    const useGem = st.provider !== 'claude' ? st.geminiKey : !st.apiKey && st.geminiKey;
     node.querySelector('.ai-status').innerHTML = b
       ? '✅ <b>Built in.</b> You\u2019re playing inside the Claude app, so Claude writes your questions. No key needed.'
-      : st.apiKey ? '🔑 Using your API key.' : 'Not set up. Add an API key below to turn slides, PDFs and notes into questions.';
+      : useGem ? '🔑 Using your free Gemini key.' : st.apiKey ? '🔑 Using your Claude API key.' : 'Not set up. Add a free Gemini key below to turn slides, PDFs and notes into questions.';
     node.querySelector('.key-section').hidden = !!b;
+  });
+  paintStatus();
+  node.querySelector('[data-act=ghelp]').addEventListener('click', () => showGeminiHelp());
+  node.querySelector('[data-act=gtest]').addEventListener('click', async (e) => {
+    if (!st.geminiKey) return toast('Paste your key first.');
+    e.target.disabled = true; e.target.textContent = 'Testing…';
+    try { const m = await testGeminiKey(st.geminiKey); toast(`✅ Key works! Using ${m}.`, 4000); }
+    catch (err) { toast('❌ ' + err.message, 6000); }
+    e.target.disabled = false; e.target.textContent = 'Test key';
   });
   node.querySelector('[data-act=help]').addEventListener('click', () => showApiHelp());
   node.querySelector('[data-act=test]').addEventListener('click', async (e) => {
@@ -760,6 +786,18 @@ export function showSettings(app, back) {
     e.target.textContent = 'Test key';
   });
   node.querySelector('[data-act=back]').addEventListener('click', back);
+}
+
+export function showGeminiHelp() {
+  dialog(
+    '1. Go to aistudio.google.com/apikey and sign in with a Google account (you need to be 18 or older).\n' +
+      '2. Accept the terms if asked, then click Create API key.\n' +
+      '3. Copy the key (it starts with AIza) and paste it into Settings here.\n' +
+      '4. Press Test key. No card needed.\n\n' +
+      'The free tier has a daily limit; a big PDF uses a few calls. If you hit it, the game waits or tells you to try tomorrow. Google may use free-tier prompts to improve its models, so don\u2019t upload anything private.',
+    ['Got it'],
+    { speaker: 'Getting a free Gemini key' }
+  );
 }
 
 export function showApiHelp() {
@@ -788,11 +826,12 @@ async function fixDecks(app, decks, btn, done) {
       d.items = await aiRewriteDefs({
         items: d.items, settings: app.settings,
         onProgress: (p, n) => (btn.textContent = `Fixing${decks.length > 1 ? ` deck ${i + 1}/${decks.length}` : ''}${n > 1 ? ` · ${p + 1}/${n}` : ''}…`),
+        onWait: (sec) => (btn.textContent = `Free AI limit, waiting ${sec}s…`),
       });
       d.polished = true;
       d.guessed = false;
       d.items.forEach((it) => delete it.guessed);
-      d.source = `${d.source || ''} (fixed by Claude)`.trim();
+      d.source = `${d.source || ''} (fixed by AI)`.trim();
       removed += before - d.items.length;
       kept += d.items.length;
       app.persist();
@@ -814,8 +853,8 @@ export function showLibrary(app, back) {
       <h2>📚 Study decks</h2>
       <p class="hint">Enemies quiz you from all the <b>checked</b> decks together. Mastery rises as you answer cards correctly over time.</p>
       <p class="pool-size"></p>
-      <div class="fix-banner" hidden><b>⚠ Some decks were made without Claude.</b> Their cards were guessed from slide bullets, so they sit out of battles until fixed.
-        <div class="row" style="justify-content:flex-start"><button data-act="fixall">✨ Fix all with Claude</button></div></div>
+      <div class="fix-banner" hidden><b>⚠ Some decks were made without AI.</b> Their cards were guessed from slide bullets, so they sit out of battles until fixed.
+        <div class="row" style="justify-content:flex-start"><button data-act="fixall">✨ Fix all with AI</button></div></div>
       <div class="decks">${s.decks.length ? '' : '<p class="hint">No decks yet.</p>'}</div>
       <div class="row"><button class="ghost merge-btn" data-act="merge" hidden>🔗 Merge checked decks into one</button><button data-act="add">＋ Add study material</button><button class="ghost" data-act="back">Back</button></div>
     </div>
@@ -827,7 +866,7 @@ export function showLibrary(app, back) {
     const row = h(`<div class="deck-row ${guessed ? 'guessed' : ''}">
       <label class="deck-check"><input type="checkbox" ${active.has(d.id) ? 'checked' : ''}></label>
       <div class="deck-info"><b>${esc(d.name)}</b><br><small>${d.items.length} cards · ${esc(d.source || '')}</small>
-        ${guessed ? `<div class="guess-note">⚠ Made without Claude <button class="small fix-one">✨ Fix with Claude</button></div>` : ''}
+        ${guessed ? `<div class="guess-note">⚠ Made without AI <button class="small fix-one">✨ Fix with AI</button></div>` : ''}
         <div class="bar mastery"><i style="width:${m}%"></i><span>Mastery ${m}%</span></div></div>
       <div class="deck-btns"><button class="ghost small" data-act="view">View</button><button class="ghost small danger" data-act="del">✕</button></div>
     </div>`);
@@ -870,7 +909,7 @@ export function showLibrary(app, back) {
   const showPool = () => {
     const n = playablePoolSize(s);
     const el = node.querySelector('.pool-size');
-    el.innerHTML = `🎯 <b>${n}</b> card${n === 1 ? '' : 's'} in play right now.` + (n < 25 ? ` <span class="dim">A small pool means more repeats. ${guessedDecks.length ? 'Fixing your decks with Claude' : 'Adding more material'} will mix things up.</span>` : '');
+    el.innerHTML = `🎯 <b>${n}</b> card${n === 1 ? '' : 's'} in play right now.` + (n < 25 ? ` <span class="dim">A small pool means more repeats. ${guessedDecks.length ? 'Fixing your decks with AI' : 'Adding more material'} will mix things up.</span>` : '');
   };
   showPool();
   node.querySelectorAll('.deck-check input').forEach((i) => i.addEventListener('change', showPool));
@@ -893,7 +932,7 @@ function showDeck(app, deck, back) {
     <div class="panel wide">
       <h2><input class="deck-name" value="${esc(deck.name)}" maxlength="40"></h2>
       <p class="hint">${deck.items.length} cards. Tap ✕ to remove a card that came out wrong.</p>
-      <div class="row ai-on" hidden style="justify-content:flex-start"><button class="ghost" data-act="rewrite">✨ Fix with Claude</button></div>
+      <div class="row ai-on" hidden style="justify-content:flex-start"><button class="ghost" data-act="rewrite">✨ Fix with AI</button></div>
       <ul class="items">${deck.items.map((it, i) => `<li data-i="${i}"><span>${itemHtml(it)}</span><button class="ghost small danger">✕</button></li>`).join('')}</ul>
       <div class="row"><button data-act="back">Back</button></div>
     </div>
@@ -916,7 +955,7 @@ function showDeck(app, deck, back) {
     } catch (err) {
       toast('AI error: ' + err.message, 5000);
       btn.disabled = false;
-      btn.textContent = '✨ Fix with Claude';
+      btn.textContent = '✨ Fix with AI';
     }
   });
   node.querySelectorAll('.items li button').forEach((b) =>
@@ -941,16 +980,16 @@ export function showAddMaterial(app, back, initialFiles = null) {
       <div class="tabs"><button data-tab="file" class="on">Files (PowerPoint, PDF…)</button><button data-tab="paste">Quizlet / paste</button><button data-tab="notes" class="ai-on" hidden>Notes → Claude</button></div>
 
       <div class="tab" data-tab="file">
-        <p class="hint ai-on" hidden>Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. Claude reads the text, speaker notes and pictures (diagrams, charts, screenshots) and writes short exam-style questions.</p>
+        <p class="hint ai-on" hidden>Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. The AI reads the text, speaker notes and pictures (diagrams, charts, screenshots) and writes short exam-style questions.</p>
         <p class="hint ai-off">Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. Terms are pulled from lines like “Term: definition”.</p>
         <label class="filebtn">📄 Choose files<input type="file" multiple></label>
         <ul class="file-list"></ul>
         <label class="field check merge-opt" hidden><input type="checkbox" checked class="merge"> Merge into one deck (e.g. everything for one exam)</label>
         <div class="row file-actions" hidden>
           <button class="ai-off" data-act="offline">Extract terms</button>
-          <button class="ai-on" data-act="ai" hidden>✨ Make questions with Claude</button>
+          <button class="ai-on" data-act="ai" hidden>✨ Make questions with AI</button>
         </div>
-        <p class="hint ai-off small-note">For real exam questions, play inside the Claude app (Claude writes them for you), or add an API key in ⚙ Settings.</p>
+        <p class="hint ai-off small-note">For real exam questions, play inside the Claude app (Claude writes them for you), or add a free Gemini key in ⚙ Settings.</p>
       </div>
 
       <div class="tab" data-tab="paste" hidden>
@@ -959,13 +998,13 @@ export function showAddMaterial(app, back, initialFiles = null) {
         Also works: one card per line as <code>term - definition</code>, <code>term: definition</code> or CSV.</p>
         <textarea rows="7" placeholder="Phishing&#9;A deceptive message that tricks people…&#10;Firewall&#9;Filters network traffic by rules"></textarea>
         <div class="row"><button class="ghost ai-on" data-act="aipaste" hidden>✨ Turn into short questions</button><button data-act="parse">Use as flashcards</button></div>
-        <p class="hint ai-on" hidden>Long Quizlet definitions make clunky answer buttons. ✨ has Claude rewrite the set as short multiple-choice questions.</p>
+        <p class="hint ai-on" hidden>Long Quizlet definitions make clunky answer buttons. ✨ has the AI rewrite the set as short multiple-choice questions.</p>
       </div>
 
       <div class="tab" data-tab="notes" hidden>
-        <p class="hint">Paste lecture notes, a study guide or a textbook section. Claude turns it into terms and multiple-choice questions.</p>
+        <p class="hint">Paste lecture notes, a study guide or a textbook section. The AI turns it into terms and multiple-choice questions.</p>
         <textarea rows="7" class="notes" placeholder="Paste notes here…"></textarea>
-        <div class="row"><button data-act="ainotes">✨ Make questions with Claude</button></div>
+        <div class="row"><button data-act="ainotes">✨ Make questions with AI</button></div>
       </div>
 
       <div class="preview" hidden></div>
@@ -1060,7 +1099,7 @@ export function showAddMaterial(app, back, initialFiles = null) {
 
   const aiErr = (err) => {
     const msg = /Failed to fetch|NetworkError|Load failed/i.test(err.message)
-      ? "Couldn't reach Claude. Check your connection and try again."
+      ? "Couldn't reach the AI. Check your connection and try again."
       : err.message;
     toast('AI error: ' + msg, 6000);
   };
@@ -1134,8 +1173,9 @@ export function showAddMaterial(app, back, initialFiles = null) {
         return aiGenerate({
           sections, settings: st,
           onProgress: (p, parts) => say(`Writing questions… ${n > 1 ? `file ${i + 1}/${n} ` : ''}${parts > 1 ? `part ${Math.min(p + 1, parts)}/${parts}` : ''}`),
+          onWait: (sec) => say(`Free AI limit reached, waiting ${sec}s…`),
         });
-      }, ' (Claude)');
+      }, ' (AI)');
       showPreview(decks);
     })
   );
@@ -1148,16 +1188,16 @@ export function showAddMaterial(app, back, initialFiles = null) {
     const t = $('.tab[data-tab=paste] textarea').value.trim();
     if (t.length < 20) return toast('Paste your flashcards first.');
     withBusy(e.target, async (say) => {
-      const items = await aiGenerate({ sections: [{ text: `These are the student's flashcards (term and definition per line):\n${t}`, images: [] }], settings: st, onProgress: () => say('Writing questions…') });
-      showPreview([{ name: 'Quizlet set', source: 'Quizlet (Claude)', items }]);
+      const items = await aiGenerate({ sections: [{ text: `These are the student's flashcards (term and definition per line):\n${t}`, images: [] }], settings: st, onProgress: () => say('Writing questions…'), onWait: (sec) => say(`Free AI limit reached, waiting ${sec}s…`) });
+      showPreview([{ name: 'Quizlet set', source: 'Quizlet (AI)', items }]);
     });
   });
   $('[data-act=ainotes]').addEventListener('click', (e) => {
     const t = $('.notes').value.trim();
     if (t.length < 40) return toast('Paste a bit more text first.');
     withBusy(e.target, async (say) => {
-      const items = await aiGenerate({ sections: [{ text: t, images: [] }], settings: st, onProgress: () => say('Writing questions…') });
-      showPreview([{ name: 'My notes', source: 'Notes (Claude)', items }]);
+      const items = await aiGenerate({ sections: [{ text: t, images: [] }], settings: st, onProgress: () => say('Writing questions…'), onWait: (sec) => say(`Free AI limit reached, waiting ${sec}s…`) });
+      showPreview([{ name: 'My notes', source: 'Notes (AI)', items }]);
     });
   });
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { T, BLOCKING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf, TILE_MARGIN, TILE_SPACING } from '../art.js';
+import { T, BLOCKING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf, TILE_MARGIN, TILE_SPACING, drawBuilding } from '../art.js';
 import { audio } from '../audio.js';
 import { buildWorld, ZONES, GATES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H } from '../world.js';
 import { buildStaticTextures, buildPlayerTexture, buildCharTexture, dropPlayerTexture } from '../textures.js';
@@ -51,6 +51,12 @@ export default class WorldScene extends Phaser.Scene {
     const tiles = tm.addTilesetImage('tiles', 'tiles', TS, TS, TILE_MARGIN, TILE_SPACING);
     this.layer = tm.createLayer(0, tiles, 0, 0);
     this.layer.setCollision(BLOCKING);
+    // buildings are drawn as their own pictures: put grass under them (so their roof shapes don't show
+    // old tiles at the corners) but keep every cell solid
+    for (const b of BUILDINGS) for (let y = b.door[1] - 1; y <= b.door[1]; y++) for (let x = b.door[0] - 1; x <= b.door[0] + 1; x++) {
+      if (x === b.door[0] && y === b.door[1]) continue; // the door stays a door
+      this.layer.putTileAt(T.GRASS, x, y).setCollision(true, true, true, true);
+    }
     // gently animated water
     const water = [];
     this.layer.forEachTile((t) => { if (t.index === T.WATER) water.push(t); });
@@ -157,10 +163,16 @@ export default class WorldScene extends Phaser.Scene {
       this.time.delayedCall(300, () => this.openPendingFiles());
     }
 
-    // building signs
+    // each building gets its own outside (drawn over the plain roof/wall tiles that handle collisions)
     for (const b of BUILDINGS) {
-      const sign = this.add.text(b.door[0] * TS + 8, b.door[1] * TS - 9, b.sign, {
-        fontFamily: 'system-ui, sans-serif', fontSize: '7px', fontStyle: 'bold', color: '#ffffff', stroke: '#1b1b2a', strokeThickness: 2,
+      const key = `bld-${b.id}`;
+      if (!this.textures.exists(key)) this.textures.addCanvas(key, drawBuilding(b.id));
+      this.add.image((b.door[0] - 1) * TS, (b.door[1] + 1) * TS, key).setOrigin(0, 1).setDepth(1);
+    }
+    // building signs, on the plaque under each roof
+    for (const b of BUILDINGS) {
+      const sign = this.add.text(b.door[0] * TS + 8, b.door[1] * TS - 2.5, b.sign, {
+        fontFamily: 'system-ui, sans-serif', fontSize: '5px', fontStyle: 'bold', color: '#ffffff', stroke: '#1b1b2a', strokeThickness: 1.5,
       }).setOrigin(0.5).setResolution(8).setDepth(30);
       sign.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
     }

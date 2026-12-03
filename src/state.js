@@ -2,7 +2,7 @@
 import { DEFAULT_LOOK, WEARABLES } from './art.js';
 import { SAMPLE_DECK } from './sampleDeck.js';
 import { uid } from './util.js';
-import { newHome } from './home.js';
+import { newHome, migrateHome } from './home.js';
 import { hasBuff } from './items.js';
 
 export const SLOT_COUNT = 3;
@@ -35,6 +35,8 @@ function lsDel(key) {
 
 const DEFAULT_SETTINGS = {
   apiKey: '',
+  geminiKey: '',
+  provider: 'gemini',
   model: 'claude-sonnet-5-5',
   musicVol: 0.5,
   sfxVol: 0.7,
@@ -186,6 +188,7 @@ export function migrateSave(save) {
   save.look.accColor ??= '#e74c3c';
   save.vanity ??= [];
   save.home ??= newHome();
+  migrateHome(save.home);
   // Looks used to have one `accessory`; it now splits into wear slots plus a guardian accessory.
   if ('accessory' in save.look) {
     const a = save.look.accessory;
