@@ -54,8 +54,99 @@ export async function aiMode(settings) {
 
 async function aiModeInner(settings) {
   if (await getBuiltinClaude()) return 'builtin';
+  const wantClaude = settings.provider === 'claude';
+  if (wantClaude && settings.apiKey) return 'key';
+  if (settings.geminiKey) return 'gemini';
   if (settings.apiKey) return 'key';
   return null;
+}
+
+// ------------------------------------------------------------- Google Gemini (free key from AI Studio)
+
+const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
+let geminiModelCache = null;
+
+/**
+ * Google renames its models every few months, so instead of hard-coding one we ask which models this key
+ * can use and pick the newest regular "Flash" model (fast, and on the free tier).
+ */
+export async function pickGeminiModel(key, { fresh = false } = {}) {
+  if (geminiModelCache && !fresh) return geminiModelCache;
+  const res = await fetch(`${GEMINI}/models?pageSize=200&key=${encodeURIComponent(key)}`);
+  if (!res.ok) throw new Error(await geminiError(res));
+  const list = ((await res.json()).models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'));
+  const id = (m) => m.name.replace(/^models\//, '');
+  const flash = list.filter((m) => /flash/i.test(id(m)) && !/(image|tts|audio|live|embed|vision|native|computer|robotics)/i.test(id(m)));
+  const stable = flash.filter((m) => !/(preview|exp|thinking)/i.test(id(m)));
+  const pool = stable.length ? stable : flash;
+  if (!pool.length) throw new Error('This key has no Gemini Flash model available. Check the key in Google AI Studio.');
+  const ver = (m) => parseFloat((/(\d+(?:\.\d+)?)/.exec(id(m)) || [0, 0])[1]);
+  const latestAlias = pool.find((m) => /flash-latest$/i.test(id(m)));
+  pool.sort((a, b) => (/lite/i.test(id(a)) - /lite/i.test(id(b))) || ver(b) - ver(a));
+  geminiModelCache = (latestAlias || pool[0]).name;
+  return geminiModelCache;
+}
+
+async function geminiError(res) {
+  let msg = `Error ${res.status}`, raw = null;
+  try { raw = await res.json(); msg = raw?.error?.message || msg; } catch {}
+  if (res.status === 400 && /api key/i.test(msg)) return 'Google rejected the key. Copy the whole key again from aistudio.google.com/apikey.';
+  if (res.status === 403) return 'This key isn’t allowed to use the Gemini API. Create a new key in Google AI Studio.';
+  if (res.status === 429) {
+    const retry = (raw?.error?.details || []).find((d) => d.retryDelay)?.retryDelay;
+    const e = new Error('RATE');
+    e.retryMs = retry ? Math.min(65000, parseFloat(retry) * 1000 + 500) : 20000;
+    e.daily = /per.?day|daily/i.test(msg);
+    throw e;
+  }
+  return msg;
+}
+
+async function callGemini(settings, text, images, system = SYSTEM_PROMPT, onWait) {
+  const key = settings.geminiKey;
+  const parts = [];
+  for (const img of images) parts.push({ inline_data: { mime_type: img.type || 'image/jpeg', data: await blobToBase64(img) } });
+  parts.push({ text });
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts }],
+    generationConfig: { temperature: 0.4, maxOutputTokens: 8192, responseMimeType: 'application/json' },
+  });
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const model = await pickGeminiModel(key);
+    const res = await fetch(`${GEMINI}/${model}:generateContent?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    if (res.ok) {
+      const data = await res.json();
+      const cand = data.candidates?.[0];
+      if (!cand) throw new Error(data.promptFeedback?.blockReason ? `Gemini refused this part (${data.promptFeedback.blockReason}).` : 'Gemini sent back an empty answer.');
+      return (cand.content?.parts || []).map((p) => p.text || '').join('');
+    }
+    if (res.status === 404) { geminiModelCache = null; continue; } // model retired: pick again
+    try { throw new Error(await geminiError(res)); }
+    catch (e) {
+      if (e.message !== 'RATE') throw e;
+      if (e.daily) throw new Error('You’ve used today’s free Gemini questions. Try again tomorrow, or switch to a Claude key in Settings.');
+      if (attempt === 3) throw new Error('Gemini’s free limit is busy. Wait a minute and try again.');
+      onWait?.(Math.round(e.retryMs / 1000));
+      await new Promise((r) => setTimeout(r, e.retryMs)); // free tier allows only a few calls a minute
+    }
+  }
+  throw new Error('Gemini could not answer.');
+}
+
+export async function testGeminiKey(key) {
+  geminiModelCache = null;
+  const model = await pickGeminiModel(key, { fresh: true });
+  const out = await callGemini({ geminiKey: key }, 'Reply with {"ok":true}', [], 'You reply with JSON only.');
+  if (!/ok/i.test(out)) throw new Error('Gemini answered oddly. Try again.');
+  return model.replace(/^models\//, '');
+}
+
+/** One call to whichever AI is set up. */
+async function callAI(mode, sample, settings, text, images, system, onWait) {
+  if (mode === 'builtin') return callBuiltin(sample, text, images, system);
+  if (mode === 'gemini') return callGemini(settings, text, images, system, onWait);
+  return callWithKey(settings, text, images, system);
 }
 
 async function blobToBase64(blob) {
@@ -144,7 +235,7 @@ function batch(sections, maxChars = 18000, maxImages = 6) {
  * Turns study material into deck items.
  * sections: [{ text, images?: Blob[] }]  (one per slide/page, or one for pasted notes)
  */
-export async function aiGenerate({ sections, settings, onProgress }) {
+export async function aiGenerate({ sections, settings, onProgress, onWait }) {
   const mode = await aiMode(settings);
   if (!mode) throw new Error('NO_AI');
   const sample = mode === 'builtin' ? await getBuiltinClaude() : null;
@@ -156,7 +247,7 @@ export async function aiGenerate({ sections, settings, onProgress }) {
     const g = groups[i];
     const note = g.images.length ? `\n\n(${g.images.length} image${g.images.length > 1 ? 's' : ''} from these slides/pages are attached, in order.)` : '';
     const prompt = `Study material (part ${i + 1} of ${groups.length}):\n\n${g.text}${note}`;
-    const reply = mode === 'builtin' ? await callBuiltin(sample, prompt, g.images) : await callWithKey(settings, prompt, g.images);
+    const reply = await callAI(mode, sample, settings, prompt, g.images, SYSTEM_PROMPT, onWait);
     const json = parseJsonLoose(reply);
     for (const p of json.pairs || []) {
       const term = String(p?.term || '').trim(), def = String(p?.def || '').trim();
@@ -186,7 +277,7 @@ Keep the meaning the course gave it; use the term and the old definition as cont
 Return ONLY JSON: {"cards": [ {"term":"...","def":"..."}, null, ... ]} with exactly one entry per input card, in the same order.`;
 
 /** Repairs guessed cards with Claude: fixes terms and definitions, drops junk. Returns the new item list. */
-export async function aiRewriteDefs({ items, settings, onProgress }) {
+export async function aiRewriteDefs({ items, settings, onProgress, onWait }) {
   const mode = await aiMode(settings);
   if (!mode) throw new Error('NO_AI');
   const sample = mode === 'builtin' ? await getBuiltinClaude() : null;
@@ -198,7 +289,7 @@ export async function aiRewriteDefs({ items, settings, onProgress }) {
     onProgress?.(i / size, Math.ceil(pairs.length / size));
     const chunk = pairs.slice(i, i + size);
     const text = JSON.stringify(chunk.map((p) => ({ term: p.term, def: p.def })));
-    const reply = mode === 'builtin' ? await callBuiltin(sample, text, [], REWRITE_PROMPT) : await callWithKey(settings, text, [], REWRITE_PROMPT);
+    const reply = await callAI(mode, sample, settings, text, [], REWRITE_PROMPT, onWait);
     const json = parseJsonLoose(reply);
     const cards = json.cards || (json.defs || []).map((d) => (d === null ? null : { def: d }));
     chunk.forEach((p, k) => {

@@ -1344,3 +1344,84 @@ export function drawHeroSheet(look, weaponTier = 0) {
   for (let f = 0; f < HERO_FRAMES; f++) ctx.drawImage(drawHeroFrame(look, f, weaponTier), f * HERO_W, 0);
   return c;
 }
+
+// ------------------------------------------------------------------ town buildings
+/**
+ * Outside of a town building: 3 tiles wide, 2 tall (roof row + wall row with the door in the middle),
+ * plus up to 12px drawn above for chimneys, domes and flags. Each one looks like what it is.
+ * A plaque under the roof leaves room for the name sign.
+ */
+export const BUILDING_EXTRA = 12;
+export function drawBuilding(id) {
+  const E = BUILDING_EXTRA, W = 48, H = 32 + E;
+  const [c, ctx] = makeCanvas(W, H);
+  const P = pen(ctx, 0, E); // y=0 is the top of the roof row
+  const r = (x, y, w, h, col) => P.px(x, y, col, w, h);
+  const brick = (x0, y0, w, h, a, b) => { for (let y = y0; y < y0 + h; y += 3) { r(x0, y, w, 1, b); for (let x = x0 + ((y / 3) % 2 ? 0 : 3); x < x0 + w; x += 6) r(x, y, 1, 3, b); } };
+  const win = (x, y, glass = '#74b9ff', frame = '#f5f6fa') => { r(x, y, 8, 8, frame); r(x + 1, y + 1, 6, 6, glass); r(x + 1, y + 1, 3, 2, shade(glass, 0.35)); r(x + 4, y + 1, 1, 6, frame); };
+  const door = (col, frame = '#3b2a20') => { r(19, 20, 10, 12, frame); r(20, 21, 8, 11, col); r(20, 21, 8, 1, shade(col, 0.25)); r(26, 26, 1, 1, '#f1c40f'); };
+  const plaque = (col) => { r(9, 11, 30, 7, shade(col, -0.35)); r(10, 12, 28, 5, col); };
+  switch (id) {
+    case 'clinic': {
+      r(0, 16, 48, 16, '#f5f6fa'); r(0, 29, 48, 3, '#dfe6e9'); r(0, 16, 48, 1, '#b2bec3');
+      P.poly([[-1, 15], [6, 1], [42, 1], [49, 15], [49, 17], [-1, 17]], '#e8ecef'); P.poly([[6, 1], [42, 1], [43, 3], [5, 3]], '#ffffff');
+      r(-1, 15, 50, 2, '#e74c3c'); // red trim
+      r(21, -6, 6, 16, '#e74c3c'); r(16, -1, 16, 6, '#e74c3c'); r(22, -5, 4, 14, '#ff7675'); // big red cross
+      win(4, 19, '#a8e6ff'); win(36, 19, '#a8e6ff'); r(4, 19, 8, 2, '#e74c3c'); r(36, 19, 8, 2, '#e74c3c');
+      door('#81ecec', '#2d3436'); r(23, 22, 2, 6, '#ffffff'); r(21, 24, 6, 2, '#ffffff');
+      plaque('#e74c3c');
+      break;
+    }
+    case 'shop': {
+      r(0, 16, 48, 16, '#f6e3b4'); brick(0, 17, 48, 15, 0, '#e1c88a');
+      P.poly([[-1, 15], [5, 1], [43, 1], [49, 15], [49, 17], [-1, 17]], '#d35400'); for (let x = 4; x < 46; x += 5) r(x, 3, 1, 12, '#a04000');
+      // striped awning over the window and door
+      for (let i = 0; i < 12; i++) { r(i * 4, 16, 4, 5, i % 2 ? '#f5f6fa' : '#e74c3c'); P.ell(i * 4 + 2, 21, 2, 1.3, i % 2 ? '#f5f6fa' : '#e74c3c'); }
+      // display window with potions and a sword
+      r(2, 22, 15, 9, '#5d4037'); r(3, 23, 13, 7, '#b3e5fc');
+      r(4, 26, 2, 4, '#e74c3c'); r(4, 25, 2, 1, '#bdc3c7'); r(7, 25, 2, 5, '#3498db'); r(7, 24, 2, 1, '#bdc3c7'); r(10, 27, 2, 3, '#2ecc71'); r(13, 24, 1, 6, '#ecf0f1'); r(12, 28, 3, 1, '#8d6e63');
+      win(34, 22, '#b3e5fc', '#5d4037');
+      door('#8d6e63'); r(38, -8, 1, 10, '#5d4037'); P.ell(38, -9, 4, 4, '#f1c40f'); P.ell(38, -9, 2, 2, '#d4ac0d'); // hanging coin sign
+      plaque('#a04000');
+      break;
+    }
+    case 'library': {
+      r(0, 16, 48, 16, '#bfc6cc'); brick(0, 16, 48, 16, 0, '#9aa4ab');
+      P.poly([[-1, 15], [8, 2], [40, 2], [49, 15], [49, 17], [-1, 17]], '#2c3e7a'); for (let y = 4; y < 15; y += 3) r(4, y, 40, 1, '#22306a');
+      P.ell(24, 2, 9, 9, '#2c3e7a', (x, y) => y < 2); P.ell(24, 2, 6, 6, '#3d56a6', (x, y) => y < 1); r(23, -9, 2, 3, '#f1c40f'); // dome + finial
+      // columns either side of the door
+      for (const x of [14, 31]) { r(x, 17, 3, 15, '#ecf0f1'); r(x - 1, 17, 5, 2, '#dfe6e9'); r(x - 1, 30, 5, 2, '#dfe6e9'); r(x + 2, 19, 1, 11, '#b2bec3'); }
+      // arched windows full of books
+      for (const x of [2, 37]) { r(x, 20, 9, 10, '#5d4037'); P.ell(x + 4.5, 20, 4.5, 3, '#5d4037'); r(x + 1, 21, 7, 8, '#3b2a20'); ['#c0392b', '#2980b9', '#27ae60', '#f39c12', '#8e44ad', '#16a085', '#d35400'].forEach((b, i) => r(x + 1 + i, 23 + (i % 2), 1, 5 - (i % 2), b)); }
+      door('#2c3e50', '#1b1b2a');
+      plaque('#2c3e7a');
+      break;
+    }
+    case 'hall': {
+      r(0, 16, 48, 16, '#c08a55'); for (let x = 0; x < 48; x += 4) r(x, 16, 1, 16, '#9c6b3c'); r(0, 16, 48, 2, '#6d4c41');
+      // sweeping dojo roof with upturned corners
+      P.poly([[-3, 13], [3, 3], [45, 3], [51, 13], [51, 16], [48, 17], [0, 17], [-3, 16]], '#8e2c2c'); P.poly([[-4, 11], [-1, 13], [-3, 16]], '#8e2c2c'); P.poly([[52, 11], [49, 13], [51, 16]], '#8e2c2c');
+      for (let x = 2; x < 47; x += 3) r(x, 5, 1, 9, '#6e1f1f'); r(1, 2, 46, 2, '#5d1a1a'); r(-3, 15, 54, 2, '#5d1a1a');
+      r(22, -9, 1, 11, '#5d4037'); P.poly([[23, -9], [31, -7], [23, -4]], '#f1c40f'); // pennant flag
+      // paper screen doors and a banner with crossed swords
+      r(17, 19, 14, 13, '#3b2a20'); r(18, 20, 6, 12, '#fdf6e3'); r(24, 20, 6, 12, '#fdf6e3'); r(18, 25, 12, 1, '#3b2a20'); r(23, 20, 2, 12, '#3b2a20');
+      for (const x of [3, 36]) { r(x, 19, 9, 11, '#2d3436'); r(x + 1, 20, 7, 9, '#e74c3c'); P.line(x + 2, 21, x + 6, 27, '#ecf0f1'); P.line(x + 6, 21, x + 2, 27, '#ecf0f1'); }
+      plaque('#5d1a1a');
+      break;
+    }
+    case 'home': {
+      r(0, 16, 48, 16, '#fbeee0'); r(0, 16, 2, 16, '#a1887f'); r(46, 16, 2, 16, '#a1887f'); r(0, 22, 48, 1, '#d7c4b0');
+      r(34, -8, 7, 12, '#8d6e63'); r(33, -9, 9, 2, '#6d4c41'); P.ell(37, -11, 2, 1.5, '#dfe6e9'); P.ell(39, -13, 1.5, 1.2, '#ecf0f1'); // chimney + a puff of smoke
+      P.poly([[-1, 15], [6, 1], [42, 1], [49, 15], [49, 17], [-1, 17]], '#3867d6');
+      for (let y = 3; y < 15; y += 3) for (let x = 4 + ((y / 3) % 2) * 2; x < 46; x += 4) r(x, y, 3, 1, '#2d5bc0');
+      r(-1, 15, 50, 2, '#2c4a9e');
+      win(5, 19, '#ffe082', '#ffffff'); win(35, 19, '#ffe082', '#ffffff'); // warm lights on inside
+      for (const x of [4, 34]) { r(x, 27, 10, 3, '#8d6e63'); for (let i = 0; i < 5; i++) r(x + 1 + i * 2, 26, 1, 1, ['#e84393', '#f1c40f', '#e74c3c', '#ff9ff3', '#f39c12'][i]); r(x + 1, 27, 8, 1, '#27ae60'); }
+      door('#c0392b'); r(23, 23, 2, 2, '#f1c40f');
+      plaque('#2c4a9e');
+      break;
+    }
+  }
+  outline(c);
+  return c;
+}

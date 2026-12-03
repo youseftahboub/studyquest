@@ -3,7 +3,7 @@
 import { makeCanvas, outline, pen } from './art.js';
 import { shade, uid } from './util.js';
 
-export const ROOM_W = 12, ROOM_H = 10, WALL_ROWS = 2;
+export const ROOM_W = 12, ROOM_H = 11, WALL_ROWS = 3; // 3 wall rows so wall pieces can hang centred
 export const DOOR_COLS = [5, 6]; // the doorway in the bottom wall
 
 /**
@@ -35,16 +35,24 @@ export const FLOOR_STYLES = ['wood', 'tiles', 'carpet'];
 
 export function newHome() {
   return {
-    wallStyle: 'stripes', wall: '#e3d5b8', floorStyle: 'wood', floor: '#a8744f',
+    wallStyle: 'stripes', wall: '#e3d5b8', floorStyle: 'wood', floor: '#a8744f', wallRows: 3,
     owned: { bed: 1, desk: 1, chair: 1, lamp: 1, rug: 1 },
     items: [
-      { id: uid(), kind: 'bed', x: 1, y: 2 },
-      { id: uid(), kind: 'desk', x: 8, y: 2 },
-      { id: uid(), kind: 'chair', x: 8, y: 3 },
-      { id: uid(), kind: 'lamp', x: 10, y: 2 },
-      { id: uid(), kind: 'rug', x: 4, y: 5 },
+      { id: uid(), kind: 'bed', x: 1, y: 3 },
+      { id: uid(), kind: 'desk', x: 8, y: 3 },
+      { id: uid(), kind: 'chair', x: 8, y: 4 },
+      { id: uid(), kind: 'lamp', x: 10, y: 3 },
+      { id: uid(), kind: 'rug', x: 4, y: 6 },
     ],
   };
+}
+
+/** Houses saved before the walls got taller: move floor furniture down a row so nothing sits in the wall. */
+export function migrateHome(home) {
+  if (home.wallRows === 3) return home;
+  for (const it of home.items) if (FURNITURE[it.kind]?.layer !== 'wall') it.y += 1;
+  home.wallRows = 3;
+  return home;
 }
 
 /** How many of a kind you own, counting trophies earned from guardians. */
@@ -73,7 +81,12 @@ export function canPlace(home, item, x, y) {
 /** First free spot, searching outward from the middle of the room. */
 export function freeSpot(home, kind) {
   const f = FURNITURE[kind], probe = { id: '_', kind };
-  const cx = Math.floor((ROOM_W - f.w) / 2), cy = f.layer === 'wall' ? 0 : 5;
+  const cx = Math.floor((ROOM_W - f.w) / 2), cy = f.layer === 'wall' ? 1 : 6;
+  if (f.layer === 'wall') {
+    // wall pieces: anywhere along the middle row first (so they hang centred), then the rows above and below
+    for (const y of [1, 0, 2]) for (let d = 0; d < ROOM_W; d++) for (const x of [cx - d, cx + d]) if (canPlace(home, probe, x, y)) return [x, y];
+    return null;
+  }
   for (let r = 0; r < 14; r++)
     for (let dy = -r; dy <= r; dy++)
       for (let dx = -r; dx <= r; dx++) {
