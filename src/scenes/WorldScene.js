@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { T, BLOCKING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf } from '../art.js';
+import { T, BLOCKING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf, TILE_MARGIN, TILE_SPACING } from '../art.js';
 import { audio } from '../audio.js';
 import { buildWorld, ZONES, GATES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H } from '../world.js';
 import { buildStaticTextures, buildPlayerTexture, buildCharTexture, dropPlayerTexture } from '../textures.js';
@@ -48,7 +48,7 @@ export default class WorldScene extends Phaser.Scene {
     const { map, reachable } = buildWorld();
     this.reachable = reachable;
     const tm = this.make.tilemap({ data: map, tileWidth: TS, tileHeight: TS });
-    const tiles = tm.addTilesetImage('tiles', 'tiles', TS, TS, 0, 0);
+    const tiles = tm.addTilesetImage('tiles', 'tiles', TS, TS, TILE_MARGIN, TILE_SPACING);
     this.layer = tm.createLayer(0, tiles, 0, 0);
     this.layer.setCollision(BLOCKING);
     // gently animated water
@@ -117,7 +117,12 @@ export default class WorldScene extends Phaser.Scene {
       this.baseZoom = Math.max(2, Math.round(Math.min(width, height) / 210));
       if (!this.busy) this.cameras.main.setZoom(this.baseZoom);
     };
+    // The scene object is reused after Save & quit, so flags from last session (e.g. the menu being open)
+    // can linger: clear them, and always apply the starting zoom.
+    this.busy = false;
+    this.interactTarget = null; this.pendingRef = null; this.zoneId = undefined; this.doorAt = 0; this.talkAt = 0; this.gateMsgAt = 0; this.zoneCheckAt = 0;
     fitZoom();
+    this.cameras.main.setZoom(this.baseZoom).setRotation(0);
     this.scale.on('resize', fitZoom);
     this.events.once('shutdown', () => this.scale.off('resize', fitZoom));
 

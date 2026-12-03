@@ -33,23 +33,104 @@ function outline(canvas, color = OUTLINE) {
 
 export const AVATAR_OPTIONS = {
   skin: ['#ffdbb5', '#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5c3a21'],
-  hairStyle: ['short', 'long', 'spiky', 'ponytail', 'buzz', 'cap'],
-  hair: ['#2b1d14', '#5a3825', '#a0522d', '#e6be62', '#d9d9d9', '#c0392b', '#2e86de', '#8e44ad'],
+  hairStyle: ['short', 'messy', 'spiky', 'long', 'ponytail', 'buzz', 'cap'],
+  hair: ['#2b1d14', '#5a3825', '#a0522d', '#e6be62', '#f3d9a4', '#d9d9d9', '#c0392b', '#2e86de', '#8e44ad'],
+  dyeStyle: ['none', 'streak', 'tips', 'under'],
+  dye: ['#2d3436', '#5a3825', '#f3d9a4', '#ecf0f1', '#e74c3c', '#e84393', '#f39c12', '#2ecc71', '#2e86de', '#8e44ad'],
   shirt: ['#3867d6', '#eb3b5a', '#20bf6b', '#f7b731', '#8854d0', '#0fb9b1', '#fa8231', '#4b6584', '#f5f6fa', '#2d3436'],
   pants: ['#2d3436', '#4b6584', '#795548', '#2c3e50', '#6d214f', '#218c74'],
-  accessory: ['none', 'glasses', 'headband', 'scarf'],
   accColor: ['#e74c3c', '#e84393', '#f39c12', '#f1c40f', '#2ecc71', '#1abc9c', '#3498db', '#9b59b6', '#ecf0f1', '#2d3436'],
 };
+export const DYE_LABELS = { none: 'none', streak: 'streak', tips: 'tips', under: 'underside' };
+
+/**
+ * Things you can wear. Each sits in one slot. price 0 = free from the start; trinket = forged guardian accessory
+ * (its buff lives in items.js). tint = coloured with your accent colour.
+ */
+export const WEAR_SLOTS = ['head', 'face', 'neck', 'back'];
+export const SLOT_LABELS = { head: 'Head', face: 'Face', neck: 'Neck', back: 'Back' };
+export const WEARABLES = {
+  headband: { slot: 'head', name: 'Headband', price: 0, tint: true },
+  beanie: { slot: 'head', name: 'Beanie', price: 60, tint: true, hat: true },
+  bow: { slot: 'head', name: 'Hair bow', price: 40, tint: true },
+  flower: { slot: 'head', name: 'Flower clip', price: 30, tint: true },
+  catears: { slot: 'head', name: 'Cat ears', price: 80 },
+  headphones: { slot: 'head', name: 'Headphones', price: 90, tint: true },
+  wizard: { slot: 'head', name: 'Wizard hat', price: 160, tint: true, hat: true },
+  glasses: { slot: 'face', name: 'Round glasses', price: 0 },
+  halfrim: { slot: 'face', name: 'Half-rim glasses', price: 45, tint: true },
+  shades: { slot: 'face', name: 'Sunglasses', price: 50 },
+  scarf: { slot: 'neck', name: 'Scarf', price: 0, tint: true },
+  bowtie: { slot: 'neck', name: 'Bow tie', price: 35, tint: true },
+  tie: { slot: 'neck', name: 'Necktie', price: 35, tint: true },
+  chain: { slot: 'neck', name: 'Silver chain', price: 70 },
+  backpack: { slot: 'back', name: 'Backpack', price: 75, tint: true },
+  crown: { slot: 'head', name: 'Royal Jelly Crown', trinket: true },
+  laurel: { slot: 'head', name: 'Scholar’s Laurel', trinket: true },
+  amulet: { slot: 'neck', name: 'Sun Amulet', trinket: true, tint: true },
+  cape: { slot: 'back', name: 'Mossweave Cape', trinket: true, tint: true },
+};
+export const FREE_WEARABLES = Object.keys(WEARABLES).filter((k) => WEARABLES[k].price === 0);
+
+/** What is actually drawn in each slot: chosen items, with a shown guardian accessory taking its slot. */
+export function wornItems(look) {
+  const w = {};
+  for (const s of WEAR_SLOTS) w[s] = look[s] && look[s] !== 'none' ? look[s] : null;
+  // older looks kept a single `accessory`
+  const legacy = look.accessory && look.accessory !== 'none' ? look.accessory : null;
+  if (legacy && WEARABLES[legacy] && !WEARABLES[legacy].trinket && !WEAR_SLOTS.some((s) => look[s])) w[WEARABLES[legacy].slot] = legacy;
+  const t = look.trinket && look.trinket !== 'none' ? look.trinket : legacy && WEARABLES[legacy]?.trinket ? legacy : null;
+  if (t && WEARABLES[t] && look.showTrinket !== false) w[WEARABLES[t].slot] = t;
+  return w;
+}
 
 export const DEFAULT_LOOK = {
   skin: AVATAR_OPTIONS.skin[1],
   hairStyle: 'short',
   hair: AVATAR_OPTIONS.hair[0],
+  dyeStyle: 'none',
+  dye: '#2d3436',
   shirt: AVATAR_OPTIONS.shirt[0],
   pants: AVATAR_OPTIONS.pants[0],
-  accessory: 'none',
+  head: 'none', face: 'none', neck: 'none', back: 'none',
   accColor: '#e74c3c',
+  trinket: 'none',
+  showTrinket: true,
 };
+
+/**
+ * Recolours part of a hair layer with the dye colour. `pal` is [base, shadow, highlight] as drawn;
+ * cfg.streak(x,y) picks streak pixels, cfg.tips how many pixels at the end of each strand, cfg.under the row
+ * below which the underside shows, cfg.spike the row above which spike tips count as tips.
+ */
+function applyDye(layer, look, pal, shades, cfg) {
+  const style = look.dyeStyle;
+  if (!style || style === 'none' || !look.dye || look.dye === look.hair) return;
+  const ctx = layer.getContext('2d'), { width: w, height: h } = layer;
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const from = pal.map(rgb), to = [look.dye, shade(look.dye, shades[0]), shade(look.dye, shades[1])].map(rgb);
+  const which = (i) => from.findIndex((c) => d[i + 3] && d[i] === c[0] && d[i + 1] === c[1] && d[i + 2] === c[2]);
+  const hairAt = (x, y) => which((y * w + x) * 4) >= 0;
+  const pick = [];
+  for (let x = 0; x < w; x++) {
+    const ys = [];
+    for (let y = 0; y < h; y++) if (hairAt(x, y)) ys.push(y);
+    if (!ys.length) continue;
+    for (const y of ys) {
+      let on = false;
+      if (style === 'streak') on = cfg.streak(x, y);
+      else if (style === 'under') on = y >= cfg.under;
+      else if (style === 'tips') {
+        const bottom = ys[ys.length - 1], top = ys[0];
+        on = y > bottom - cfg.tips || (top < cfg.spike && y < top + Math.max(1, cfg.tips - 1));
+      }
+      if (on) pick.push((y * w + x) * 4);
+    }
+  }
+  for (const i of pick) { const k = which(i); if (k >= 0) [d[i], d[i + 1], d[i + 2]] = to[k]; }
+  ctx.putImageData(img, 0, 0);
+}
 
 // Characters are 16x24. Each direction has CHAR_FRAMES frames:
 //   0 idle, 1 idle breathing (upper body 1px lower), 2-5 walk cycle, 6 blink.
@@ -166,9 +247,10 @@ function drawCharFrame(look, dir, frame) {
     p(7, hy + 7, skinSh); // ear
   }
 
-  // ---------------------------------------------------------------- hair
+  // ---------------------------------------------------------------- hair (own layer, so it can be dyed)
   const hs = look.hairStyle;
-  const H = (x, y, w = 1, h = 1, col = hair) => p(x, hy + y, col, w, h);
+  const [hl, hctx] = makeCanvas(CHAR_W, CHAR_H);
+  const H = (x, y, w = 1, h = 1, col = hair) => { hctx.fillStyle = col; hctx.fillRect(x, hy + y, w, h); };
   if (hs === 'cap') {
     if (view === 'front') { H(4, 1, 8, 3, capCol); H(5, 1, 3, 1, shade(capCol, 0.2)); H(3, 4, 10, 1, capSh); H(4, 5, 1, 2); H(11, 5, 1, 2, hairSh); }
     else if (view === 'back') { H(4, 1, 8, 4, capCol); H(4, 4, 8, 1, capSh); H(4, 5, 8, 4); H(4, 8, 8, 1, hairSh); }
@@ -178,7 +260,7 @@ function drawCharFrame(look, dir, frame) {
     else if (view === 'back') { H(5, 2, 6, 1); H(4, 3, 8, 5); H(4, 7, 8, 1, hairSh); }
     else { H(6, 2, 5, 1); H(5, 3, 7, 1); H(5, 4, 2, 3); }
   } else {
-    // shared base for short / long / spiky / ponytail
+    // shared base for short / messy / long / spiky / ponytail
     if (view === 'front') {
       H(5, 1, 6, 1); H(4, 2, 8, 2); H(4, 4, 1, 2); H(11, 4, 1, 2, hairSh); H(5, 4, 3, 1); H(10, 4, 1, 1, hairSh);
       H(5, 2, 3, 1, hairHi); H(11, 2, 1, 2, hairSh);
@@ -186,6 +268,12 @@ function drawCharFrame(look, dir, frame) {
       H(5, 1, 6, 1); H(4, 2, 8, 8); H(5, 2, 3, 1, hairHi); H(4, 9, 8, 1, hairSh); H(11, 3, 1, 6, hairSh);
     } else {
       H(6, 1, 5, 1); H(5, 2, 7, 2); H(5, 4, 3, 4); H(5, 7, 2, 1, hairSh); H(11, 4, 1, 1); H(7, 2, 3, 1, hairHi);
+    }
+    if (hs === 'messy') {
+      // tufts sticking out every which way, a cowlick, and uneven strands over the brow
+      if (view === 'front') { H(3, 2, 1, 2); H(12, 3, 1, 2, hairSh); H(5, 0, 1, 1); H(8, 0, 1, 1); H(10, 0, 1, 2); H(7, 4, 1, 2); H(9, 4, 1, 1); H(4, 6, 1, 1, hairSh); H(11, 6, 1, 1, hairSh); }
+      else if (view === 'back') { H(3, 3, 1, 2); H(12, 2, 1, 2, hairSh); H(5, 0, 1, 1); H(8, 0, 1, 1); H(10, 0, 1, 1); H(5, 10, 1, 1); H(8, 10, 1, 1, hairSh); H(10, 10, 1, 1, hairSh); }
+      else { H(4, 2, 1, 2); H(6, 0, 1, 1); H(9, 0, 1, 1); H(12, 2, 1, 2); H(11, 5, 1, 1); H(4, 6, 1, 2, hairSh); H(8, 4, 1, 1); }
     }
     if (hs === 'long') {
       if (view === 'front') { H(3, 4, 1, 9, hairSh); H(4, 6, 1, 7); H(12, 4, 1, 9, hairSh); H(11, 6, 1, 7, hairSh); }
@@ -203,11 +291,31 @@ function drawCharFrame(look, dir, frame) {
       else { H(3, 4, 2, 6); H(3, 9, 2, 1, hairSh); H(5, 4, 1, 1, '#e74c3c'); }
     }
   }
+  const worn = wornItems(look);
+  applyDye(hl, look, [hair, hairSh, hairHi], [-0.28, 0.3], {
+    streak: (x, y) => { const k = x + (y - hy) * 0.35; return view === 'back' ? k >= 6 && k < 8 : view === 'side' ? k >= 9.5 && k < 11.5 : k >= 7.5 && k < 9.5; },
+    tips: 2, spike: hy + 1, under: hy + 5,
+  });
+  if (WEARABLES[worn.head]?.hat) hctx.clearRect(0, 0, CHAR_W, hy + 3); // hats sit over the top of the hair
+  ctx.drawImage(hl, 0, 0);
 
-  // ---------------------------------------------------------------- accessories
-  const acc = look.accessory;
-  if (acc === 'glasses') {
-    // small light lenses with the eye showing, joined by a bridge
+  // ---------------------------------------------------------------- things you wear
+  const c1 = look.accColor || '#e74c3c', c2 = shade(c1, -0.28), c3 = shade(c1, 0.3);
+  const gold = '#f1c40f', goldSh = '#c79a00', silver = '#dfe6e9';
+  const back = worn.back, head = worn.head, face = worn.face, neck = worn.neck;
+  // back items (cape / backpack)
+  if (back === 'cape') {
+    const k1 = look.accColor || '#8e44ad', k2 = shade(k1, -0.3);
+    if (view === 'front') { p(2, U(12), k2, 1, 9); p(13, U(12), k2, 1, 9); p(6, U(12), gold); p(9, U(12), gold); }
+    else if (view === 'back') { p(4, U(12), k1, 8, 9); p(4, U(12), k2, 1, 9); p(11, U(12), k2, 1, 9); p(4, U(20), k2, 8, 1); }
+    else { p(3, U(12), k1, 2, 9); p(3, U(20), k2, 2, 1); }
+  } else if (back === 'backpack') {
+    if (view === 'front') { p(5, U(12), c2, 1, 4); p(10, U(12), c2, 1, 4); }
+    else if (view === 'back') { p(4, U(12), c1, 8, 6); p(4, U(12), c2, 8, 2); p(7, U(14), gold, 2, 1); p(4, U(17), c2, 8, 1); }
+    else { p(2, U(12), c1, 3, 6); p(2, U(12), c2, 3, 1); p(6, U(12), c2, 1, 4); }
+  }
+  // face
+  if (face === 'glasses') {
     const lens = '#dcefff', rim = '#5b6b7a';
     if (view === 'front') {
       p(5, hy + 6, lens, 2, 2); p(9, hy + 6, lens, 2, 2); p(7, hy + 6, rim, 2, 1);
@@ -216,30 +324,69 @@ function drawCharFrame(look, dir, frame) {
       p(10, hy + 6, lens, 2, 2); p(7, hy + 6, rim, 3, 1);
       if (!blink) p(10, hy + 6, eye, 1, 2); else p(10, hy + 7, eye);
     }
-  } else if (acc === 'headband') {
-    const red = look.accColor || '#e74c3c';
-    if (view === 'front') p(4, hy + 4, red, 8, 1);
-    else if (view === 'back') { p(4, hy + 4, red, 8, 1); p(10, hy + 5, red, 2, 2); }
-    else { p(5, hy + 4, red, 7, 1); p(4, hy + 5, red, 1, 2); }
-  } else if (acc === 'scarf') {
-    const pink = look.accColor || '#e84393', pinkSh = shade(pink, -0.25);
-    if (view === 'front') { p(5, U(12), pink, 6, 1); p(9, U(13), pinkSh, 1, 3); }
-    else if (view === 'back') p(4, U(12), pink, 8, 1);
-    else { p(6, U(12), pink, 5, 1); p(5, U(13), pinkSh, 1, 3); }
-  } else if (acc === 'crown') {
-    const g = '#f1c40f', gs = '#c79a00';
-    if (side) { p(6, hy + 1, g, 5, 1); p(6, hy, g); p(8, hy, g); p(10, hy, g); p(8, hy + 1, '#e74c3c'); }
-    else { p(5, hy + 1, g, 6, 1); p(5, hy, g); p(7, hy, g, 2, 1); p(10, hy, g); p(10, hy + 1, gs); if (view === 'front') p(7, hy + 1, '#e74c3c', 2, 1); }
-  } else if (acc === 'cape') {
-    const c1 = look.accColor || '#8e44ad', c2 = shade(c1, -0.3);
-    if (view === 'front') { p(2, U(12), c2, 1, 9); p(13, U(12), c2, 1, 9); p(6, U(12), '#f1c40f', 1, 1); p(9, U(12), '#f1c40f', 1, 1); }
-    else if (view === 'back') { p(4, U(12), c1, 8, 9); p(4, U(12), c2, 1, 9); p(11, U(12), c2, 1, 9); p(4, U(20), c2, 8, 1); }
-    else { p(3, U(12), c1, 2, 9); p(3, U(20), c2, 2, 1); }
-  } else if (acc === 'amulet') {
-    const g = '#f1c40f', gem = look.accColor || '#3498db';
-    if (view === 'front') { p(6, U(13), g); p(9, U(13), g); p(7, U(14), gem, 2, 2); p(7, U(14), shade(gem, 0.4)); }
+  } else if (face === 'halfrim') {
+    if (view === 'front') { p(5, hy + 5, c1, 2, 1); p(9, hy + 5, c1, 2, 1); p(7, hy + 6, c2, 2, 1); p(4, hy + 5, c2); p(11, hy + 5, c2); }
+    else if (side) { p(10, hy + 5, c1, 2, 1); p(7, hy + 5, c2, 3, 1); p(11, hy + 6, c2); }
+  } else if (face === 'shades') {
+    const dk = '#1e272e';
+    if (view === 'front') { p(5, hy + 6, dk, 2, 2); p(9, hy + 6, dk, 2, 2); p(7, hy + 6, dk, 2, 1); p(5, hy + 6, '#636e72'); p(9, hy + 6, '#636e72'); }
+    else if (side) { p(10, hy + 6, dk, 2, 2); p(7, hy + 6, dk, 3, 1); p(11, hy + 6, '#636e72'); }
+  }
+  // neck
+  if (neck === 'scarf') {
+    if (view === 'front') { p(5, U(12), c1, 6, 1); p(9, U(13), c2, 1, 3); }
+    else if (view === 'back') p(4, U(12), c1, 8, 1);
+    else { p(6, U(12), c1, 5, 1); p(5, U(13), c2, 1, 3); }
+  } else if (neck === 'bowtie') {
+    if (view === 'front') { p(6, U(12), c1, 1, 2); p(9, U(12), c1, 1, 2); p(7, U(12), c2, 2, 1); }
+    else if (side) { p(10, U(12), c1, 1, 2); }
+  } else if (neck === 'tie') {
+    if (view === 'front') { p(7, U(12), c2, 2, 1); p(7, U(13), c1, 2, 3); p(8, U(13), c2, 1, 3); }
+    else if (side) { p(10, U(12), c1, 1, 3); }
+  } else if (neck === 'chain') {
+    if (view === 'front') { p(6, U(12), silver); p(9, U(12), silver); p(7, U(13), silver, 2, 1); p(7, U(14), '#74b9ff', 2, 1); }
+    else if (side) { p(9, U(13), silver); p(10, U(12), silver); }
+    else p(5, U(12), silver, 6, 1);
+  } else if (neck === 'amulet') {
+    const gem = look.accColor || '#3498db';
+    if (view === 'front') { p(6, U(13), gold); p(9, U(13), gold); p(7, U(14), gem, 2, 2); p(7, U(14), shade(gem, 0.4)); }
     else if (side) { p(9, U(14), gem, 1, 2); }
-  } else if (acc === 'laurel') {
+  }
+  // head
+  if (head === 'headband') {
+    if (view === 'front') p(4, hy + 4, c1, 8, 1);
+    else if (view === 'back') { p(4, hy + 4, c1, 8, 1); p(10, hy + 5, c1, 2, 2); }
+    else { p(5, hy + 4, c1, 7, 1); p(4, hy + 5, c1, 1, 2); }
+  } else if (head === 'beanie') {
+    if (view === 'front') { p(4, hy + 1, c1, 8, 3); p(5, hy + 1, c3, 2, 1); p(3, hy + 3, c2, 10, 1); p(7, hy, c3, 2, 1); }
+    else if (view === 'back') { p(4, hy + 1, c1, 8, 3); p(3, hy + 3, c2, 10, 1); p(7, hy, c3, 2, 1); }
+    else { p(5, hy + 1, c1, 7, 3); p(6, hy + 1, c3, 2, 1); p(4, hy + 3, c2, 9, 1); p(7, hy, c3, 2, 1); }
+  } else if (head === 'wizard') {
+    const star = gold;
+    const rows = view === 'side' ? [[7, 9], [6, 10], [5, 11]] : [[7, 9], [6, 10], [5, 11]];
+    rows.forEach(([a, b], i) => p(a, hy + i, c1, b - a, 1));
+    p(view === 'side' ? 9 : 8, hy, c3); p(view === 'side' ? 10 : 9, hy + 1, star);
+    p(3, hy + 3, c2, 10, 1); p(4, hy + 2, c2, 1, 1); p(11, hy + 2, c2, 1, 1);
+  } else if (head === 'bow') {
+    if (view === 'front') { p(9, hy, c1, 1, 2); p(11, hy, c1, 1, 2); p(10, hy + 1, c2); }
+    else if (view === 'back') { p(5, hy, c1, 1, 2); p(7, hy, c1, 1, 2); p(6, hy + 1, c2); }
+    else { p(5, hy, c1, 1, 2); p(7, hy, c1, 1, 2); p(6, hy + 1, c2); }
+  } else if (head === 'flower') {
+    const fx = view === 'front' ? 11 : view === 'back' ? 4 : 6;
+    p(fx - 1, hy + 3, c1); p(fx + 1, hy + 3, c1); p(fx, hy + 2, c1); p(fx, hy + 4, c1); p(fx, hy + 3, gold);
+  } else if (head === 'catears') {
+    const inner = '#f8a5c2';
+    if (view === 'side') { p(6, hy, hair, 2, 2); p(7, hy + 1, inner); p(9, hy, hair, 2, 2); }
+    else { p(4, hy, hair, 2, 2); p(10, hy, hair, 2, 2); if (view === 'front') { p(5, hy + 1, inner); p(10, hy + 1, inner); } }
+  } else if (head === 'headphones') {
+    const band = '#2d3436';
+    if (view === 'front') { p(4, hy + 1, band, 8, 1); p(3, hy + 2, band, 1, 3); p(12, hy + 2, band, 1, 3); p(2, hy + 5, c1, 2, 3); p(12, hy + 5, c1, 2, 3); }
+    else if (view === 'back') { p(4, hy + 1, band, 8, 1); p(3, hy + 2, band, 1, 3); p(12, hy + 2, band, 1, 3); p(2, hy + 5, c1, 2, 3); p(12, hy + 5, c1, 2, 3); }
+    else { p(6, hy + 1, band, 5, 1); p(7, hy + 2, band, 1, 3); p(6, hy + 5, c1, 3, 3); p(7, hy + 6, c2); }
+  } else if (head === 'crown') {
+    if (side) { p(6, hy + 1, gold, 5, 1); p(6, hy, gold); p(8, hy, gold); p(10, hy, gold); p(8, hy + 1, '#e74c3c'); }
+    else { p(5, hy + 1, gold, 6, 1); p(5, hy, gold); p(7, hy, gold, 2, 1); p(10, hy, gold); p(10, hy + 1, goldSh); if (view === 'front') p(7, hy + 1, '#e74c3c', 2, 1); }
+  } else if (head === 'laurel') {
     const l = '#27ae60', ld = '#1e8449';
     if (view === 'front') { p(4, hy + 4, l); p(3, hy + 5, ld); p(11, hy + 4, l); p(12, hy + 5, ld); p(5, hy + 2, l); p(10, hy + 2, l); }
     else if (view === 'back') { p(4, hy + 4, l, 8, 1); p(5, hy + 3, ld); p(10, hy + 3, ld); }
@@ -776,9 +923,25 @@ function drawTile(id) {
 }
 
 /** One row of all tiles, 16px each. */
+/**
+ * Tileset with every tile "extruded": a 1px border repeating its own edge pixels (margin 1, spacing 2).
+ * When the camera sits between pixels the GPU samples a hair past each tile's edge; without the border it
+ * picks up the neighbouring tile and a bright seam flashes across the screen.
+ */
+export const TILE_MARGIN = 1, TILE_SPACING = 2;
 export function drawTileset() {
-  const [c, ctx] = makeCanvas(16 * TILE_COUNT, 16);
-  for (let i = 0; i < TILE_COUNT; i++) ctx.drawImage(drawTile(i), i * 16, 0);
+  const step = 16 + TILE_SPACING;
+  const [c, ctx] = makeCanvas(step * TILE_COUNT, 18);
+  for (let i = 0; i < TILE_COUNT; i++) {
+    const t = drawTile(i), x = 1 + i * step;
+    ctx.drawImage(t, 0, 0, 16, 1, x, 0, 16, 1); // top edge
+    ctx.drawImage(t, 0, 15, 16, 1, x, 17, 16, 1); // bottom edge
+    ctx.drawImage(t, 0, 0, 1, 16, x - 1, 1, 1, 16); // left edge
+    ctx.drawImage(t, 15, 0, 1, 16, x + 16, 1, 1, 16); // right edge
+    ctx.drawImage(t, 0, 0, 1, 1, x - 1, 0, 1, 1); ctx.drawImage(t, 15, 0, 1, 1, x + 16, 0, 1, 1);
+    ctx.drawImage(t, 0, 15, 1, 1, x - 1, 17, 1, 1); ctx.drawImage(t, 15, 15, 1, 1, x + 16, 17, 1, 1);
+    ctx.drawImage(t, x, 1);
+  }
   return c;
 }
 
@@ -808,132 +971,234 @@ const WEAPON_COLORS = [
   { blade: '#ffe27a', edge: '#e0a800', hilt: '#6a1b9a' }, // valedictorian's edge
 ];
 
+/** Small vector-ish pen for pixel art: filled polygons, ellipses and thick lines, all snapped to whole pixels. */
+function pen(ctx, dx = 0, dy = 0) {
+  const px = (x, y, col, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x + dx), Math.round(y + dy), w, h); };
+  const poly = (pts, col) => {
+    ctx.fillStyle = col;
+    const ys = pts.map((q) => q[1]);
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) {
+      const cy = y + 0.5, xs = [];
+      for (let i = 0; i < pts.length; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+        if ((ay <= cy && by > cy) || (by <= cy && ay > cy)) xs.push(ax + ((cy - ay) * (bx - ax)) / (by - ay));
+      }
+      xs.sort((m, n) => m - n);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const x0 = Math.round(xs[k]), x1 = Math.round(xs[k + 1]);
+        if (x1 > x0) ctx.fillRect(x0 + Math.round(dx), y + Math.round(dy), x1 - x0, 1);
+      }
+    }
+  };
+  const ell = (cx, cy, rx, ry, col, clip = null) => {
+    ctx.fillStyle = col;
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++)
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const ux = (x + 0.5 - cx) / rx, uy = (y + 0.5 - cy) / ry;
+        if (ux * ux + uy * uy <= 1 && (!clip || clip(x, y))) ctx.fillRect(x + Math.round(dx), y + Math.round(dy), 1, 1);
+      }
+  };
+  const line = (x0, y0, x1, y1, col, t = 1) => {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2 || 1;
+    for (let i = 0; i <= n; i++) px(x0 + ((x1 - x0) * i) / n - (t - 1) / 2, y0 + ((y1 - y0) * i) / n - (t - 1) / 2, col, t, t);
+  };
+  return { px, poly, ell, line };
+}
+
 export function drawHeroFrame(look, pose, weaponTier = 0) {
   const [c, ctx] = makeCanvas(HERO_W, HERO_H);
-  const TOP = 5; // headroom for a raised sword
-  const p = (x, y, col, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y) + TOP, w, h); };
-  const skin = look.skin, skinSh = shade(skin, -0.18), skinHi = shade(skin, 0.15);
+  const TOP = 5; // headroom for spikes, hats and a raised sword
+  const skin = look.skin, skinSh = shade(skin, -0.16), skinDk = shade(skin, -0.3), skinHi = shade(skin, 0.14);
   const hair = look.hair, hairSh = shade(hair, -0.3), hairHi = shade(hair, 0.32);
-  const shirt = look.shirt, shirtSh = shade(shirt, -0.26), shirtHi = shade(shirt, 0.22);
-  const pants = look.pants, pantsSh = shade(pants, -0.3), pantsHi = shade(pants, 0.15);
-  const shoe = '#3b2a20', shoeHi = '#6d4c41', eye = '#1a1a2e', white = '#ffffff';
-  const blush = mix(skin, '#ff6f6f', 0.38);
+  const shirt = look.shirt, shirtSh = shade(shirt, -0.24), shirtDk = shade(shirt, -0.4), shirtHi = shade(shirt, 0.2);
+  const pants = look.pants, pantsSh = shade(pants, -0.28), pantsHi = shade(pants, 0.16);
+  const shoe = '#3b2a20', shoeHi = '#6d4c41', eye = '#1a1a2e', iris = '#3d5a98', white = '#ffffff', mouth = '#7a3b2e';
+  const blush = mix(skin, '#ff6f6f', 0.4);
   const capCol = shade(shirt, -0.08), capSh = shade(shirt, -0.32);
   const W = WEAPON_COLORS[Math.min(weaponTier, WEAPON_COLORS.length - 1)];
+  const worn = wornItems(look);
+  const c1 = look.accColor || '#e74c3c', c2 = shade(c1, -0.28), c3 = shade(c1, 0.3);
+  const gold = '#f1c40f', goldSh = '#c79a00';
 
   const breathe = pose === 1 ? 1 : 0;
-  const lean = pose === 2 ? 2 : pose === 3 ? -2 : 0; // attack leans forward, hurt leans back
-  const ox = lean, oy = breathe + (pose === 4 ? -1 : 0); // upper body offset
-  const U = (x, y, col, w, h) => p(x + ox, y + oy, col, w, h);
+  const ox = pose === 2 ? 2 : pose === 3 ? -2 : 0; // attack leans in, hurt recoils
+  const oy = breathe + (pose === 4 ? -1 : 0);
+  const B = pen(ctx, 0, TOP); // legs stay planted
+  const U = pen(ctx, ox, TOP + oy); // upper body moves
 
-  // ------------------------------------------------ legs (planted stance)
-  p(11, 34, pants, 5, 10); p(11, 34, pantsSh, 1, 10); p(14, 35, pantsSh, 2, 8);
-  p(18, 34, pants, 5, 10); p(22, 34, pantsSh, 1, 10); p(19, 35, pantsHi, 1, 6);
-  p(10, 44, shoe, 6, 2); p(10, 44, shoeHi, 2, 1);
-  p(18, 44, shoe, 7, 2); p(18, 44, shoeHi, 2, 1);
+  // ------------------------------------------------ back items behind everything
+  if (worn.back === 'cape') {
+    const k1 = look.accColor || '#8e44ad', k2 = shade(k1, -0.3);
+    U.poly([[10, 21], [14, 21], [11, 38], [3, 40], [5, 30]], k1); U.poly([[10, 21], [11, 21], [6, 39], [3, 40], [5, 30]], k2);
+  } else if (worn.back === 'backpack') {
+    U.poly([[4, 22], [11, 21], [11.5, 32], [5, 32.5], [3.5, 27]], c1); U.poly([[4, 22], [11, 21], [11, 25], [4, 26]], c2); U.px(6, 27, gold, 2, 1);
+  }
+  // ------------------------------------------------ long hair / ponytail fall behind the shoulders
+  const [hl] = makeCanvas(HERO_W, HERO_H);
+  const Hp = pen(hl.getContext('2d'), ox, TOP + oy);
+  const hs = look.hairStyle;
 
   // ------------------------------------------------ back arm (far side)
-  if (pose === 4) { U(8, 14, shirtSh, 3, 8); U(8, 11, skinSh, 3, 3); } // arm up in victory
-  else { U(8, 23, shirtSh, 3, 7); U(8, 30, skinSh, 3, 3); }
+  if (pose === 4) { U.poly([[10, 22], [13, 22], [11, 15], [8, 15]], shirtDk); U.ell(9.5, 13.5, 1.8, 1.8, skinDk); }
+  else { U.poly([[10, 22], [13.5, 22], [12, 29], [8.5, 29]], shirtDk); U.ell(10, 30.5, 1.9, 1.8, skinDk); }
 
-  // ------------------------------------------------ torso
-  U(10, 22, shirt, 13, 12);
-  U(11, 21, shirt, 11, 1);
-  U(10, 22, shirtSh, 3, 12);
-  U(19, 23, shirtHi, 2, 8);
-  U(14, 21, skinSh, 4, 2); // collar opening
-  U(13, 22, shirtHi, 1, 2); U(18, 22, shirtHi, 1, 2);
-  U(10, 33, pantsSh, 13, 1); // belt
-  U(17, 33, '#d4ac0d', 3, 1);
+  // ------------------------------------------------ legs (one foot forward, knees soft)
+  B.poly([[11, 32], [16, 32], [15.5, 38], [15, 44], [11, 44], [11.6, 38]], pantsSh);
+  B.poly([[16, 32], [22.5, 32], [23, 37], [25, 43.5], [20.5, 44], [18.8, 38.5]], pants);
+  B.line(21.5, 34, 22.5, 39, pantsHi);
+  B.poly([[9, 44], [15.5, 44], [15.5, 46.5], [8.5, 46.5]], shoe); B.px(10, 44, shoeHi, 3, 1);
+  B.poly([[19.8, 43.6], [25.2, 43.2], [27.6, 45], [27.6, 46.5], [19.8, 46.5]], shoe); B.px(21, 43.6, shoeHi, 3, 1);
 
-  // ------------------------------------------------ head (side profile, facing the monster on the right)
-  // Only the near half of the face shows: one eye, the nose and mouth on the front edge, the ear mid-head.
-  const rows = [[4, 11, 20], [5, 9, 22], [16, 9, 23], [17, 10, 22], [18, 12, 21], [19, 14, 20]];
-  for (let y = 6; y <= 15; y++) U(8, y, skin, 16, 1);
-  for (const [y, a, b] of rows) U(a, y, skin, b - a + 1, 1);
-  U(24, 11, skin, 1, 3); U(25, 12, skin, 1, 2); U(24, 13, skinSh, 1, 1); // nose
-  U(21, 7, skinHi, 2, 2); // light on the forehead
-  U(15, 20, skinSh, 5, 1); U(13, 18, skinSh, 3, 1); // neck / under the jaw
+  // ------------------------------------------------ torso (turned slightly toward the viewer)
+  U.poly([[10, 22.5], [13, 20.5], [20.5, 20.5], [23, 22.5], [23.5, 27.5], [22.5, 33], [11, 33], [9.6, 27.5]], shirt);
+  U.poly([[10, 22.5], [13, 20.5], [13.6, 33], [11, 33], [9.6, 27.5]], shirtSh); // far side in shadow
+  U.line(21, 23, 21.6, 30, shirtHi);
+  U.poly([[15, 20.5], [19.8, 20.5], [17.4, 23.8]], skinSh); // open collar
+  U.px(14, 20.6, shirtHi, 2, 1); U.px(19.5, 20.6, shirtHi, 2, 1);
+  U.px(10.6, 32, pantsSh, 12.5, 2); U.px(18, 32, '#d4ac0d', 2, 2); // belt + buckle
+
+  // ------------------------------------------------ head: round skull, soft jaw toward the monster
+  U.px(14.5, 18, skinDk, 5, 3); // neck
+  U.ell(15.5, 10, 8.6, 8.4, skin);
+  U.poly([[13, 12], [23.6, 9.5], [25, 11.5], [24.6, 14.2], [22.6, 17.6], [19, 19.4], [15, 19], [12, 16]], skin);
+  U.poly([[15, 18.6], [19, 19.4], [22.6, 17.6], [21.5, 19.6], [17, 20.4]], skinSh); // under the jaw
+  U.px(25, 11, skin, 1, 2); U.px(24, 13, skinSh, 1, 1); // nose
+  U.px(21, 5, skinHi, 2, 2);
   if (pose === 3) {
-    U(19, 11, eye, 3, 1); U(20, 12, eye, 2, 1); // squeezed shut
-    U(21, 16, '#7a3b2e', 2, 1);
+    U.px(20, 10, eye); U.px(21, 11, eye); U.px(20, 12, eye); // > squeezed shut
+    U.px(21, 16, mouth, 3, 1); U.px(21, 17, mouth);
   } else {
-    U(20, 10, eye, 2, 3); U(21, 10, white, 1, 1); // the one visible eye
-    U(19, 8, hairSh, 4, 1); // brow
-    if (pose === 4 || pose === 2) { U(21, 16, '#7a3b2e', 3, 1); U(22, 17, '#c0392b', 1, 1); } // open shout
-    else U(22, 16, '#7a3b2e', 2, 1);
+    U.px(20, 9, eye, 2, 4); U.px(20, 11, iris, 2, 2); U.px(21, 10, white); U.px(22, 9, eye); // big eye with a shine
+    U.line(19, 8, 22.5, 7, hairSh);
+    if (pose === 2 || pose === 4) { U.px(21, 16, mouth, 3, 2); U.px(22, 17, '#e17055', 1, 1); }
+    else { U.px(21, 16, mouth, 2, 1); U.px(23, 15, mouth); }
   }
-  U(19, 14, blush, 2, 1);
+  U.px(18, 14, blush, 2, 1);
 
-  // ------------------------------------------------ hair
-  const hs = look.hairStyle;
-  const H = (x, y, w, h, col = hair) => U(x, y, col, w, h);
+  // ------------------------------------------------ hair (own layer so it can be dyed)
+  const H = Hp;
+  const base = () => {
+    H.ell(15.5, 8.5, 9.4, 7.4, hair, (x, y) => y < 8);
+    H.poly([[6.2, 7.5], [15.5, 7.5], [16, 12], [14.5, 16], [11.5, 18.2], [7.6, 16.8], [6.3, 12]], hair); // back of the head
+    H.poly([[13.5, 5.5], [24.5, 5.2], [25.4, 8.6], [23.2, 8], [22.4, 10.2], [20.8, 8.2], [19.4, 9.6], [18, 8.2], [16.4, 10.6], [14.5, 9]], hair); // fringe
+    H.poly([[14.5, 8.5], [16.6, 9], [16, 14.2], [14.4, 13]], hair); // sideburn
+    H.poly([[7, 12], [12, 15], [11.5, 18.2], [7.6, 16.8]], hairSh);
+    H.poly([[9, 4.2], [12.5, 2.2], [18, 1.8], [17, 3.2], [12.6, 3.6], [9.6, 6]], hairHi);
+    H.line(10.5, 9, 12, 13, hairHi);
+    H.line(19, 6.5, 23.5, 6.2, hairSh);
+  };
   if (hs === 'cap') {
-    H(8, 2, 17, 6, capCol); H(10, 2, 6, 1, shade(capCol, 0.22)); H(8, 6, 4, 2, capSh);
-    H(18, 7, 10, 2, capSh); H(19, 7, 8, 1, capCol); // brim forward
-    H(7, 8, 10, 3); H(7, 11, 9, 2); H(7, 13, 7, 2); H(7, 13, 3, 3, hairSh); H(15, 11, 1, 2, hairSh); // hair under cap
+    H.poly([[6.4, 7], [14.5, 7], [15, 12.5], [12, 17], [7.6, 15.5]], hair); H.poly([[7, 12], [11.5, 15], [12, 17], [7.6, 15.5]], hairSh);
+    H.poly([[14.5, 8], [16.4, 8.5], [16, 13], [14.4, 12]], hair);
+    H.ell(15.5, 7.2, 9.2, 5.8, capCol, (x, y) => y < 7.5); H.poly([[9, 3.2], [13, 1.8], [17, 1.6], [12.5, 3.4]], shade(capCol, 0.2));
+    H.poly([[16.5, 5.8], [28.4, 6.6], [28.4, 8.4], [16.5, 8.2]], capSh); H.px(18, 6, capCol, 9, 1);
   } else if (hs === 'buzz') {
-    H(9, 4, 14, 3); H(8, 6, 9, 5); H(8, 11, 7, 2); H(8, 13, 5, 1); H(10, 4, 5, 1, hairHi); H(8, 11, 2, 3, hairSh); H(13, 7, 9, 1); H(16, 9, 1, 2, hairSh);
+    H.ell(15.5, 9.6, 9, 8.2, hair, (x, y) => y < 6 || (x < 14 && y < 16));
+    H.line(9, 5, 14, 2.5, hairHi); H.poly([[7, 11], [12, 13], [11, 16], [7.5, 14.5]], hairSh);
   } else {
-    H(10, 2, 11, 2); H(8, 3, 15, 3); H(7, 5, 17, 3); // crown
-    H(11, 3, 6, 1, hairHi); H(9, 5, 4, 1, hairHi);
-    // the side of the head is all hair, sweeping down to a tapered sideburn (no ear)
-    H(7, 8, 11, 3); H(7, 11, 10, 2); H(7, 13, 9, 1); H(7, 14, 8, 1); H(7, 15, 6, 2);
-    H(7, 13, 3, 4, hairSh); H(10, 15, 3, 1, hairSh); H(16, 11, 1, 2, hairSh); H(15, 13, 1, 1, hairSh);
-    H(10, 9, 5, 1, hairHi); // a strand catching the light
-    H(14, 7, 8, 1); H(16, 8, 3, 1); H(22, 6, 2, 3); H(23, 6, 1, 3, hairSh); // fringe over the brow
-    if (hs === 'long') { H(6, 10, 6, 20); H(6, 26, 6, 4, hairSh); H(10, 16, 2, 10, hairSh); }
-    if (hs === 'spiky') { H(9, 0, 2, 3); H(13, -1 + 1, 2, 3); H(17, 0, 2, 3); H(21, 1, 3, 3); H(5, 6, 3, 2); H(6, 10, 2, 2); }
-    if (hs === 'ponytail') { H(2, 9, 6, 4); H(1, 12, 5, 10); H(2, 21, 3, 3, hairSh); H(6, 9, 2, 2, '#e74c3c'); }
+    if (hs === 'long') { H.poly([[6, 9], [14.5, 11], [14, 25], [11.5, 31], [7.5, 32], [5, 26]], hair); H.line(9, 16, 9, 29, hairSh); H.line(12, 18, 11.5, 28, hairSh); H.poly([[5.4, 26], [11.5, 31], [7.5, 32]], hairSh); }
+    if (hs === 'ponytail') { H.poly([[6.5, 9], [3, 10], [1, 17], [1.6, 24], [3.6, 20], [6.6, 13.5]], hair); H.line(2.4, 14, 2, 22, hairSh); H.px(5, 9, '#e74c3c', 2, 3); }
+    base();
+    if (hs === 'spiky') {
+      for (const t of [[[8, 5], [5, -2.5], [11.5, 2.5]], [[11, 2.5], [12, -4.5], [15.5, 1.5]], [[15, 1.5], [18.5, -4.5], [19.5, 2.5]], [[19, 2.5], [25, -2], [23, 5.5]], [[7, 8.5], [1.5, 6.5], [7, 12.5]]]) H.poly(t, hair);
+      H.line(12, -2, 13, 1, hairHi); H.line(18, -2, 18, 1, hairHi);
+    }
+    if (hs === 'messy') {
+      // uneven tufts all round, a cowlick, and loose strands across the face
+      for (const t of [[[8, 4.5], [4, 1], [10.5, 2.5]], [[11.5, 2.5], [11, -2], [14.8, 1.8]], [[15.5, 1.6], [19.5, -1.5], [19.8, 2.8]], [[21, 3.4], [26, 1.2], [24, 6]],
+        [[7, 8.5], [2.6, 8.2], [6.8, 11.8]], [[6.8, 12.4], [3.4, 15.5], [7.8, 15.8]], [[9.5, 16.6], [8.8, 20], [12, 17.4]], [[14, 1.4], [15.8, -4], [16.6, 1.2]]]) H.poly(t, hair);
+      H.poly([[22, 7.6], [24.2, 11.4], [21.4, 9.4]], hair); H.poly([[17.6, 8], [17.2, 12], [19, 8.6]], hair);
+      H.line(4.6, 2, 8, 4, hairSh); H.line(24, 2.2, 23, 5, hairSh); H.line(13.6, -0.5, 14.2, 1.6, hairHi);
+    }
   }
+  applyDye(hl, look, [hair, hairSh, hairHi], [-0.3, 0.32], {
+    streak: (x, y) => { const k = x - ox + (y - TOP - oy) * 0.45; return (k >= 21.2 && k < 24.2) || (k >= 11 && k < 13); },
+    tips: 3, spike: TOP + oy + 2, under: TOP + oy + 12,
+  });
+  if (WEARABLES[worn.head]?.hat) hl.getContext('2d').clearRect(0, 0, HERO_W, TOP + oy + 5);
+  ctx.drawImage(hl, 0, 0);
 
-  // ------------------------------------------------ accessories
-  const acc = look.accessory;
-  if (acc === 'glasses') {
-    const lens = mix(skin, '#d6ecff', 0.45), rim = shade(skin, -0.55);
-    U(19, 9, rim, 5, 1); U(19, 13, rim, 5, 1); U(23, 10, rim, 1, 3); U(19, 10, lens, 4, 3); // lens in front of the eye
-    U(16, 10, rim, 3, 1); // arm tucks into the hair
-    if (pose !== 3) { U(20, 10, eye, 2, 3); U(21, 10, white, 1, 1); } else { U(19, 11, eye, 3, 1); }
-  } else if (acc === 'headband') {
-    const c1 = look.accColor || '#e74c3c', c2 = shade(c1, -0.25);
-    U(8, 8, c1, 16, 2); U(4, 9, c1, 4, 1); U(3, 10, c2, 3, 2);
-  } else if (acc === 'scarf') {
-    const c1 = look.accColor || '#e84393', c2 = shade(c1, -0.25);
-    U(12, 20, c1, 11, 3); U(12, 22, c2, 11, 1); U(6, 22, c1, 6, 2); U(4, 24, c2, 4, 3);
-  } else if (acc === 'crown') {
-    const g = '#f1c40f', gs = '#c79a00';
-    U(9, 0, g, 13, 3); U(9, 2, gs, 13, 1); U(9, -2, g, 2, 2); U(14, -3, g, 3, 3); U(20, -2, g, 2, 2);
-    U(15, 1, '#e74c3c', 2, 1); U(10, 1, '#3498db', 1, 1); U(20, 1, '#2ecc71', 1, 1);
-  } else if (acc === 'cape') {
-    const c1 = look.accColor || '#8e44ad', c2 = shade(c1, -0.3);
-    U(4, 21, c1, 6, 17); U(4, 21, c2, 2, 17); U(3, 36, c2, 6, 4); U(10, 20, c2, 13, 2); U(16, 21, '#f1c40f', 2, 1);
-  } else if (acc === 'amulet') {
-    const g = '#f1c40f', gem = look.accColor || '#3498db';
-    U(13, 22, g, 1, 2); U(19, 22, g, 1, 2); U(14, 24, g, 5, 1); U(15, 25, gem, 3, 3); U(15, 25, shade(gem, 0.5), 1, 1);
-  } else if (acc === 'laurel') {
+  // ------------------------------------------------ face items
+  const reEye = () => { if (pose !== 3) { U.px(20, 9, eye, 2, 4); U.px(20, 11, iris, 2, 2); U.px(21, 10, white); } };
+  if (worn.face === 'glasses') {
+    const rim = '#4b5563', lens = mix(skin, '#d6ecff', 0.5);
+    U.ell(21, 11, 2.8, 2.8, rim); U.ell(21, 11, 1.9, 1.9, lens); reEye(); U.line(14.5, 10, 18.4, 10.4, rim);
+  } else if (worn.face === 'halfrim') {
+    U.px(18.6, 8.4, c1, 6, 1); U.px(18.6, 9, c1, 1, 3); U.px(24, 9, c2, 1, 2); U.px(19, 12.5, c3, 5, 1); U.line(14.5, 8.8, 18.6, 8.6, c1); reEye();
+  } else if (worn.face === 'shades') {
+    U.poly([[18.6, 8.6], [25, 8.2], [24.6, 12.4], [19, 12.6]], '#1e272e'); U.line(19.6, 9.6, 21.4, 11.4, '#636e72'); U.line(14.5, 9.4, 18.6, 9.2, '#1e272e');
+  }
+  // ------------------------------------------------ neck items
+  if (worn.neck === 'scarf') {
+    U.poly([[12, 19.4], [21.6, 19], [22, 22.2], [12, 22.8]], c1); U.px(12, 22, c2, 10, 1);
+    U.poly([[12, 20], [7.5, 22.4], [6.8, 28.5], [9.8, 28.5], [12, 22.8]], c2);
+  } else if (worn.neck === 'bowtie') {
+    U.poly([[15, 21], [17.4, 22.3], [15, 23.8]], c1); U.poly([[19.8, 21], [17.4, 22.3], [19.8, 23.8]], c1); U.px(17, 21.8, c2, 1, 1);
+  } else if (worn.neck === 'tie') {
+    U.px(16.6, 21, c2, 2, 2); U.poly([[16.4, 22.8], [18.8, 22.8], [19.4, 29.4], [17.6, 31], [16, 29.4]], c1); U.line(17.4, 24, 18.2, 29, c3);
+  } else if (worn.neck === 'chain') {
+    for (const [x, y] of [[13.6, 21], [14.4, 22.2], [15.5, 23.2], [16.7, 23.8], [18.1, 23.8], [19.3, 23.2], [20.4, 22.2], [21.2, 21]]) U.px(x, y, '#dfe6e9');
+    U.px(17, 24.6, '#74b9ff', 2, 2);
+  } else if (worn.neck === 'amulet') {
+    const gem = look.accColor || '#3498db';
+    U.line(13.6, 21, 16, 24.6, gold); U.line(21.2, 21, 18.8, 24.6, gold); U.ell(17.4, 26, 2, 2, gem); U.px(16.6, 25, shade(gem, 0.5));
+  }
+  if (worn.back === 'backpack') U.line(13, 21, 15, 31, c2, 1.4); // strap across the chest
+  if (worn.back === 'cape') { U.px(12, 20, shade(look.accColor || '#8e44ad', -0.3), 10, 2); U.px(16, 21, gold, 2, 1); }
+  // ------------------------------------------------ head items
+  const hd = worn.head;
+  if (hd === 'headband') {
+    U.poly([[7, 6.6], [24.4, 4.8], [24.8, 7], [7, 8.8]], c1); U.line(7, 8.4, 24.6, 6.8, c2); U.poly([[7.4, 7], [2.6, 9], [3.2, 11.4], [7.4, 8.8]], c2);
+  } else if (hd === 'beanie') {
+    U.ell(15.5, 6.4, 9.8, 6.6, c1, (x, y) => y < 6.5); U.poly([[5.6, 5], [25.4, 4.2], [25.6, 7.6], [5.6, 8.6]], c2);
+    for (let x = 7; x < 25; x += 2) U.px(x, 5.6, shade(c2, -0.15), 1, 2.4);
+    U.line(9, 2, 14, 0.4, c3); U.ell(14.5, -1.4, 2.4, 2.2, c3);
+  } else if (hd === 'wizard') {
+    U.poly([[8, 4.6], [24, 3.6], [19, -1], [14.5, -9], [11, -2]], c1); U.poly([[14.5, -9], [11, -2], [8, 4.6], [12.5, 4.3], [13.5, -2]], c2);
+    U.poly([[2.6, 5.6], [28.6, 3.6], [28.6, 5.8], [2.6, 8.2]], c2); U.px(9, 3.4, gold, 16, 1);
+    U.px(17, -1, gold); U.px(16, 0, gold, 3, 1); U.px(17, 1, gold);
+  } else if (hd === 'bow') {
+    U.ell(10, 2.6, 2.8, 2.2, c1); U.ell(15.6, 2, 2.8, 2.2, c1); U.ell(12.8, 2.4, 1.3, 1.4, c2); U.px(9, 2, c3); U.px(15, 1.4, c3);
+  } else if (hd === 'flower') {
+    for (const [x, y] of [[10, 4.6], [12.4, 4.6], [11.2, 3.2], [11.2, 6]]) U.ell(x, y, 1.4, 1.4, c1);
+    U.px(11, 4.4, gold, 1, 1); U.px(10, 3.6, c3);
+  } else if (hd === 'catears') {
+    U.poly([[8.6, 4], [8.4, -3], [13.6, 1.8]], hair); U.poly([[9.6, 2.6], [9.6, -0.6], [12, 1.8]], '#f8a5c2');
+    U.poly([[15.6, 1.6], [19.4, -3.8], [21.4, 2.8]], hair); U.poly([[17.2, 1.6], [19.2, -1.4], [20, 2.2]], '#f8a5c2');
+  } else if (hd === 'headphones') {
+    const band = '#2d3436';
+    U.ell(15.5, 9.6, 10.2, 9.6, band, (x, y) => y < 6 && (x < 9 || x > 21 || y < 1));
+    U.ell(15.5, 9.6, 9.0, 8.4, 'rgba(0,0,0,0)', null);
+    U.ell(12.6, 11.2, 2.8, 3.6, c1); U.ell(12.6, 11.2, 1.4, 2.2, c2); U.px(11.4, 9, c3, 1, 2);
+  } else if (hd === 'crown') {
+    U.poly([[9, 0], [22, 0], [22, 3], [9, 3]], gold); U.px(9, 2.4, goldSh, 13, 1);
+    U.poly([[9, 0.5], [9.5, -2.5], [11.5, 0.5]], gold); U.poly([[14, 0.5], [15.5, -3.5], [17, 0.5]], gold); U.poly([[19.5, 0.5], [21.5, -2.5], [22, 0.5]], gold);
+    U.px(15, 1, '#e74c3c', 2, 1); U.px(11, 1, '#3498db'); U.px(19.5, 1, '#2ecc71');
+  } else if (hd === 'laurel') {
     const l = '#27ae60', ld = '#1e8449';
-    U(7, 6, l, 2, 2); U(6, 9, ld, 2, 2); U(9, 4, l, 2, 1); U(12, 3, l, 2, 1); U(18, 3, l, 2, 1); U(22, 5, l, 2, 2); U(23, 8, ld, 2, 2);
+    for (const [x, y, k] of [[7.6, 6.6, l], [6.6, 9.4, ld], [9.4, 4.2, l], [12.2, 2.8, l], [17.6, 2.6, l], [21, 3.8, l], [23.4, 5.6, ld]]) U.ell(x, y, 1.4, 1, k);
   }
 
   // ------------------------------------------------ front arm + weapon
   if (pose === 2) {
-    // attack: arm thrust forward, blade pointing right
-    U(21, 22, shirt, 6, 4); U(21, 25, shirtSh, 6, 1); U(27, 22, skin, 3, 3);
-    p(30 + ox - 2, 21 + oy, W.hilt, 2, 5);
-    for (let i = 0; i < 9; i++) p(31 + ox - 2 + i, 22 + oy, W.blade, 1, 2);
-    p(30 + ox - 2 + 9, 23 + oy, W.edge, 1, 1);
+    U.poly([[18, 21.5], [22.5, 21.2], [28, 22.6], [27.6, 26], [21, 26]], shirt); U.line(21, 25.4, 27.4, 25.6, shirtSh);
+    U.ell(29, 24, 2, 1.9, skin);
+    U.px(30, 20.5, W.hilt, 2, 7); U.px(28, 23, W.hilt, 2, 2);
+    for (let i = 0; i < 9; i++) U.px(32 + i, 23, W.blade, 1, 2);
+    U.px(41, 23.4, W.edge); U.px(33, 23, W.edge, 6, 1);
   } else if (pose === 4) {
-    // victory: arm raised, blade pointing up
-    U(22, 20, shirt, 4, 3); U(25, 12, shirt, 4, 10); U(28, 12, shirtSh, 1, 10); U(25, 9, skin, 4, 3);
-    U(24, 8, W.hilt, 6, 1); U(26, 6, W.hilt, 2, 2);
-    for (let i = 0; i < 10; i++) U(26, -4 + i, W.blade, 2, 1);
-    U(26, -5, W.edge, 2, 1);
+    U.poly([[20, 23.4], [23.6, 22.4], [30.4, 14.6], [27.6, 13]], shirt); U.line(23.4, 22.6, 30, 15, shirtSh);
+    U.ell(29.6, 12.4, 2, 2, skin);
+    U.px(26.6, 9.4, W.hilt, 6, 1.6); U.px(28.8, 10.6, W.hilt, 2, 3);
+    for (let i = 0; i < 13; i++) U.px(29, -4 + i, W.blade, 2, 1);
+    U.px(29, -5, W.edge, 2, 1); U.px(29, -3, W.edge, 1, 10);
   } else {
-    // idle / hurt: arm down at the side, blade angled up and forward
-    U(20, 23, shirt, 4, 7); U(23, 23, shirtSh, 1, 7); U(20, 30, skin, 4, 3);
-    U(21, 29, W.hilt, 2, 5);
-    for (let i = 0; i < 10; i++) U(23 + i * 0.7 | 0, 28 - i, W.blade, 2, 1);
-    U(30, 18, W.edge, 1, 1);
+    U.poly([[18, 21.6], [22.4, 21.6], [23.4, 28], [19.6, 28.6]], shirt); U.line(22.6, 22.6, 23.2, 27.6, shirtSh);
+    U.poly([[19.6, 28], [23.2, 28], [23.6, 30.6], [20.4, 31.2]], skin);
+    U.line(21, 32.5, 26.2, 26.2, W.hilt, 2); // grip runs up through the fist
+    U.ell(22.4, 31, 2, 1.8, skin); U.px(21.6, 31.6, skinSh, 2, 1);
+    U.line(24.4, 26.4, 28.4, 30.4, W.hilt, 1.4); // cross-guard
+    U.line(27, 26, 35, 16, W.blade, 2); U.line(27.6, 25.2, 34.6, 16.4, W.edge, 1);
   }
 
   return outline(c);
