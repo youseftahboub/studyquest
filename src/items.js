@@ -48,7 +48,7 @@ export const ARMOR_RECIPES = [
   { gold: 750, mats: { ecto: 6, bone: 4 } },
 ];
 
-/** Accessories forged from a guardian's core. Equip one at a time in Change look. */
+/** Accessories forged from a guardian's core. Equip one at a time in the Wardrobe. */
 export const TRINKETS = {
   crown: { name: 'Royal Jelly Crown', from: 'King Slime', buff: '+6 max HP', recipe: { gold: 60, mats: { jelly: 1, gel: 6 } } },
   cape: { name: 'Mossweave Cape', from: 'Elder Shroom', buff: 'Start every battle with 1 Focus', recipe: { gold: 150, mats: { spore: 1, cap: 6, feather: 4 } } },
@@ -56,7 +56,12 @@ export const TRINKETS = {
   laurel: { name: 'Scholar’s Laurel', from: 'Lich King', buff: '+15% damage', recipe: { gold: 600, mats: { soulgem: 1, bone: 6, ecto: 6 } } },
 };
 
-export const equipped = (save) => save.look?.accessory;
+/** The guardian accessory you have on (its buff works whether or not it's shown on your character). */
+export const equipped = (save) => {
+  const l = save.look || {};
+  if (l.trinket && l.trinket !== 'none') return l.trinket;
+  return TRINKETS[l.accessory] ? l.accessory : null;
+};
 export const hasBuff = (save, id) => equipped(save) === id && (save.trinkets || []).includes(id);
 
 export function canAfford(save, recipe) {

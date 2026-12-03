@@ -1,5 +1,5 @@
 // Save slots, settings and character progression.
-import { DEFAULT_LOOK } from './art.js';
+import { DEFAULT_LOOK, WEARABLES } from './art.js';
 import { SAMPLE_DECK } from './sampleDeck.js';
 import { uid } from './util.js';
 import { hasBuff } from './items.js';
@@ -73,6 +73,7 @@ export function newSave(slot, name, look) {
     gear: { weapon: 0, armor: 0 },
     materials: {},
     trinkets: [],
+    vanity: [],
     gatesOpened: [],
     bossesDefeated: [],
     decks: [deck],
@@ -181,6 +182,15 @@ export function migrateSave(save) {
   save.materials ??= {};
   save.trinkets ??= [];
   save.look.accColor ??= '#e74c3c';
+  save.vanity ??= [];
+  // Looks used to have one `accessory`; it now splits into wear slots plus a guardian accessory.
+  if ('accessory' in save.look) {
+    const a = save.look.accessory;
+    if (WEARABLES[a]?.trinket) save.look.trinket = a;
+    else if (WEARABLES[a]) save.look[WEARABLES[a].slot] = a;
+    delete save.look.accessory;
+  }
+  save.look = { ...DEFAULT_LOOK, ...save.look };
   save.hp = Math.min(save.hp, derivedStats(save).maxHp);
   return save;
 }

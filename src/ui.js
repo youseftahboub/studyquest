@@ -1,7 +1,7 @@
 // DOM menus layered over the game canvas.
-import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview } from './art.js';
+import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview, drawHeroFrame, HERO_W, HERO_H, WEARABLES, WEAR_SLOTS, SLOT_LABELS, FREE_WEARABLES, DYE_LABELS } from './art.js';
 import { ABILITIES } from './abilities.js';
-import { MATERIALS, TRINKETS, WEAPON_RECIPES, ARMOR_RECIPES, canAfford, pay, recipeChips } from './items.js';
+import { MATERIALS, TRINKETS, WEAPON_RECIPES, ARMOR_RECIPES, canAfford, pay, recipeChips, equipped } from './items.js';
 import { audio } from './audio.js';
 import {
   listSlots, newSave, saveSlot, deleteSlot, exportSave, canDownload, importSaveInto, loadSlot,
@@ -244,16 +244,41 @@ function showBackup(app, n, save) {
 
 // ------------------------------------------------------------------ avatar
 
-const LABELS = { skin: 'Skin', hairStyle: 'Hair', hair: 'Hair color', shirt: 'Shirt', pants: 'Pants', accessory: 'Extra', accColor: 'Extra color' };
+const LABELS = { skin: 'Skin', hairStyle: 'Hair', hair: 'Hair color', dyeStyle: 'Dye', dye: 'Dye color', shirt: 'Shirt', pants: 'Pants', accColor: 'Accent color' };
+const APPEARANCE = ['skin', 'hairStyle', 'hair', 'dyeStyle', 'dye', 'shirt', 'pants'];
 
+/** Everything you own that fits a slot (free basics + bought vanity items). */
+export const ownedWearables = (save) => new Set([...FREE_WEARABLES, ...(save?.vanity || [])]);
+
+/** Live preview: your overworld sprite (turnable) beside your battle pose. */
+function mountLookPreview(node, getLook) {
+  let dir = 0, frame = 0;
+  const cv = node.querySelector('canvas.pv-world'), hv = node.querySelector('canvas.pv-hero');
+  const render = () => {
+    const look = getLook();
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(drawCharacterPreview(look, dir, 2 + (frame % 4), 6), 0, 0);
+    if (hv) {
+      const hx = hv.getContext('2d'); hx.imageSmoothingEnabled = false; hx.clearRect(0, 0, hv.width, hv.height);
+      hx.drawImage(drawHeroFrame(look, Math.floor(frame / 3) % 2, 2), 0, 0, HERO_W * 3, HERO_H * 3);
+    }
+  };
+  const anim = setInterval(() => { if (!cv.isConnected) return clearInterval(anim); frame++; render(); }, 200);
+  node.querySelectorAll('[data-rot]').forEach((b) => b.addEventListener('click', () => { dir = (dir + (b.dataset.rot === '1' ? 1 : 3)) % 4; render(); }));
+  return render;
+}
+
+/** Wardrobe: change your appearance and what you wear. Also the new-hero creator. */
 export function showAvatarCreator(app, { slot, existing = null, onDone = null }) {
   const look = { ...DEFAULT_LOOK, ...(existing?.look || {}) };
-  const owned = existing?.trinkets || [];
+  const owned = ownedWearables(existing);
+  const trinketsOwned = existing?.trinkets || [];
   const node = mountScreen(h(`<div class="menu-screen">
     <div class="panel wide avatar">
-      <h2>${existing ? 'Edit your look' : 'Create your hero'}</h2>
+      <h2>${existing ? '🎒 Wardrobe' : 'Create your hero'}</h2>
       <div class="avatar-layout">
-        <div class="avatar-preview"><canvas width="96" height="144"></canvas>
+        <div class="avatar-preview">
+          <div class="pv-pair"><canvas class="pv-world" width="96" height="144"></canvas><canvas class="pv-hero" width="${HERO_W * 3}" height="${HERO_H * 3}"></canvas></div>
           <div class="row"><button class="ghost small" data-rot="-1">⟲</button><button class="ghost small" data-rot="1">⟳</button></div>
         </div>
         <div class="avatar-opts"></div>
@@ -263,38 +288,62 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
     </div>
   </div>`));
   const opts = node.querySelector('.avatar-opts');
-  for (const key of Object.keys(AVATAR_OPTIONS)) {
-    const row = h(`<div class="opt-row"><span>${LABELS[key]}</span><div class="opt-vals"></div></div>`);
+  const addRow = (key, label, values, fmt = (v) => v, meta = () => ({})) => {
+    const row = h(`<div class="opt-row"><span>${esc(label)}</span><div class="opt-vals"></div></div>`);
     const vals = row.querySelector('.opt-vals');
-    const values = key === 'accessory' ? [...AVATAR_OPTIONS.accessory, ...Object.keys(TRINKETS)] : AVATAR_OPTIONS[key];
     values.forEach((v) => {
-      const isColor = v.startsWith('#');
-      const trinket = TRINKETS[v];
-      const locked = trinket && !owned.includes(v);
-      const label = trinket ? `${locked ? '🔒 ' : '✨ '}${v}` : v;
-      const title = trinket ? `${trinket.name}: ${trinket.buff}${locked ? ` (forge it at the Shop after defeating ${trinket.from})` : ''}` : v;
-      const b = h(`<button class="opt ${isColor ? 'swatch' : 'word'} ${trinket ? 'trinket' : ''}" ${isColor ? `style="background:${v}"` : ''} title="${esc(title)}" ${locked ? 'disabled' : ''}>${isColor ? '' : esc(label)}</button>`);
-      b.addEventListener('click', () => { look[key] = v; render(); if (trinket) toast(`${trinket.name}: ${trinket.buff}`); });
-      b.dataset.key = key;
-      b.dataset.val = v;
+      const isColor = typeof v === 'string' && v.startsWith('#');
+      const { locked = false, title = fmt(v), cls = '' } = meta(v);
+      const b = h(`<button class="opt ${isColor ? 'swatch' : 'word'} ${cls}" ${isColor ? `style="background:${v}"` : ''} title="${esc(title)}" ${locked ? 'disabled' : ''}>${isColor ? '' : esc((locked ? '🔒 ' : '') + fmt(v))}</button>`);
+      b.addEventListener('click', () => {
+        look[key] = v;
+        if (key === 'dye' && look.dyeStyle === 'none') look.dyeStyle = 'streak'; // picking a dye colour turns dye on
+        render();
+        if (key === 'trinket' && TRINKETS[v]) toast(`${TRINKETS[v].name}: ${TRINKETS[v].buff}`);
+      });
+      b.dataset.key = key; b.dataset.val = v;
       vals.appendChild(b);
     });
     opts.appendChild(row);
+    return row;
+  };
+  opts.appendChild(h('<h3>Appearance</h3>'));
+  for (const key of APPEARANCE) addRow(key, LABELS[key], AVATAR_OPTIONS[key], key === 'dyeStyle' ? (v) => DYE_LABELS[v] : undefined);
+  opts.appendChild(h(`<h3>Wearing <small class="hint">${existing ? 'buy more at the Shop’s boutique' : 'more in the Shop’s boutique later'}</small></h3>`));
+  for (const sl of WEAR_SLOTS) {
+    const items = Object.keys(WEARABLES).filter((k) => WEARABLES[k].slot === sl && !WEARABLES[k].trinket);
+    addRow(sl, SLOT_LABELS[sl], ['none', ...items], (v) => (v === 'none' ? 'none' : WEARABLES[v].name), (v) => {
+      const locked = v !== 'none' && !owned.has(v);
+      return { locked, title: locked ? `${WEARABLES[v].name}: ${WEARABLES[v].price}g at the Shop` : v === 'none' ? 'nothing' : WEARABLES[v].name };
+    });
   }
-  let dir = 0, frame = 0;
-  const cv = node.querySelector('canvas');
+  addRow('accColor', LABELS.accColor, AVATAR_OPTIONS.accColor);
+  if (existing) {
+    opts.appendChild(h('<h3>✨ Guardian accessory <small class="hint">gives a buff</small></h3>'));
+    addRow('trinket', 'Equipped', ['none', ...Object.keys(TRINKETS)], (v) => (v === 'none' ? 'none' : TRINKETS[v].name), (v) => {
+      if (v === 'none') return {};
+      const t = TRINKETS[v], locked = !trinketsOwned.includes(v);
+      return { locked, cls: 'trinket', title: `${t.name}: ${t.buff}${locked ? ` (forge it at the Shop after defeating ${t.from})` : ''}` };
+    });
+    const sw = h(`<label class="check show-trinket"><input type="checkbox"> Show it on my character <small class="hint">(the buff works either way)</small></label>`);
+    sw.querySelector('input').addEventListener('change', (e) => { look.showTrinket = e.target.checked; render(); });
+    opts.appendChild(sw);
+  }
+  const drawPreview = mountLookPreview(node, () => look);
   function render() {
-    const ctx = cv.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, 96, 144);
-    ctx.drawImage(drawCharacterPreview(look, dir, 2 + (frame % 4), 6), 0, 0);
-    node.querySelectorAll('.opt').forEach((b) => b.classList.toggle('on', look[b.dataset.key] === b.dataset.val));
+    drawPreview();
+    node.querySelectorAll('.opt').forEach((b) => b.classList.toggle('on', String(look[b.dataset.key]) === b.dataset.val));
+    const sw = node.querySelector('.show-trinket');
+    if (sw) { sw.querySelector('input').checked = look.showTrinket !== false; sw.hidden = !look.trinket || look.trinket === 'none'; }
+    const shownTrinket = look.trinket && look.trinket !== 'none' && look.showTrinket !== false ? WEARABLES[look.trinket] : null;
+    node.querySelectorAll('.opt-row').forEach((r) => r.classList.remove('covered'));
+    if (shownTrinket) node.querySelector(`.opt[data-key="${shownTrinket.slot}"]`)?.closest('.opt-row').classList.add('covered');
   }
-  const anim = setInterval(() => { if (!cv.isConnected) return clearInterval(anim); frame++; render(); }, 200);
-  node.querySelectorAll('[data-rot]').forEach((b) => b.addEventListener('click', () => { dir = (dir + (b.dataset.rot === '1' ? 1 : 3)) % 4; render(); }));
   node.querySelector('[data-act=random]').addEventListener('click', () => {
-    for (const k of Object.keys(AVATAR_OPTIONS)) look[k] = AVATAR_OPTIONS[k][Math.floor(Math.random() * AVATAR_OPTIONS[k].length)];
-    if (TRINKETS[existing?.look?.accessory]) look.accessory = existing.look.accessory; // keep an equipped guardian accessory
+    const pick = (k) => AVATAR_OPTIONS[k][Math.floor(Math.random() * AVATAR_OPTIONS[k].length)];
+    for (const k of APPEARANCE) look[k] = pick(k);
+    if (Math.random() < 0.55) look.dyeStyle = 'none';
+    look.accColor = pick('accColor');
     render();
   });
   node.querySelector('[data-act=back]').addEventListener('click', () => (onDone ? onDone(null) : showSlots(app)));
@@ -381,7 +430,7 @@ export function showMenu(app, onClose) {
       <button data-act="char">🧍 Character & stats</button>
       <button data-act="abilities">✨ Abilities</button>
       <button data-act="howto">❓ How to play</button>
-      <button data-act="look">🎨 Change look</button>
+      <button data-act="look">🎒 Wardrobe</button>
       <button data-act="settings">⚙ Settings</button>
       <button data-act="quit" class="ghost">💾 Save & quit to title</button>
       <button data-act="close">▶ Resume</button>
@@ -419,7 +468,7 @@ export function showCharacter(app, back) {
         ${(() => { const c = areaCaps(s); if (!c) return '<p class="hint">🏆 All guardians defeated: no stat limits.</p>';
           const m = (k, lbl) => `${lbl} ${c[k]}${st.capped[k] ? ' <b class="cap">MAX</b>' : ''}`;
           return `<p class="hint area-caps">📏 <b>${esc(c.area)} limits:</b> Lv ${c.level}${s.level >= c.level ? ' <b class="cap">MAX</b>' : ''} · ${m('atk', 'ATK')} · ${m('def', 'DEF')} · ${m('maxHp', 'HP')}<br>Defeat <b>${esc(c.boss)}</b> to raise them.</p>`; })()}
-        ${(() => { const t = TRINKETS[s.look.accessory]; return t && s.trinkets.includes(s.look.accessory) ? `<p class="hint">✨ Wearing <b>${esc(t.name)}</b>: ${esc(t.buff)}</p>` : ''; })()}
+        ${(() => { const id = equipped(s), t = TRINKETS[id]; return t && s.trinkets.includes(id) ? `<p class="hint">✨ Wearing <b>${esc(t.name)}</b>: ${esc(t.buff)}${s.look.showTrinket === false ? ' <small>(hidden)</small>' : ''}</p>` : ''; })()}
         <h3>🎒 Materials</h3>
         <div class="chips">${Object.entries(MATERIALS).filter(([m]) => (s.materials?.[m] || 0) > 0).map(([m, d]) => `<span class="chip">${d.icon} ${esc(d.name)} ×${s.materials[m]}</span>`).join('') || '<span class="hint">None yet. Monsters drop materials when you beat them.</span>'}</div>
         <p class="hint">🗡 ${esc(WEAPONS[s.gear?.weapon || 0].name)} · 🛡 ${esc(ARMORS[s.gear?.armor || 0].name)} — forge upgrades at the Shop.</p>
@@ -937,7 +986,7 @@ export function showBuilding(app, b, actions, onLeave) {
         const coreId = Object.keys(t.recipe.mats).find((m) => MATERIALS[m].core);
         const known = owned || (s.materials[coreId] || 0) > 0;
         return `<div class="forge-row ${owned ? 'owned' : ''}"><div><b>${known ? '' : '🔒 '}${esc(t.name)}</b> <small>${esc(t.buff)}</small>
-          ${owned ? '<div class="chips"><span class="chip ok">Owned · equip it in Menu → Change look</span></div>'
+          ${owned ? '<div class="chips"><span class="chip ok">Owned · equip it in Menu → Wardrobe</span></div>'
             : known ? `<div class="chips">${recipeChips(s, t.recipe, esc)}</div>`
             : `<div class="chips"><span class="chip">Defeat ${esc(t.from)} to find its core</span></div>`}</div>
           ${owned || !known ? '' : `<button data-act="trinket" data-id="${id}" ${canAfford(s, t.recipe) ? '' : 'disabled'}>Forge</button>`}</div>`;
@@ -956,6 +1005,14 @@ export function showBuilding(app, b, actions, onLeave) {
             ${na ? `<button data-act="armor" ${canAfford(s, ar) ? '' : 'disabled'}>Forge</button>` : ''}</div>
           <h3>✨ Guardian accessories</h3>
           ${trink}
+          <h3>👗 Boutique <small class="hint">just for looks: no stats, buy with gold</small></h3>
+          <div class="boutique">${Object.entries(WEARABLES).filter(([, w]) => w.price > 0).map(([id, w]) => {
+            const have = s.vanity.includes(id), on = s.look[w.slot] === id;
+            return `<div class="vanity ${have ? 'owned' : ''}"><canvas class="try" data-id="${id}" width="48" height="72"></canvas>
+              <div class="v-info"><b>${esc(w.name)}</b><small>${SLOT_LABELS[w.slot]}${have ? '' : ` · 🪙 ${w.price}`}</small>
+              ${have ? (on ? `<button class="small ghost" data-act="voff" data-id="${id}">Take off</button>` : `<button class="small" data-act="vwear" data-id="${id}">Wear</button>`)
+                : `<button class="small" data-act="vbuy" data-id="${id}" ${s.gold < w.price ? 'disabled' : ''}>Buy</button>`}</div></div>`;
+          }).join('')}</div>
         </div>`;
     } else if (b.id === 'library') {
       body = `<p>You have <b>${s.decks.length}</b> deck${s.decks.length === 1 ? '' : 's'} (${s.decks.reduce((n, d) => n + d.items.length, 0)} cards).</p>
@@ -978,7 +1035,15 @@ export function showBuilding(app, b, actions, onLeave) {
       </div>
     </div>`));
     const look = NPC_LOOKS[{ clinic: 'healer', shop: 'shop', library: 'librarian', hall: 'sage' }[b.id]];
-    const cv = node.querySelector('canvas');
+    const cv = node.querySelector('.bld-scene canvas');
+    // boutique try-on: you, wearing that item
+    node.querySelectorAll('canvas.try').forEach((t) => {
+      const w = WEARABLES[t.dataset.id];
+      const tl = { ...s.look, [w.slot]: t.dataset.id };
+      if (tl.trinket && WEARABLES[tl.trinket]?.slot === w.slot) tl.showTrinket = false;
+      const x = t.getContext('2d'); x.imageSmoothingEnabled = false;
+      x.drawImage(drawCharacterPreview(tl, w.slot === 'back' ? 3 : 0, 0, 3), 0, 0);
+    });
     let f = 0;
     const tick = setInterval(() => {
       if (!cv.isConnected) return clearInterval(tick);
@@ -1004,8 +1069,20 @@ export function showBuilding(app, b, actions, onLeave) {
       if (act === 'armor') { const n = ARMORS[s.gear.armor + 1]; forge(ARMOR_RECIPES[s.gear.armor + 1], () => s.gear.armor++, `⚒ Forged and equipped ${n.name}!`); }
       if (act === 'trinket') {
         const id = e.target.closest('button').dataset.id, t = TRINKETS[id];
-        forge(t.recipe, () => s.trinkets.push(id), `✨ Forged the ${t.name}! Equip it in Menu → Change look.`);
+        forge(t.recipe, () => s.trinkets.push(id), `✨ Forged the ${t.name}! Equip it in Menu → Wardrobe.`);
       }
+      const vid = e.target.closest('button')?.dataset.id, vw = WEARABLES[vid];
+      const wear = (id) => {
+        s.look[vw.slot] = id;
+        if (id !== 'none' && s.look.trinket && WEARABLES[s.look.trinket]?.slot === vw.slot && s.look.showTrinket !== false) {
+          s.look.showTrinket = false; // show the new item; the guardian accessory keeps working, just hidden
+          toast(`Your ${TRINKETS[s.look.trinket].name} is now hidden so the ${vw.name} shows. Its buff still works.`, 4000);
+        }
+        app.persist(); app.refreshPlayerLook(); render();
+      };
+      if (act === 'vbuy') buy(vw.price, () => { s.vanity.push(vid); toast(`👗 Bought the ${vw.name}! Tap Wear to put it on.`); });
+      if (act === 'vwear') { wear(vid); audio.sfxPlay('select'); }
+      if (act === 'voff') wear('none');
       if (act === 'add') actions.add();
       if (act === 'decks') actions.library();
       if (act === 'practice') actions.practice();

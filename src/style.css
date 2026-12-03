@@ -375,3 +375,23 @@ button:active { box-shadow: 0 1px 0 #b58f3b, inset 0 2px 0 rgba(255,255,255,.2);
 #battle-ui .b-q { word-spacing: 0.08em; line-height: 1.5; }
 /* keep the question clearly apart from the answer buttons */
 #battle-ui .b-q { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed rgba(255,255,255,0.18); }
+
+/* wardrobe */
+.avatar-opts h3 { margin: 10px 0 4px; font-size: 14px; }
+.avatar-opts h3 small { font-weight: normal; }
+.avatar-opts .opt-row { margin: 3px 0; }
+.opt-row.covered .opt-vals { opacity: 0.45; }
+.opt-row.covered > span::after { content: ' (hidden by accessory)'; display: block; font-size: 10px; }
+.pv-pair { display: flex; align-items: flex-end; gap: 6px; }
+.pv-pair canvas { image-rendering: pixelated; }
+.check.show-trinket { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0 0 88px; }
+.check.show-trinket[hidden] { display: none; }
+/* boutique */
+.boutique { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.vanity { display: flex; gap: 8px; align-items: center; background: var(--panel2); border: 2px solid #4a4a7a; border-radius: 6px; padding: 6px; }
+.vanity.owned { border-color: #3c8d5a; }
+.vanity canvas { image-rendering: pixelated; background: radial-gradient(circle, #5fbf4a 0 55%, transparent 56%); flex: none; }
+.v-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.v-info small { color: var(--dim); }
+.avatar.panel .avatar-preview { align-self: flex-start; position: sticky; top: 0; background: none; }
+.avatar.panel .pv-pair { background: radial-gradient(ellipse 50% 42% at 50% 62%, #5fbf4a 0 98%, transparent 100%); padding: 10px 8px 6px; }
