@@ -2,6 +2,7 @@
 import { DEFAULT_LOOK, WEARABLES } from './art.js';
 import { SAMPLE_DECK } from './sampleDeck.js';
 import { uid } from './util.js';
+import { newHome } from './home.js';
 import { hasBuff } from './items.js';
 
 export const SLOT_COUNT = 3;
@@ -74,6 +75,7 @@ export function newSave(slot, name, look) {
     materials: {},
     trinkets: [],
     vanity: [],
+    home: newHome(),
     gatesOpened: [],
     bossesDefeated: [],
     decks: [deck],
@@ -183,6 +185,7 @@ export function migrateSave(save) {
   save.trinkets ??= [];
   save.look.accColor ??= '#e74c3c';
   save.vanity ??= [];
+  save.home ??= newHome();
   // Looks used to have one `accessory`; it now splits into wear slots plus a guardian accessory.
   if ('accessory' in save.look) {
     const a = save.look.accessory;

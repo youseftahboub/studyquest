@@ -1,6 +1,7 @@
 // DOM menus layered over the game canvas.
 import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview, drawHeroFrame, HERO_W, HERO_H, WEARABLES, WEAR_SLOTS, SLOT_LABELS, FREE_WEARABLES, DYE_LABELS, STYLE_LABELS } from './art.js';
 import { ABILITIES } from './abilities.js';
+import { FURNITURE, WALL_STYLES, FLOOR_STYLES, drawFurniture, ownedCount, placedCount, freeSpot, canPlace } from './home.js';
 import { MATERIALS, TRINKETS, WEAPON_RECIPES, ARMOR_RECIPES, canAfford, pay, recipeChips, equipped } from './items.js';
 import { audio } from './audio.js';
 import {
@@ -389,6 +390,8 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
   const pantsBox = h('<div class="sub-box"></div>'); C.appendChild(pantsBox);
   addColor(pantsBox, 'pants', 'Color');
   addRow(C, 'belt', 'Belt', [true, false], (v) => (v ? 'on' : 'off'));
+  addRow(C, 'shoes', 'Shoes', AVATAR_OPTIONS.shoes);
+  addColor(C, 'shoeColor', 'Shoe color');
   // Hair
   addRow(pane('hair'), 'hairStyle', 'Style', AVATAR_OPTIONS.hairStyle, nice);
   addColor(pane('hair'), 'hair', 'Color');
@@ -443,7 +446,7 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
     look.dyeStyle = Math.random() < 0.6 ? 'none' : AVATAR_OPTIONS.dyeStyle[1 + Math.floor(Math.random() * 3)];
     look.dye = hslToHex(r(0, 360), r(50, 85), r(25, 70));
     const one = (a) => a[Math.floor(Math.random() * a.length)];
-    look.top = one(AVATAR_OPTIONS.top); look.bottom = one(AVATAR_OPTIONS.bottom); look.lashes = Math.random() < 0.5;
+    look.top = one(AVATAR_OPTIONS.top); look.bottom = one(AVATAR_OPTIONS.bottom); look.shoes = one(AVATAR_OPTIONS.shoes); look.shoeColor = hslToHex(r(0, 360), r(10, 70), r(12, 55)); look.lashes = Math.random() < 0.5;
     look.outer = hslToHex(r(0, 360), r(10, 60), r(15, 45)); look.belt = Math.random() < 0.7;
     sliders.forEach((f) => f());
     render();
@@ -457,6 +460,106 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
     app.startGame(save);
   });
   render();
+}
+
+// ------------------------------------------------------------------- house
+
+/** A furniture icon fitted into a small canvas. */
+function paintFurnIcon(cv, kind, color) {
+  const art = drawFurniture(kind, color);
+  const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, cv.width, cv.height);
+  const k = Math.max(1, Math.floor(Math.min(cv.width / art.width, cv.height / art.height) * 2) / 2);
+  x.drawImage(art, (cv.width - art.width * k) / 2, (cv.height - art.height * k) / 2, art.width * k, art.height * k);
+}
+
+/** Hue / vivid / light sliders for any colour. */
+function colorSliders(where, label, get, set) {
+  const row = h(`<div class="color-row"><span>${esc(label)}</span><i class="chip-now"></i><div class="sliders"></div></div>`);
+  const box = row.querySelector('.sliders'), chip = row.querySelector('.chip-now');
+  const ins = ['Hue', 'Vivid', 'Light'].map((n, i) => { const r = h(`<label class="sl"><small>${n}</small><input type="range" min="0" max="${i ? 100 : 360}"></label>`); box.appendChild(r); return r.querySelector('input'); });
+  const paint = () => {
+    const [H, S, L] = ins.map((q) => +q.value);
+    chip.style.background = get();
+    ins[0].style.background = `linear-gradient(90deg, ${[0, 60, 120, 180, 240, 300, 360].map((x) => hslToHex(x, Math.max(S, 35), Math.min(Math.max(L, 30), 70))).join(',')})`;
+    ins[1].style.background = `linear-gradient(90deg, ${hslToHex(H, 0, L)}, ${hslToHex(H, 100, L)})`;
+    ins[2].style.background = `linear-gradient(90deg, #000, ${hslToHex(H, S, 50)}, #fff)`;
+  };
+  const sync = () => { const [a, b, c] = hexToHsl(get()); ins[0].value = a; ins[1].value = b; ins[2].value = c; paint(); };
+  ins.forEach((q) => q.addEventListener('input', () => { set(hslToHex(+ins[0].value, +ins[1].value, +ins[2].value)); paint(); }));
+  sync();
+  where.appendChild(row);
+  return sync;
+}
+
+/** The bar shown inside your house: Decorate mode with furniture and room tabs. */
+export function showHomePanel(app, scene) {
+  const s = app.save, home = s.home;
+  app.homePanel?.remove();
+  const el = h(`<div class="home-panel panel"></div>`);
+  document.getElementById('ui').appendChild(el);
+  app.homePanel = el;
+  let tab = 'furn';
+  const api = {
+    onSelect: () => { render(); requestAnimationFrame(() => scene.fit?.()); },
+    store: () => { if (!scene.selected) return; home.items = home.items.filter((i) => i !== scene.selected); scene.select(null); scene.afterChange(); render(); audio.sfxPlay('select'); },
+    flip: () => { if (!scene.selected) return; scene.selected.flip = !scene.selected.flip; scene.afterChange(); },
+    remove: () => el.remove(),
+  };
+  const render = () => {
+    if (!scene.decorating) {
+      el.className = 'home-panel panel slim';
+      el.innerHTML = `<b>🏠 Your house</b><span class="hint">Walk out the door to leave.</span><button data-act="deco">🛋 Decorate</button>`;
+      return;
+    }
+    el.className = 'home-panel panel';
+    const it = scene.selected, f = it && FURNITURE[it.kind];
+    const inv = Object.keys(FURNITURE).map((k) => [k, ownedCount(s, k) - placedCount(home, k)]).filter(([, n]) => n > 0);
+    el.innerHTML = `<div class="hp-top"><div class="tabs"><button class="${tab === 'furn' ? 'on' : ''}" data-tab="furn">🛋 Furniture</button><button class="${tab === 'room' ? 'on' : ''}" data-tab="room">🖼 Room</button></div><button data-act="done">✔ Done</button></div>
+      <div class="hp-body"></div>`;
+    const body = el.querySelector('.hp-body');
+    if (tab === 'furn') {
+      if (it) {
+        body.appendChild(h(`<div class="hp-sel"><b>${esc(f.name)}</b>
+          <div class="row"><button class="small ghost" data-mv="-1,0">◀</button><button class="small ghost" data-mv="0,-1">▲</button><button class="small ghost" data-mv="0,1">▼</button><button class="small ghost" data-mv="1,0">▶</button>
+          <button class="small ghost" data-act="flip">↔ Flip</button><button class="small ghost" data-act="store">📦 Put away</button></div></div>`));
+        if (f.tint) colorSliders(body, 'Color', () => it.color || f.tint, (c) => { it.color = c; scene.afterChange(); });
+      } else body.appendChild(h(`<p class="hint">Drag furniture to move it, or tap one to select it. Arrow keys nudge, F flips, Delete puts it away.</p>`));
+      body.appendChild(h(`<div class="hp-inv">${inv.length ? inv.map(([k, n]) => `<button class="hp-item" data-place="${k}"><canvas width="40" height="40" data-kind="${k}"></canvas><small>${esc(FURNITURE[k].name)}${n > 1 ? ` ×${n}` : ''}</small></button>`).join('')
+        : '<p class="hint">Everything you own is placed. Buy more furniture at the Shop.</p>'}</div>`));
+      body.querySelectorAll('canvas[data-kind]').forEach((cv) => paintFurnIcon(cv, cv.dataset.kind));
+    } else {
+      const row = (key, label, vals) => {
+        const r = h(`<div class="opt-row"><span>${label}</span><div class="opt-vals">${vals.map((v) => `<button class="opt word ${home[key] === v ? 'on' : ''}" data-room="${key}" data-v="${v}">${v}</button>`).join('')}</div></div>`);
+        body.appendChild(r);
+      };
+      row('wallStyle', 'Wallpaper', WALL_STYLES);
+      colorSliders(body, 'Wall color', () => home.wall, (c) => { home.wall = c; scene.refreshRoom(); app.persist(); });
+      row('floorStyle', 'Floor', FLOOR_STYLES);
+      colorSliders(body, 'Floor color', () => home.floor, (c) => { home.floor = c; scene.refreshRoom(); app.persist(); });
+    }
+  };
+  const refit = () => requestAnimationFrame(() => scene.fit?.());
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    refit();
+    if (b.dataset.act === 'deco') { scene.setDecorating(true); render(); }
+    if (b.dataset.act === 'done') { scene.setDecorating(false); app.persist(); render(); }
+    if (b.dataset.tab) { tab = b.dataset.tab; render(); }
+    if (b.dataset.act === 'flip') api.flip();
+    if (b.dataset.act === 'store') api.store();
+    if (b.dataset.mv) { const [dx, dy] = b.dataset.mv.split(',').map(Number); scene.nudge(dx, dy); }
+    if (b.dataset.room) { home[b.dataset.room] = b.dataset.v; scene.refreshRoom(); app.persist(); render(); }
+    if (b.dataset.place) {
+      const kind = b.dataset.place, spot = freeSpot(home, kind);
+      if (!spot) return toast('No room for that right now. Move something first.');
+      const it = { id: uid(), kind, x: spot[0], y: spot[1] };
+      home.items.push(it);
+      scene.afterChange(); scene.select(it); audio.sfxPlay('select');
+    }
+  });
+  render();
+  return api;
 }
 
 // --------------------------------------------------------------------- HUD
@@ -1115,6 +1218,13 @@ export function showBuilding(app, b, actions, onLeave) {
               ${have ? (on ? `<button class="small ghost" data-act="voff" data-id="${id}">Take off</button>` : `<button class="small" data-act="vwear" data-id="${id}">Wear</button>`)
                 : `<button class="small" data-act="vbuy" data-id="${id}" ${s.gold < w.price ? 'disabled' : ''}>Buy</button>`}</div></div>`;
           }).join('')}</div>
+          <h3>🛋 Furniture <small class="hint">for your house (the one marked HOME)</small></h3>
+          <div class="boutique furn-shop">${Object.entries(FURNITURE).filter(([, f]) => f.price).map(([id, f]) => {
+            const n = ownedCount(s, id);
+            return `<div class="vanity ${n ? 'owned' : ''}"><canvas class="furn-ico" data-kind="${id}" width="48" height="48"></canvas>
+              <div class="v-info"><b>${esc(f.name)}</b><small>🪙 ${f.price}${n ? ` · you have ${n}` : ''}</small>
+              <button class="small" data-act="fbuy" data-id="${id}" ${s.gold < f.price ? 'disabled' : ''}>Buy</button></div></div>`;
+          }).join('')}</div>
         </div>`;
     } else if (b.id === 'library') {
       body = `<p>You have <b>${s.decks.length}</b> deck${s.decks.length === 1 ? '' : 's'} (${s.decks.reduce((n, d) => n + d.items.length, 0)} cards).</p>
@@ -1138,6 +1248,7 @@ export function showBuilding(app, b, actions, onLeave) {
     </div>`));
     const look = NPC_LOOKS[{ clinic: 'healer', shop: 'shop', library: 'librarian', hall: 'sage' }[b.id]];
     const cv = node.querySelector('.bld-scene canvas');
+    node.querySelectorAll('canvas.furn-ico').forEach((cv2) => paintFurnIcon(cv2, cv2.dataset.kind));
     // boutique try-on: you, wearing that item
     node.querySelectorAll('canvas.try').forEach((t) => {
       const w = WEARABLES[t.dataset.id];
@@ -1182,6 +1293,7 @@ export function showBuilding(app, b, actions, onLeave) {
         }
         app.persist(); app.refreshPlayerLook(); render();
       };
+      if (act === 'fbuy') { const f = FURNITURE[vid]; buy(f.price, () => { s.home.owned[vid] = (s.home.owned[vid] || 0) + 1; toast(`🛋 Bought a ${f.name}! Place it in your house with Decorate.`); }); return; }
       if (act === 'vbuy') buy(vw.price, () => { s.vanity.push(vid); toast(`👗 Bought the ${vw.name}! Tap Wear to put it on.`); });
       if (act === 'vwear') { wear(vid); audio.sfxPlay('select'); }
       if (act === 'voff') wear('none');
