@@ -1,49 +1,110 @@
-// Tiny chiptune engine on the Web Audio API: original looping tracks + SFX.
-// Each song token is one step (an 8th note). "-" holds the previous note, "." is a rest.
+// Lo-fi music engine on the Web Audio API: chord progressions with soft keys, pads, round bass,
+// swung drums, tape echo and vinyl crackle. Melodies are composed from each song's chords with a
+// fixed seed, so every song is always the same tune, but changes from section to section.
+import { mulberry32 } from './util.js';
 
 const NOTE_IDX = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
-function freq(note, transpose = 0) {
-  const m = /^([A-G]#?)(\d)$/.exec(note);
-  if (!m) return null;
-  const midi = 12 * (Number(m[2]) + 1) + NOTE_IDX[m[1]] + transpose;
-  return 440 * Math.pow(2, (midi - 69) / 12);
-}
-const seq = (s) => s.trim().split(/\s+/).filter((t) => t !== '|');
+const midiOf = (note) => { const m = /^([A-G]#?)(-?\d)$/.exec(note); return m ? 12 * (Number(m[2]) + 1) + NOTE_IDX[m[1]] : null; };
+const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+function freq(note, transpose = 0) { const m = midiOf(note); return m == null ? null : hz(m + transpose); }
 
-const OVERWORLD = {
-  bpm: 132,
-  lead: seq(`E5 . G5 C6 B5 G5 E5 . | F5 . A5 C6 B5 A5 G5 - | E5 . G5 C6 D6 C6 B5 G5 | A5 - G5 - E5 - . . |
-             F5 . A5 D6 C6 A5 F5 . | G5 . B5 D6 C6 B5 A5 - | E5 G5 C6 E6 D6 C6 B5 D6 | C6 - - - . . G5 .`),
-  bass: seq(`C3 . G3 . C3 . G3 . | F2 . C3 . F2 . C3 . | C3 . G3 . C3 . G3 . | A2 . E3 . A2 . E3 . |
-             F2 . C3 . F2 . C3 . | G2 . D3 . G2 . D3 . | C3 . G3 . E3 . G3 . | C3 . G2 . C3 . . .`),
-  drums: seq('k . h . s . h . '.repeat(8)),
+const QUAL = {
+  maj7: [0, 4, 7, 11], maj9: [0, 4, 7, 11, 14], m7: [0, 3, 7, 10], m9: [0, 3, 7, 10, 14], 7: [0, 4, 7, 10], 9: [0, 4, 7, 10, 14],
+  '7sus': [0, 5, 7, 10], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], m: [0, 3, 7], M: [0, 4, 7], add9: [0, 4, 7, 14], dim: [0, 3, 6, 9],
 };
+const SCALES = { majpent: [0, 2, 4, 7, 9], minpent: [0, 3, 5, 7, 10], major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygdom: [0, 1, 4, 5, 7, 8, 10], harmmin: [0, 2, 3, 5, 7, 8, 11] };
+const pat = (str) => str.replace(/\s+/g, '').split('');
 
-const BATTLE = {
-  bpm: 168,
-  lead: seq(`A4 C5 E5 A5 G5 E5 C5 E5 | F4 A4 C5 F5 E5 C5 A4 C5 | G4 B4 D5 G5 F5 D5 B4 D5 | E5 - E5 - G#5 - B5 - |
-             A5 . A5 G5 A5 . C6 . | F5 . F5 E5 F5 . A5 . | G5 F5 E5 D5 E5 D5 C5 B4 | A4 - E5 - A5 - . .`),
-  bass: seq(`A2 A2 A3 A2 A2 A2 A3 A2 | F2 F2 F3 F2 F2 F2 F3 F2 | G2 G2 G3 G2 G2 G2 G3 G2 | E2 E2 E3 E2 E2 E2 G#2 B2 |
-             A2 A2 A3 A2 A2 A2 A3 A2 | F2 F2 F3 F2 F2 F2 F3 F2 | G2 G2 G3 G2 G2 G2 G3 G2 | A2 A2 E2 A2 . . . .`),
-  drums: seq('k h s h k k s h '.repeat(8)),
-};
-
-const TITLE = {
-  bpm: 96,
-  lead: seq(`C5 E5 G5 B5 A5 G5 E5 G5 | F5 A5 C6 A5 G5 E5 D5 E5 | C5 E5 G5 C6 B5 G5 A5 B5 | C6 - G5 - E5 - . . `),
-  bass: seq(`C3 - - - G2 - - - | F2 - - - C3 - - - | A2 - - - E2 - - - | F2 - G2 - C3 - - -`),
-  drums: seq('k . . . h . . . '.repeat(4)),
-};
-
+/**
+ * Songs. prog: one chord per bar. Sections play the progression `reps` times each with a different arrangement
+ * (p=pad k=keys b=bass d=drums l=lead A/B melody). keys: arp | comp | kalimba | arp16. bassStyle: lofi | walk | drive | pedal.
+ */
 export const SONGS = {
-  title: { ...TITLE, leadWave: 'triangle' },
-  meadow: { ...OVERWORLD, leadWave: 'square' },
-  forest: { ...OVERWORLD, bpm: 116, transpose: -5, leadWave: 'triangle' },
-  desert: { ...OVERWORLD, bpm: 124, transpose: 2, leadWave: 'sawtooth' },
-  castle: { ...BATTLE, bpm: 120, transpose: -3, leadWave: 'triangle', drums: seq('k . . . s . . . '.repeat(8)) },
-  battle: { ...BATTLE, leadWave: 'square' },
-  boss: { ...BATTLE, bpm: 184, transpose: -2, leadWave: 'sawtooth' },
+  title: { bpm: 72, swing: 0.6, key: 'C', scale: 'majpent', prog: [['F2', 'maj9'], ['E2', 'm7'], ['D2', 'm9'], ['C2', 'add9']],
+    keys: 'arp', lead: 'bell', density: 0.32, bassStyle: 'pedal', crackle: 0.5, cutoff: 3800,
+    drums: { k: 'x.........x.....', s: '....o.......o...', h: '..x...x...x...x.' },
+    sections: [['pk', 1], ['pkb', 1], ['pkbdlA', 2], ['pkbdlB', 1], ['pkl A', 1]] },
+  meadow: { bpm: 84, swing: 0.6, key: 'C', scale: 'majpent', prog: [['C3', 'maj7'], ['A2', 'm7'], ['D3', 'm9'], ['G2', '7sus']],
+    keys: 'comp', lead: 'soft', density: 0.5, bassStyle: 'lofi', crackle: 0.35, cutoff: 5200,
+    drums: { k: 'x.....x...x.....', s: '....x.......x..o', h: 'x.x.x.x.x.x.x.xx' },
+    sections: [['pkbd', 1], ['pkbdlA', 2], ['pkbdlB', 2], ['pkb', 1], ['pkbdlA', 1]] },
+  forest: { bpm: 76, swing: 0.62, key: 'A', scale: 'minpent', prog: [['A2', 'm9'], ['F2', 'maj7'], ['C3', 'maj7'], ['G2', '6']],
+    keys: 'kalimba', lead: 'flute', density: 0.38, bassStyle: 'lofi', crackle: 0.4, cutoff: 4200,
+    drums: { k: 'x.......x.x.....', s: '........r.......', h: '..x...x...x..xx.' },
+    sections: [['pk', 1], ['pkbd', 1], ['pkbdlA', 2], ['pkbdlB', 1], ['pkl B', 1]] },
+  desert: { bpm: 90, swing: 0.56, key: 'D', scale: 'phrygdom', prog: [['D3', 'm'], ['C3', 'M'], ['A#2', 'maj7'], ['A2', '7']],
+    keys: 'arp', lead: 'pluck', density: 0.55, bassStyle: 'walk', crackle: 0.25, cutoff: 5000,
+    drums: { k: 'x.....x.x.......', s: '....x.......x...', h: 'x.xxx.xxx.xxx.xx' },
+    sections: [['pkbd', 1], ['pkbdlA', 2], ['pbdlB', 1], ['pkbdlB', 1], ['pkbd', 1]] },
+  castle: { bpm: 68, swing: 0.55, key: 'C', scale: 'minor', prog: [['C3', 'm9'], ['G#2', 'maj7'], ['F2', 'm9'], ['G2', '7']],
+    keys: 'comp', lead: 'bell', density: 0.3, bassStyle: 'pedal', crackle: 0.3, cutoff: 3200,
+    drums: { k: 'x...............', s: '........x.......', h: '....x.......x...' },
+    sections: [['pk', 1], ['pkbd', 1], ['pkbdlA', 2], ['pkbdlB', 1]] },
+  battle: { bpm: 124, swing: 0.53, key: 'A', scale: 'minor', prog: [['A2', 'm7'], ['F2', 'maj7'], ['G2', '6'], ['E2', '7']],
+    keys: 'arp16', lead: 'pluck', density: 0.62, bassStyle: 'drive', crackle: 0, cutoff: 6500,
+    drums: { k: 'x.....x.x.....x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' },
+    sections: [['pkbd', 1], ['pkbdlA', 2], ['pkbdlB', 2], ['kbd', 1]] },
+  boss: { bpm: 136, swing: 0.52, key: 'D', scale: 'harmmin', prog: [['D2', 'm'], ['A#1', 'maj7'], ['C2', 'M'], ['A1', '7']],
+    keys: 'arp16', lead: 'saw', density: 0.68, bassStyle: 'drive', crackle: 0, cutoff: 6000,
+    drums: { k: 'x..x..x.x..x..x.', s: '....x.......x...', h: 'xxxxxxxxxxxxxxxx' },
+    sections: [['pkbd', 1], ['pkbdlA', 2], ['pkbdlB', 2], ['pbd', 1]] },
 };
+
+// rhythm templates for the melody (16 steps per bar; 1 = a new note)
+const RHYTHMS = [
+  '1000001000100000', '1000100010000000', '0010001000101000', '1000000010000000', '1010001000000000',
+  '0000100010100000', '1000001000001000', '0010000010000000', '1001000010000000',
+].map((r) => r.split('').map(Number));
+const CADENCE = '1000000000000000'.split('').map(Number);
+
+/** Compose a melody for one pass of the progression: motif, answer, motif again over new chords, cadence. */
+function compose(song, seed) {
+  const rng = mulberry32(seed);
+  const root = NOTE_IDX[song.key];
+  const sc = SCALES[song.scale];
+  const pool = [];
+  for (let m = 60; m <= 86; m++) if (sc.includes((m - root + 120) % 12)) pool.push(m);
+  const bars = song.prog.length, out = [];
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  const thin = (r) => r.map((v) => (v && rng() < 0.5 + song.density * 0.6 ? 1 : 0));
+  const motif = thin(pick(RHYTHMS)), answer = thin(pick(RHYTHMS));
+  let prev = pool[Math.floor(pool.length / 2)];
+  let shape = null;
+  for (let b = 0; b < bars; b++) {
+    const [cr, q] = song.prog[b];
+    const chordPcs = QUAL[q].map((i) => (midiOf(cr) + i) % 12);
+    const rhythm = b === bars - 1 ? CADENCE : b % 2 === 0 ? motif : answer;
+    const steps = [];
+    let k = 0;
+    for (let st = 0; st < 16; st++) {
+      if (!rhythm[st]) continue;
+      let note;
+      if (b === 2 && shape && shape[k] != null) {
+        // bar 3 echoes bar 1's contour, moved onto the new chord
+        const idx = Math.max(0, Math.min(pool.length - 1, pool.indexOf(nearest(pool, prev)) + shape[k]));
+        note = pool[idx];
+      } else {
+        const strong = st % 4 === 0;
+        const cands = pool.filter((m) => Math.abs(m - prev) <= (strong ? 7 : 4) && (!strong || chordPcs.includes(m % 12)));
+        note = cands.length ? pick(cands) : nearest(pool, prev);
+        if (b === bars - 1) note = nearest(pool.filter((m) => m % 12 === chordPcs[0] || m % 12 === chordPcs[2]), prev);
+      }
+      if (b === 0) (shape ||= []).push(pool.indexOf(note) - pool.indexOf(nearest(pool, prev)));
+      steps.push([st, note]);
+      prev = note; k++;
+    }
+    // each note lasts until the next one (or a beat and a half at most)
+    out.push(steps.map(([st, n], i) => [st, n, Math.min(((steps[i + 1]?.[0] ?? 16) - st), 6)]));
+  }
+  return out;
+}
+const nearest = (pool, m) => pool.reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a), pool[0]);
+
+/** Close voicing of a chord around middle C so the pad and keys move smoothly from chord to chord. */
+function voicing(rootNote, q, lo = 55) {
+  const r = midiOf(rootNote);
+  return QUAL[q].map((i) => { let m = r + i; while (m < lo) m += 12; while (m >= lo + 14) m -= 12; return m; }).sort((a, b) => a - b);
+}
 
 class ChipAudio {
   constructor() {
@@ -73,6 +134,7 @@ class ChipAudio {
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      if (this.current) { const n = this.current; this.current = null; this.play(n); }
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
@@ -101,25 +163,100 @@ class ChipAudio {
     o.stop(t + dur + 0.02);
   }
 
-  drum(kind, t, dest) {
-    if (kind === 'k') {
-      this.tone(150, t, 0.12, 'sine', 0.9, dest, 40);
-      return;
-    }
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noise;
-    const f = this.ctx.createBiquadFilter();
-    f.type = kind === 'h' ? 'highpass' : 'bandpass';
-    f.frequency.value = kind === 'h' ? 7000 : 1800;
+  // ------------------------------------------------------------------ instruments
+  env(t, a, peak, d, dest) {
     const g = this.ctx.createGain();
-    const dur = kind === 'h' ? 0.04 : 0.12;
-    g.gain.setValueAtTime(kind === 'h' ? 0.25 : 0.5, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f);
-    f.connect(g);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + a);
+    g.gain.setTargetAtTime(0.0001, t + a, d / 3);
     g.connect(dest);
-    src.start(t);
-    src.stop(t + dur + 0.02);
+    return g;
+  }
+  /** Electric-piano tine: sine carrier with a decaying FM bell on top. */
+  epiano(m, t, dur, vol, dest) {
+    const f = hz(m), c = this.ctx;
+    const car = c.createOscillator(), mod = c.createOscillator(), mg = c.createGain();
+    car.frequency.value = f; mod.frequency.value = f * 2;
+    mg.gain.setValueAtTime(f * 1.4, t); mg.gain.setTargetAtTime(0, t, 0.12);
+    mod.connect(mg); mg.connect(car.frequency);
+    const g = this.env(t, 0.006, vol, dur + 0.5, dest);
+    car.connect(g);
+    for (const o of [car, mod]) { o.start(t); o.stop(t + dur + 1.2); }
+  }
+  pad(ms, t, dur, vol, dest) {
+    const c = this.ctx, lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.4;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.6, dur / 3));
+    g.gain.setValueAtTime(vol, t + dur - 0.05); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.6);
+    lp.connect(g); g.connect(dest);
+    for (const m of ms) for (const det of [-7, 7]) {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = det;
+      o.connect(lp); o.start(t); o.stop(t + dur + 0.7);
+    }
+  }
+  bassNote(m, t, dur, vol, dest, punch = false) {
+    const c = this.ctx, o = c.createOscillator(), o2 = c.createOscillator(), lp = c.createBiquadFilter();
+    o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = hz(m); o2.frequency.value = hz(m);
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(punch ? 900 : 500, t); lp.frequency.setTargetAtTime(280, t, 0.1);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.setTargetAtTime(vol * 0.6, t + 0.05, 0.2); g.gain.setTargetAtTime(0.0001, t + dur, 0.05);
+    o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(dest);
+    for (const x of [o, o2]) { x.start(t); x.stop(t + dur + 0.3); }
+  }
+  leadNote(kind, m, t, dur, vol, dest) {
+    const c = this.ctx, f = hz(m);
+    if (kind === 'bell') { this.epiano(m + 12, t, dur, vol * 0.8, dest); return; }
+    const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
+    o.type = { soft: 'triangle', flute: 'sine', pluck: 'triangle', saw: 'sawtooth' }[kind] || 'triangle';
+    o.frequency.value = f;
+    lp.type = 'lowpass';
+    if (kind === 'pluck' || kind === 'saw') { lp.frequency.setValueAtTime(kind === 'saw' ? 2600 : 3200, t); lp.frequency.setTargetAtTime(700, t, 0.12); lp.Q.value = 2; }
+    else lp.frequency.value = 2400;
+    // gentle vibrato that fades in on held notes
+    if (kind === 'soft' || kind === 'flute') {
+      const lfo = c.createOscillator(), lg = c.createGain();
+      lfo.frequency.value = 5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.006, t + Math.min(dur, 0.5));
+      lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.4);
+    }
+    const atk = kind === 'flute' ? 0.06 : 0.01;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk);
+    if (kind === 'pluck' || kind === 'saw') g.gain.setTargetAtTime(0.0001, t + atk, 0.18);
+    else { g.gain.setTargetAtTime(vol * 0.7, t + atk, 0.2); g.gain.setTargetAtTime(0.0001, t + dur, 0.08); }
+    o.connect(lp); lp.connect(g); g.connect(dest);
+    o.start(t); o.stop(t + dur + 0.6);
+  }
+  kick(t, vol, dest) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.35);
+  }
+  noiseHit(t, vol, dur, type, f, q, dest) {
+    const c = this.ctx, src = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = this.noise; src.playbackRate.value = 0.8 + Math.random() * 0.4;
+    fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(fl); fl.connect(g); g.connect(dest);
+    src.start(t, Math.random() * 0.3); src.stop(t + dur + 0.02);
+  }
+  snare(t, vol, dest, rim = false) {
+    if (rim) { this.tone(820, t, 0.04, 'triangle', vol * 0.5, dest); return; }
+    this.noiseHit(t, vol, 0.2, 'bandpass', 1700, 0.7, dest);
+    this.tone(190, t, 0.09, 'triangle', vol * 0.5, dest);
+  }
+  hat(t, vol, dest) { this.noiseHit(t, vol, 0.035, 'highpass', 7500, 0.5, dest); }
+  crackle(t, dur, amount, dest) {
+    const n = Math.floor(amount * 7 * Math.random());
+    for (let i = 0; i < n; i++) this.noiseHit(t + Math.random() * dur, 0.03 + Math.random() * 0.05, 0.006, 'highpass', 3000, 0.4, dest);
+  }
+
+  // drum() is still used by sound effects
+  drum(kind, t, dest) {
+    if (kind === 'k') return this.kick(t, 0.9, dest);
+    if (kind === 'h') return this.hat(t, 0.25, dest);
+    return this.snare(t, 0.5, dest);
   }
 
   play(name) {
@@ -127,29 +264,73 @@ class ChipAudio {
     this.stop();
     this.current = name;
     if (!this.ctx || !SONGS[name]) return;
-    const song = SONGS[name];
-    const step = 60 / song.bpm / 2;
-    const len = Math.max(song.lead.length, song.bass.length);
-    let i = 0;
-    let next = this.ctx.currentTime + 0.1;
-    const durOf = (track, idx) => {
-      let n = 1;
-      while (track[(idx + n) % track.length] === '-' && n < 8) n++;
-      return n * step;
-    };
+    const song = SONGS[name], c = this.ctx;
+    // per-song bus: warm low-pass, then a tape-style echo send; faded out when the song changes
+    const bus = c.createGain(), warm = c.createBiquadFilter(), out = c.createGain();
+    warm.type = 'lowpass'; warm.frequency.value = song.cutoff || 5000; warm.Q.value = 0.3;
+    bus.connect(warm); warm.connect(out); out.connect(this.music);
+    const echo = c.createDelay(1.5), fb = c.createGain(), wet = c.createGain(), etone = c.createBiquadFilter();
+    const beat = 60 / song.bpm;
+    echo.delayTime.value = beat * 0.75; fb.gain.value = 0.32; wet.gain.value = 0.22;
+    etone.type = 'lowpass'; etone.frequency.value = 2200;
+    const send = c.createGain(); send.connect(echo); echo.connect(etone); etone.connect(fb); fb.connect(echo); etone.connect(wet); wet.connect(out);
+    out.gain.setValueAtTime(0.0001, c.currentTime); out.gain.linearRampToValueAtTime(1, c.currentTime + 1.2);
+    this.bus = { out, nodes: [bus, warm, out, echo, fb, wet, etone, send] };
+
+    // arrangement: expand sections into a list of bars
+    const melodies = { A: compose(song, 1000 + name.length * 77), B: compose(song, 2000 + name.length * 131) };
+    const bars = [];
+    for (const [arr, reps] of song.sections) for (let r = 0; r < reps; r++) song.prog.forEach((ch, bi) => bars.push({ ch, bi, arr, mel: /lA/.test(arr) ? 'A' : /lB/.test(arr) ? 'B' : /l ?A/.test(arr) ? 'A' : /l ?B/.test(arr) ? 'B' : null, lead: arr.includes('l'), rep: r }));
+    const s16 = beat / 4;
+    const dk = pat(song.drums.k), ds = pat(song.drums.s), dh = pat(song.drums.h);
+    let barIdx = 0, step = 0, next = c.currentTime + 0.15;
     const tick = () => {
-      while (next < this.ctx.currentTime + 0.2) {
-        const tr = song.transpose || 0;
-        const l = song.lead[i % song.lead.length];
-        const fl = freq(l, tr);
-        if (fl) this.tone(fl, next, durOf(song.lead, i % song.lead.length) * 0.95, song.leadWave || 'square', 0.18, this.music);
-        const b = song.bass[i % song.bass.length];
-        const fb = freq(b, tr);
-        if (fb) this.tone(fb, next, durOf(song.bass, i % song.bass.length) * 0.9, 'triangle', 0.35, this.music);
-        const d = song.drums[i % song.drums.length];
-        if (d && d !== '.') this.drum(d, next, this.music);
-        next += step;
-        i = (i + 1) % len;
+      while (next < c.currentTime + 0.25) {
+        const bar = bars[barIdx], [cr, q] = bar.ch, arr = bar.arr;
+        const t = next + (step % 2 === 1 ? (song.swing - 0.5) * 2 * s16 : 0); // swing the off-16ths
+        const v = voicing(cr, q);
+        const vel = () => 0.85 + Math.random() * 0.3;
+        if (step === 0) {
+          if (arr.includes('p')) this.pad(v, t, beat * 4, 0.045, bus);
+          if (song.crackle) this.crackle(t, beat * 4, song.crackle, out);
+        }
+        // keys
+        if (arr.includes('k')) {
+          const K = song.keys;
+          if (K === 'comp' && (step === 0 || step === 6 || step === 10)) v.forEach((m, i) => this.epiano(m, t + i * 0.012, step === 0 ? beat * 1.5 : beat * 0.7, 0.05 * vel(), bus));
+          if (K === 'arp' && step % 2 === 0) { const up = [...v, v[1] + 12, v[2] + 12]; this.epiano(up[(step / 2) % up.length], t, beat, 0.06 * vel(), send), this.epiano(up[(step / 2) % up.length], t, beat, 0.06 * vel(), bus); }
+          if (K === 'arp16') { const up = [v[0], v[1], v[2], v[3] ?? v[0] + 12, v[0] + 12, v[3] ?? v[1] + 12, v[2], v[1]]; this.leadNote('pluck', up[step % 8], t, s16 * 1.5, 0.035, bus); }
+          if (K === 'kalimba' && step % 2 === 0 && Math.random() < 0.55) { const m = v[Math.floor(Math.random() * v.length)] + 12; this.epiano(m, t, beat * 0.6, 0.05 * vel(), bus); this.epiano(m, t, beat * 0.6, 0.04, send); }
+        }
+        // bass
+        if (arr.includes('b')) {
+          const r = midiOf(cr) - (midiOf(cr) >= 48 ? 12 : 0), fifth = r + 7;
+          const B = song.bassStyle;
+          if (B === 'lofi') { if (step === 0) this.bassNote(r, t, beat * 1.4, 0.32, bus); if (step === 10) this.bassNote(fifth, t, beat * 0.5, 0.24, bus); if (step === 14) this.bassNote(r + 12, t, beat * 0.4, 0.18, bus); }
+          if (B === 'pedal' && step === 0) this.bassNote(r, t, beat * 3.8, 0.3, bus);
+          if (B === 'walk' && step % 4 === 0) this.bassNote([r, r + 3 + (q.startsWith('m') ? 0 : 1), fifth, r + 10][step / 4], t, beat * 0.9, 0.28, bus);
+          if (B === 'drive' && step % 2 === 0) this.bassNote(step % 8 === 6 ? r + 12 : r, t, s16 * 1.6, 0.26, bus, true);
+        }
+        // drums
+        if (arr.includes('d')) {
+          if (dk[step] === 'x') this.kick(t, 0.75 * vel(), bus);
+          if (ds[step] === 'x') this.snare(t, 0.28 * vel(), bus);
+          if (ds[step] === 'o') this.snare(t, 0.12, bus);
+          if (ds[step] === 'r') this.snare(t, 0.25, bus, true);
+          if (dh[step] === 'x') this.hat(t, (step % 4 === 2 ? 0.12 : 0.07) * vel(), bus);
+        }
+        // melody
+        if (bar.lead && bar.mel) {
+          const ev = melodies[bar.mel][bar.bi].find((e) => e[0] === step);
+          if (ev) {
+            const oct = bar.rep % 2 === 1 && song.lead !== 'bell' ? 12 : 0; // second time round, up an octave
+            this.leadNote(song.lead, ev[1] + oct - (song.lead === 'saw' || song.lead === 'pluck' ? 0 : 0), t, ev[2] * s16 * 0.95, song.lead === 'saw' ? 0.06 : 0.09, bus);
+            this.leadNote(song.lead, ev[1] + oct, t, ev[2] * s16 * 0.9, 0.035, send);
+          }
+        }
+        next += s16;
+        step = (step + 1) % 16;
+        if (step === 0) barIdx = (barIdx + 1) % bars.length;
       }
     };
     tick();
@@ -160,6 +341,12 @@ class ChipAudio {
     clearInterval(this.timer);
     this.timer = null;
     this.current = null;
+    if (this.bus && this.ctx) {
+      const { out, nodes } = this.bus, t = this.ctx.currentTime;
+      out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0.0001, t + 0.5);
+      setTimeout(() => nodes.forEach((n) => { try { n.disconnect(); } catch {} }), 1500);
+      this.bus = null;
+    }
   }
 
   jingle(notes, step = 0.09, wave = 'square') {
@@ -176,10 +363,10 @@ class ChipAudio {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + 0.01;
     switch (name) {
-      case 'select': this.tone(880, t, 0.05, 'square', 0.15, this.sfx); break;
+      case 'select': this.tone(880, t, 0.06, 'triangle', 0.18, this.sfx); break;
       case 'confirm': this.jingle(['E6', 'B6'], 0.05); break;
       case 'correct': this.jingle(['C6', 'E6', 'G6'], 0.06); break;
-      case 'wrong': this.tone(220, t, 0.3, 'sawtooth', 0.25, this.sfx, 90); break;
+      case 'wrong': this.tone(260, t, 0.3, 'triangle', 0.3, this.sfx, 120); break;
       case 'hit': this.drum('s', t, this.sfx); this.tone(300, t, 0.1, 'square', 0.2, this.sfx, 80); break;
       case 'crit': this.drum('s', t, this.sfx); this.jingle(['G6', 'C7'], 0.04, 'sawtooth'); break;
       case 'hurt': this.tone(160, t, 0.2, 'square', 0.3, this.sfx, 60); break;
