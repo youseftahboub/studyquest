@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './style.css';
 import WorldScene from './scenes/WorldScene.js';
 import BattleScene from './scenes/BattleScene.js';
+import { HomeScene } from './scenes/HomeScene.js';
 import { audio } from './audio.js';
 import { aiMode } from './ai.js';
 import { loadSettings, saveSlot, derivedStats, migrateSave } from './state.js';
@@ -106,7 +107,7 @@ app.game = new Phaser.Game({
   physics: { default: 'arcade', arcade: { debug: false, fixedStep: false } },
   scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
   input: { keyboard: { capture: [] } },
-  scene: [Boot, WorldScene, BattleScene],
+  scene: [Boot, WorldScene, BattleScene, HomeScene],
 });
 app.game.registry.set('app', app);
 window.studyquest = app;

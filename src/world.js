@@ -34,6 +34,7 @@ export const BUILDINGS = [
   { id: 'shop', name: 'Item & Gear Shop', door: [12, 29], sign: 'SHOP' },
   { id: 'library', name: 'Great Library', door: [18, 29], sign: 'LIBRARY' },
   { id: 'hall', name: 'Training Hall', door: [22, 29], sign: 'TRAINING' },
+  { id: 'home', name: 'Your House', door: [22, 34], sign: 'HOME' },
 ];
 
 export function zoneAt(tx, ty) {
@@ -118,6 +119,7 @@ export function buildWorld() {
   house(11, 28);
   house(17, 28);
   house(21, 28);
+  house(21, 33); // your house
 
   // Town details: fences, lamps, a well, crates and barrels by the shop, flower beds, a signpost
   for (let x = 4; x <= 9; x++) fix(x, 26, T.FENCE);
@@ -127,7 +129,7 @@ export function buildWorld() {
   fix(10, 30, T.CRATE); fix(10, 28, T.BARREL); fix(10, 29, T.BARREL);
   for (const [x, y] of [[4, 29], [16, 29], [20, 29], [24, 29]]) fix(x, y, T.FLOWERBED);
   fix(16, 33, T.SIGNPOST);
-  for (const [x, y] of [[22, 35], [3, 35]]) fix(x, y, T.FRUITTREE);
+  for (const [x, y] of [[19, 35], [3, 35]]) fix(x, y, T.FRUITTREE);
   // Castle: banners on the wall, torches along the hall
   for (let x = 34; x < 62; x += 4) if (x < 45 || x > 48) fix(x, 25, T.BANNER);
   for (let y = 28; y <= 42; y += 4) { fix(44, y, T.TORCH); fix(49, y, T.TORCH); }

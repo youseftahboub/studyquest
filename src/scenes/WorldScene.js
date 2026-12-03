@@ -295,6 +295,29 @@ export default class WorldScene extends Phaser.Scene {
     releaseDpad(this.app);
     audio.sfxPlay('gate');
     const exitPos = () => this.player.setPosition(b.door[0] * TS + 8, (b.door[1] + 1) * TS + 9);
+    if (b.id === 'home') {
+      // your house is its own little scene you can walk around in
+      this.cameras.main.fadeOut(200, 0, 0, 0);
+      this.cameras.main.once('camerafadeoutcomplete', () => {
+        this.scene.sleep();
+        this.cameras.main.resetFX();
+        this.scene.launch('Home', {
+          playerKey: this.pk,
+          onLeave: () => {
+            this.scene.wake();
+            exitPos();
+            this.doorAt = this.game.loop.time + 800;
+            this.safeUntil = Math.max(this.safeUntil || 0, this.game.loop.time + 1200);
+            this.cameras.main.fadeIn(200);
+            this.busy = false;
+            releaseDpad(this.app);
+            audio.play(this.zoneSong?.() || 'meadow');
+            updateHud(this.app);
+          },
+        });
+      });
+      return;
+    }
     const leave = (then) => {
       clearAllScreens();
       exitPos();

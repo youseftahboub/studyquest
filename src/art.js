@@ -4,7 +4,7 @@ import { mulberry32, shade } from './util.js';
 
 const OUTLINE = '#1b1b2a';
 
-function makeCanvas(w, h) {
+export function makeCanvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -14,7 +14,7 @@ function makeCanvas(w, h) {
 }
 
 /** Adds a 1px dark outline around every opaque region of a canvas. */
-function outline(canvas, color = OUTLINE) {
+export function outline(canvas, color = OUTLINE) {
   const ctx = canvas.getContext('2d');
   const { width: w, height: h } = canvas;
   const img = ctx.getImageData(0, 0, w, h);
@@ -36,6 +36,7 @@ export const AVATAR_OPTIONS = {
   hairStyle: ['short', 'messy', 'spiky', 'buzz', 'cap', 'bob', 'long', 'ponytail', 'twintails', 'bun'],
   top: ['tee', 'hoodie', 'vest', 'jacket', 'suit'],
   bottom: ['pants', 'shorts', 'skirt', 'dress'],
+  shoes: ['shoes', 'sneakers', 'boots', 'heels'],
   hair: ['#2b1d14', '#5a3825', '#a0522d', '#e6be62', '#f3d9a4', '#d9d9d9', '#c0392b', '#2e86de', '#8e44ad'],
   dyeStyle: ['none', 'streak', 'tips', 'under'],
   dye: ['#2d3436', '#5a3825', '#f3d9a4', '#ecf0f1', '#e74c3c', '#e84393', '#f39c12', '#2ecc71', '#2e86de', '#8e44ad'],
@@ -50,8 +51,8 @@ export const STYLE_LABELS = { twintails: 'twin tails', tee: 't-shirt' };
  * Things you can wear. Each sits in one slot. price 0 = free from the start; trinket = forged guardian accessory
  * (its buff lives in items.js). tint = coloured with your accent colour.
  */
-export const WEAR_SLOTS = ['head', 'face', 'neck', 'back'];
-export const SLOT_LABELS = { head: 'Head', face: 'Face', neck: 'Neck', back: 'Back' };
+export const WEAR_SLOTS = ['head', 'face', 'ears', 'neck', 'back'];
+export const SLOT_LABELS = { head: 'Head', face: 'Face', ears: 'Ears', neck: 'Neck', back: 'Back' };
 export const WEARABLES = {
   headband: { slot: 'head', name: 'Headband', price: 0, tint: true },
   beanie: { slot: 'head', name: 'Beanie', price: 60, tint: true, hat: true },
@@ -63,6 +64,9 @@ export const WEARABLES = {
   glasses: { slot: 'face', name: 'Round glasses', price: 0 },
   halfrim: { slot: 'face', name: 'Half-rim glasses', price: 45, tint: true },
   shades: { slot: 'face', name: 'Sunglasses', price: 50 },
+  studs: { slot: 'ears', name: 'Stud earrings', price: 0, tint: true },
+  hoops: { slot: 'ears', name: 'Gold hoops', price: 40 },
+  drops: { slot: 'ears', name: 'Gem drops', price: 55, tint: true },
   scarf: { slot: 'neck', name: 'Scarf', price: 0, tint: true },
   bowtie: { slot: 'neck', name: 'Bow tie', price: 35, tint: true },
   tie: { slot: 'neck', name: 'Necktie', price: 35, tint: true },
@@ -95,8 +99,8 @@ export const DEFAULT_LOOK = {
   dye: '#2d3436',
   shirt: AVATAR_OPTIONS.shirt[0],
   pants: AVATAR_OPTIONS.pants[0],
-  top: 'tee', outer: '#2d3436', bottom: 'pants', belt: true, lashes: false,
-  head: 'none', face: 'none', neck: 'none', back: 'none',
+  top: 'tee', outer: '#2d3436', bottom: 'pants', belt: true, lashes: false, shoes: 'shoes', shoeColor: '#3b2a20',
+  head: 'none', face: 'none', ears: 'none', neck: 'none', back: 'none',
   accColor: '#e74c3c',
   trinket: 'none',
   showTrinket: true,
@@ -159,7 +163,16 @@ function drawCharFrame(look, dir, frame) {
   const hair = look.hair, hairSh = shade(hair, -0.28), hairHi = shade(hair, 0.3);
   const shirt = look.shirt, shirtSh = shade(shirt, -0.25), shirtHi = shade(shirt, 0.2);
   const pants = look.pants, pantsSh = shade(pants, -0.3);
-  const shoe = '#3b2a20', shoeHi = '#6d4c41', eye = '#1a1a2e';
+  const shoe = look.shoeColor || '#3b2a20', shoeHi = shade(shoe, 0.3), eye = '#1a1a2e';
+  const kind = look.shoes || 'shoes', sole = kind === 'sneakers' ? '#f5f6fa' : shade(shoe, -0.35);
+  /** One foot on the map sprite: w wide at row y, toe on the right unless flip. Boots also cover the shin. */
+  const foot = (x, y, w, toeRight = true) => {
+    if (kind === 'boots') p(x + (toeRight ? 0 : 1), y - 2, shoe, Math.max(2, w - 1), 2);
+    if (kind === 'heels') { p(x + (toeRight ? 1 : 0), y, shoe, w - 1, 1); p(toeRight ? x : x + w - 1, y, sole, 1, 1); return; }
+    p(x, y, shoe, w, 1);
+    if (kind === 'sneakers') p(toeRight ? x + w - 1 : x, y, sole, 1, 1);
+    else p(toeRight ? x : x + w - 1, y, shoeHi, 1, 1);
+  };
   const blush = mix(skin, '#ff6f6f', 0.35);
   const capCol = shade(shirt, -0.08), capSh = shade(shirt, -0.32);
 
@@ -186,18 +199,17 @@ function drawCharFrame(look, dir, frame) {
       const top = 18, bottomY = lifted ? 20 : 21;
       col(x + (bare ? (x < 8 ? 1 : 0) : 0), top, pants, bare ? 2 : 3, bottomY - top + 1);
       if (!bare) col(x + (sh ? 2 : 0), top, pantsSh, 1, bottomY - top + 1);
-      p(x - (x < 8 ? 1 : 0), bottomY + 1, shoe, 4, 1);
-      p(x - (x < 8 ? 1 : 0), bottomY + 1, shoeHi, 1, 1);
+      foot(x - (x < 8 ? 1 : 0), bottomY + 1, 4, x >= 8);
     };
     leg(5, view === 'front' ? stepL : stepR, false);
     leg(8, view === 'front' ? stepR : stepL, true);
   } else {
     if (walk === 0 || walk === 2) {
-      col(8, 18, pants, bare ? 2 : 3, 4); if (!bare) col(10, 18, pantsSh, 1, 4); p(9, 22, shoe, 4, 1); p(12, 22, shoeHi);
-      col(4, 18, pantsSh, bare ? 2 : 3, 3); p(3, 21, shoe, 3, 1);
+      col(8, 18, pants, bare ? 2 : 3, 4); if (!bare) col(10, 18, pantsSh, 1, 4); foot(9, 22, 4);
+      col(4, 18, pantsSh, bare ? 2 : 3, 3); foot(3, 21, 3);
       if (!bare) col(6, 18, pants, 3, 1);
     } else {
-      col(6, 18, pants, bare ? 3 : 4, 4); if (!bare) col(6, 18, pantsSh, 1, 4); p(6, 22, shoe, 5, 1); p(10, 22, shoeHi);
+      col(6, 18, pants, bare ? 3 : 4, 4); if (!bare) col(6, 18, pantsSh, 1, 4); foot(6, 22, 5);
     }
   }
 
@@ -402,6 +414,14 @@ function drawCharFrame(look, dir, frame) {
     const gem = look.accColor || '#3498db';
     if (view === 'front') { p(6, U(13), gold); p(9, U(13), gold); p(7, U(14), gem, 2, 2); p(7, U(14), shade(gem, 0.4)); }
     else if (side) { p(9, U(14), gem, 1, 2); }
+  }
+  // ears
+  const ears = worn.ears;
+  if (ears) {
+    const metal = ears === 'hoops' ? gold : ears === 'studs' ? c1 : gold, gem = c1;
+    if (view === 'front') { p(3, hy + 8, metal); p(12, hy + 8, metal); if (ears === 'drops') { p(3, hy + 9, gem); p(12, hy + 9, gem); } if (ears === 'hoops') { p(3, hy + 9, metal); p(12, hy + 9, metal); } }
+    else if (view === 'side') { p(7, hy + 8, metal); if (ears !== 'studs') p(7, hy + 9, ears === 'drops' ? gem : metal); }
+    else { p(3, hy + 8, metal); p(12, hy + 8, metal); }
   }
   // head
   if (head === 'headband') {
@@ -1023,7 +1043,7 @@ const WEAPON_COLORS = [
 ];
 
 /** Small vector-ish pen for pixel art: filled polygons, ellipses and thick lines, all snapped to whole pixels. */
-function pen(ctx, dx = 0, dy = 0) {
+export function pen(ctx, dx = 0, dy = 0) {
   const px = (x, y, col, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x + dx), Math.round(y + dy), w, h); };
   const poly = (pts, col) => {
     ctx.fillStyle = col;
@@ -1063,7 +1083,8 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
   const hair = look.hair, hairSh = shade(hair, -0.3), hairHi = shade(hair, 0.32);
   const shirt = look.shirt, shirtSh = shade(shirt, -0.24), shirtDk = shade(shirt, -0.4), shirtHi = shade(shirt, 0.2);
   const pants = look.pants, pantsSh = shade(pants, -0.28), pantsHi = shade(pants, 0.16);
-  const shoe = '#3b2a20', shoeHi = '#6d4c41', eye = '#1a1a2e', iris = '#3d5a98', white = '#ffffff', mouth = '#7a3b2e';
+  const shoe = look.shoeColor || '#3b2a20', shoeHi = shade(shoe, 0.28), shoeSh = shade(shoe, -0.3), eye = '#1a1a2e', iris = '#3d5a98', white = '#ffffff', mouth = '#7a3b2e';
+  const shoeKind = look.shoes || 'shoes';
   const blush = mix(skin, '#ff6f6f', 0.4);
   const capCol = shade(shirt, -0.08), capSh = shade(shirt, -0.32);
   const W = WEAPON_COLORS[Math.min(weaponTier, WEAPON_COLORS.length - 1)];
@@ -1112,8 +1133,22 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
     B.poly(legBack, pantsSh); B.poly(legFront, pants); B.line(20.8, 33.6, 21.8, 37.6, pantsHi);
     if (bottom === 'shorts') { B.poly([[12.6, 37.6], [15.8, 37.6], [13.4, 44], [10.6, 44]], skinSh); B.poly([[18.4, 38], [22.6, 37.6], [22.6, 44], [18.8, 44]], skin); B.px(12.4, 37, pantsSh, 4, 1); B.px(18.2, 37, shade(pants, -0.15), 5, 1); }
   }
-  B.poly([[8, 44], [14, 44], [14.4, 46.5], [7.6, 46.5]], shoe); B.px(9, 44, shoeHi, 3, 1);
-  B.poly([[18.2, 44], [23.4, 43.6], [26.4, 45.2], [26.4, 46.5], [18.2, 46.5]], shoe); B.px(19.4, 44, shoeHi, 3, 1);
+  // feet: back foot at x0 (toe ~6px ahead), front foot at x1 (toe ~8px ahead)
+  const footShape = (x, toe, back) => {
+    const c = back ? shoeSh : shoe;
+    if (shoeKind === 'heels') {
+      B.poly([[x + 0.4, 43.4], [x + 3.6, 43.6], [x + toe, 46], [x + toe, 46.6], [x + 3, 46.6], [x + 1.4, 45]], c); // arched foot, pointed toe
+      B.px(x, 44.4, shade(c, -0.25), 1, 2.2); // heel
+      B.px(x + 1.6, 43.6, shoeHi, 2, 1);
+      return;
+    }
+    if (shoeKind === 'boots') { B.poly([[x - 0.2, 38.6], [x + 4.4, 38.6], [x + 4.6, 44], [x - 0.2, 44]], c); B.px(x - 0.2, 38.6, shade(c, 0.22), 4.8, 1.2); }
+    B.poly([[x - 0.4, 43.8], [x + toe - 2, 43.4], [x + toe + 0.4, 45], [x + toe + 0.4, 46.6], [x - 0.4, 46.6]], c);
+    if (shoeKind === 'sneakers') { B.px(x - 0.4, 45.8, '#f5f6fa', toe + 0.8, 1); B.px(x + 2, 44, '#f5f6fa', 1, 1); B.px(x + 3.6, 43.8, '#f5f6fa', 1, 1); }
+    else B.px(x + 1, 43.8, shoeHi, 3, 1);
+  };
+  footShape(8, 6, true);
+  footShape(18.4, 8, false);
 
   // ------------------------------------------------ torso, side-on: chest to the right, back to the left
   U.poly([[11.6, 22.6], [14, 20.6], [20, 20.6], [22.4, 22.6], [23, 27.4], [21.8, 33], [12.6, 33], [11.2, 27.6]], shirt);
@@ -1216,6 +1251,13 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
     U.px(18.6, 8.4, c1, 6, 1); U.px(18.6, 9, c1, 1, 3); U.px(24, 9, c2, 1, 2); U.px(19, 12.5, c3, 5, 1); U.line(14.5, 8.8, 18.6, 8.6, c1); reEye();
   } else if (worn.face === 'shades') {
     U.poly([[18.6, 8.6], [25, 8.2], [24.6, 12.4], [19, 12.6]], '#1e272e'); U.line(19.6, 9.6, 21.4, 11.4, '#636e72'); U.line(14.5, 9.4, 18.6, 9.2, '#1e272e');
+  }
+  // ------------------------------------------------ earrings: under the hair, at the jaw
+  if (worn.ears) {
+    const e = worn.ears;
+    if (e === 'studs') U.ell(15.4, 15.6, 0.9, 0.9, c1);
+    if (e === 'hoops') { U.ell(15.4, 17.2, 1.8, 1.9, gold); U.ell(15.4, 17.2, 0.9, 1, skinSh); }
+    if (e === 'drops') { U.px(15, 15, gold, 1, 2); U.ell(15.4, 17.8, 1.1, 1.4, c1); U.px(15, 17, c3); }
   }
   // ------------------------------------------------ neck items
   if (worn.neck === 'scarf') {
