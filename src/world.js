@@ -25,7 +25,7 @@ export const NPCS = [
   { id: 'healer', x: 8, y: 30, name: 'Nurse Ada' },
   { id: 'shop', x: 13, y: 30, name: 'Merchant Kip' },
   { id: 'librarian', x: 19, y: 30, name: 'Librarian Oz' },
-  { id: 'sage', x: 23, y: 33, name: 'Sage Mira' },
+  { id: 'sage', x: 24, y: 34, name: 'Sage Mira' }, // beside your house
 ];
 
 // Walk into a door to go inside.
