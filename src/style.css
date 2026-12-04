@@ -145,7 +145,7 @@ body.in-battle .hud-right, body.in-battle .hud-left { display: none; }
 
 /* ---------- dialogs & toasts */
 #dialogs { display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
-.dialog { width: min(640px, 100%); padding: 14px 16px; margin-bottom: env(safe-area-inset-bottom); animation: rise .15s ease-out; max-height: 80vh; overflow: auto; }
+.dialog { position: relative; width: min(640px, 100%); padding: 14px 16px; margin-bottom: env(safe-area-inset-bottom); animation: rise .15s ease-out; max-height: 80vh; overflow: auto; }
 .speaker { font: 700 14px var(--pixel); color: var(--accent); margin-bottom: 6px; }
 .dialog-text { font-size: 16px; line-height: 1.5; }
 .dialog-opts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 12px; }
