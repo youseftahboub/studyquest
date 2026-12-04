@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ENEMY_TYPES, BOSS_TYPES, enemyKind, drawPortrait, moodFor, WEAPON_KINDS, weaponColors } from '../art.js';
+import { ENEMY_TYPES, BOSS_TYPES, enemyKind, drawPortrait, moodFor, WEAPON_KINDS, weaponColors, HERO_W, HERO_H } from '../art.js';
 import { audio } from '../audio.js';
 import { ZONES } from '../world.js';
 import { drawBackdrop, addAmbience, BACKDROP } from '../backdrop.js';
@@ -310,6 +310,35 @@ export default class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: c, radius: to, alpha: 0, duration, ease: 'Cubic.easeOut', onComplete: () => c.destroy() });
   }
 
+  /** Pixel textures for shots and arrows, coloured by the weapon tier. */
+  makeProjectileTextures(wc) {
+    const key = wc.blade;
+    if (this.projKey === key && this.textures.exists('fx-arrow')) return;
+    this.projKey = key;
+    for (const k of ['fx-arrow', 'fx-bullet', 'fx-flash']) if (this.textures.exists(k)) this.textures.remove(k);
+    const mk = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw((px, py, col, pw = 1, ph = 1) => { x.fillStyle = col; x.fillRect(px, py, pw, ph); }); return c; };
+    this.textures.addCanvas('fx-arrow', mk(18, 5, (r) => {
+      r(3, 2, '#8d6e63', 11, 1); // shaft
+      r(0, 0, '#ecf0f1', 3, 1); r(0, 4, '#ecf0f1', 3, 1); r(1, 1, wc.blade, 3, 1); r(1, 3, wc.blade, 3, 1); // fletching
+      r(14, 1, wc.edge, 2, 3); r(16, 2, wc.blade, 2, 1); r(14, 0, '#2d3436', 1, 1); r(14, 4, '#2d3436', 1, 1); // head
+    }));
+    this.textures.addCanvas('fx-bullet', mk(9, 5, (r) => {
+      r(0, 1, wc.edge, 7, 3); r(2, 0, wc.blade, 5, 5); r(3, 1, '#ffffff', 5, 3); r(8, 2, '#ffffff', 1, 1);
+    }));
+    this.textures.addCanvas('fx-flash', mk(9, 9, (r) => {
+      r(3, 0, '#fff3b0', 3, 9); r(0, 3, '#fff3b0', 9, 3); r(2, 2, '#ffffff', 5, 5); r(1, 1, '#ffd56b', 1, 1); r(7, 7, '#ffd56b', 1, 1); r(7, 1, '#ffd56b', 1, 1); r(1, 7, '#ffd56b', 1, 1);
+    }));
+  }
+
+  /** A small hit spark where a projectile lands. */
+  impact(x, y, tint) {
+    this.burst(x, y, [0xffffff, tint], 6, 24);
+    this.ring(x, y, tint, 2, 14, 180);
+    const e = this.enemySprite;
+    e.setTintFill(0xffffff); this.time.delayedCall(60, () => e.clearTint());
+    audio.sfxPlay('hit');
+  }
+
   async playerAttackAnim(big, kind = 'strike') {
     const p = this.playerSprite, b = this.playerBase, e = this.enemySprite;
     const wk = WEAPON_KINDS.includes(this.save.look?.weapon) ? this.save.look.weapon : 'sword';
@@ -338,21 +367,41 @@ export default class BattleScene extends Phaser.Scene {
       this.stopIdle();
       p.anims.stop(); p.setFrame(2);
       const shots = wk === 'bow' ? (big ? 3 : 1) : big ? 6 : 4;
+      this.makeProjectileTextures(wc);
       for (let i = 0; i < shots; i++) {
-        const sx = p.x + 34, sy = p.y - 6 + (wk === 'pistols' ? (i % 2) * 8 : 0);
-        const bullet = wk === 'bow'
-          ? this.add.rectangle(sx, sy, 16, 2, 0xecf0f1).setDepth(31)
-          : this.add.rectangle(sx, sy, 7, 3, tint).setDepth(31);
-        if (wk === 'pistols') { const fl = this.add.circle(sx, sy, 5, 0xfff3b0).setDepth(32); this.tweens.add({ targets: fl, scale: 0.2, alpha: 0, duration: 90, onComplete: () => fl.destroy() }); }
-        this.tweens.add({ targets: p, x: b.x - 4, duration: 50, yoyo: true }); // recoil
-        audio.sfxPlay('select');
-        const ty = e.y + Phaser.Math.Between(-8, 8);
-        this.tweens.add({ targets: bullet, x: e.x - 10, y: ty, duration: wk === 'bow' ? 220 : 130, ease: 'Linear', onComplete: () => {
-          bullet.destroy();
-          this.burst(e.x - 8, ty, [0xffffff, tint], 5, 22);
-          e.setTintFill(0xffffff); this.time.delayedCall(60, () => e.clearTint());
-        } });
-        await this.wait(wk === 'bow' ? 160 : 90);
+        // muzzle / string positions follow the hands in the attack frame (sprite is scaled from its centre)
+        const k = this.playerBase.scale, ox = p.x - (HERO_W / 2) * k, oy = p.y - (HERO_H / 2) * k;
+        const sx = ox + (wk === 'bow' ? 30 : 39) * k, sy = oy + (wk === 'bow' ? 28.4 : i % 2 ? 23.6 : 29.4) * k;
+        const ty = e.y + Phaser.Math.Between(-6, 6), tx = e.x - 10;
+        this.tweens.add({ targets: p, x: b.x - (wk === 'bow' ? 2 : 5), duration: 50, yoyo: true }); // recoil
+        if (wk === 'pistols') {
+          const fl = this.add.image(sx + 4, sy, 'fx-flash').setDepth(32).setScale(k);
+          this.tweens.add({ targets: fl, scale: k * 0.3, alpha: 0, duration: 90, onComplete: () => fl.destroy() });
+          audio.sfxPlay('shot');
+          const shot = this.add.image(sx, sy, 'fx-bullet').setDepth(31).setScale(k).setAngle(Phaser.Math.RadToDeg(Math.atan2(ty - sy, tx - sx)));
+          // a fading trail of afterimages
+          const trail = this.time.addEvent({ delay: 16, loop: true, callback: () => {
+            const g = this.add.image(shot.x, shot.y, 'fx-bullet').setDepth(30).setScale(k * 0.8).setAngle(shot.angle).setAlpha(0.45).setTint(tint);
+            this.tweens.add({ targets: g, alpha: 0, scale: k * 0.3, duration: 140, onComplete: () => g.destroy() });
+          } });
+          this.tweens.add({ targets: shot, x: tx, y: ty, duration: 150, ease: 'Linear', onComplete: () => { trail.remove(); shot.destroy(); this.impact(tx, ty, tint); } });
+          await this.wait(95);
+        } else {
+          audio.sfxPlay('bow');
+          const arrow = this.add.image(sx, sy, 'fx-arrow').setDepth(31).setScale(k);
+          const dur = 300, peak = Math.min(sy, ty) - 26 - i * 6;
+          // a real arc: x moves steadily while y rises and falls; the arrow points along its path
+          const st = { t: 0 };
+          let lx = sx, ly = sy;
+          this.tweens.add({ targets: st, t: 1, duration: dur, ease: 'Linear',
+            onUpdate: () => {
+              const t = st.t, x = sx + (tx - sx) * t;
+              const y = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * peak + t * t * ty;
+              arrow.setPosition(x, y).setAngle(Phaser.Math.RadToDeg(Math.atan2(y - ly, x - lx))); lx = x; ly = y;
+            },
+            onComplete: () => { this.impact(tx, ty, tint); this.tweens.add({ targets: arrow, alpha: 0, duration: 200, delay: 120, onComplete: () => arrow.destroy() }); } });
+          await this.wait(170);
+        }
       }
       await this.wait(160);
       hit(6);

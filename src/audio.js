@@ -385,6 +385,8 @@ class ChipAudio {
       case 'levelup': this.jingle(['C5', 'D5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7'], 0.07); break;
       case 'defeat': this.jingle(['G4', 'F4', 'E4', 'D4', 'C4'], 0.15, 'triangle'); break;
       case 'gate': this.tone(100, t, 0.25, 'square', 0.2, this.sfx); break;
+      case 'shot': this.noiseHit(t, 0.35, 0.07, 'bandpass', 2400, 1.2, this.sfx); this.tone(520, t, 0.06, 'square', 0.12, this.sfx, 180); break;
+      case 'bow': this.tone(180, t, 0.12, 'triangle', 0.25, this.sfx, 90); this.noiseHit(t + 0.02, 0.12, 0.15, 'highpass', 3000, 0.5, this.sfx); break;
       case 'coin': this.jingle(['B5', 'E6'], 0.05); break;
     }
   }
