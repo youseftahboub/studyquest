@@ -16,6 +16,9 @@ export class HomeScene extends Phaser.Scene {
   }
 
   create() {
+    // the scene object is reused on every visit: clear everything from the last one
+    this.leaving = false;
+    this.drag = null;
     this.home = this.app.save.home;
     this.decorating = false;
     this.selected = null;
