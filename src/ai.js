@@ -86,14 +86,15 @@ async function callShared(text, images, system, onWait) {
 // ------------------------------------------------------------- Google Gemini (free key from AI Studio)
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
-let geminiModelCache = null;
+let geminiModels = null; // ranked list of usable models, best first
 
 /**
  * Google renames its models every few months, so instead of hard-coding one we ask which models this key
- * can use and pick the newest regular "Flash" model (fast, and on the free tier).
+ * can use and rank the regular "Flash" models (newest first, Lite last). If the best one is overloaded we
+ * fall back down the list.
  */
-export async function pickGeminiModel(key, { fresh = false } = {}) {
-  if (geminiModelCache && !fresh) return geminiModelCache;
+export async function listGeminiModels(key, { fresh = false } = {}) {
+  if (geminiModels && !fresh) return geminiModels;
   const res = await fetch(`${GEMINI}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
   if (!res.ok) throw new Error(await geminiError(res));
   const list = ((await res.json()).models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'));
@@ -103,17 +104,18 @@ export async function pickGeminiModel(key, { fresh = false } = {}) {
   const pool = stable.length ? stable : flash;
   if (!pool.length) throw new Error('This key has no Gemini Flash model available. Check the key in Google AI Studio.');
   const ver = (m) => parseFloat((/(\d+(?:\.\d+)?)/.exec(id(m)) || [0, 0])[1]);
-  const latestAlias = pool.find((m) => /flash-latest$/i.test(id(m)));
-  pool.sort((a, b) => (/lite/i.test(id(a)) - /lite/i.test(id(b))) || ver(b) - ver(a));
-  geminiModelCache = (latestAlias || pool[0]).name;
-  return geminiModelCache;
+  pool.sort((a, b) => (/flash-latest$/i.test(id(b)) - /flash-latest$/i.test(id(a))) || (/lite/i.test(id(a)) - /lite/i.test(id(b))) || ver(b) - ver(a));
+  geminiModels = pool.slice(0, 5).map((m) => m.name);
+  return geminiModels;
 }
+export const pickGeminiModel = async (key, opts) => (await listGeminiModels(key, opts))[0];
 
 async function geminiError(res) {
   let msg = `Error ${res.status}`, raw = null;
   try { raw = await res.json(); msg = raw?.error?.message || msg; } catch {}
   if (res.status === 400 && /api key/i.test(msg)) return 'Google rejected the key. Copy the whole key again from aistudio.google.com/apikey.';
   if (res.status === 403) return 'This key isn’t allowed to use the Gemini API. Create a new key in Google AI Studio.';
+  if (res.status === 503 || res.status === 500 || /high demand|overloaded|unavailable/i.test(msg)) { const e = new Error('BUSY'); throw e; }
   if (res.status === 429) {
     const retry = (raw?.error?.details || []).find((d) => d.retryDelay)?.retryDelay;
     const e = new Error('RATE');
@@ -134,34 +136,50 @@ async function callGemini(settings, text, images, system = SYSTEM_PROMPT, onWait
     contents: [{ role: 'user', parts }],
     generationConfig: { temperature: 0.4, maxOutputTokens: 8192, responseMimeType: 'application/json' },
   });
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const model = await pickGeminiModel(key);
-    const res = await fetch(`${GEMINI}/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body });
-    if (res.ok) {
-      const data = await res.json();
-      const cand = data.candidates?.[0];
-      if (!cand) throw new Error(data.promptFeedback?.blockReason ? `Gemini refused this part (${data.promptFeedback.blockReason}).` : 'Gemini sent back an empty answer.');
-      return (cand.content?.parts || []).map((p) => p.text || '').join('');
+  // Try the best model; if Google says it's overloaded, fall back to the next one. Rate limits wait instead.
+  let rateWaits = 0, busyRounds = 0;
+  for (let guard = 0; guard < 20; guard++) {
+    const models = await listGeminiModels(key);
+    let allBusy = true;
+    for (const model of models) {
+      const res = await fetch(`${GEMINI}/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body });
+      if (res.ok) {
+        const data = await res.json();
+        const cand = data.candidates?.[0];
+        if (!cand) throw new Error(data.promptFeedback?.blockReason ? `Gemini refused this part (${data.promptFeedback.blockReason}).` : 'Gemini sent back an empty answer.');
+        if (model !== models[0]) geminiModels = [model, ...models.filter((m) => m !== model)]; // stick with what works
+        lastGeminiModel = model;
+        return (cand.content?.parts || []).map((p) => p.text || '').join('');
+      }
+      if (res.status === 404) { geminiModels = null; allBusy = false; break; } // retired: re-list
+      try { throw new Error(await geminiError(res)); }
+      catch (e) {
+        if (e.message === 'BUSY') continue; // overloaded: try the next model
+        if (e.message !== 'RATE') throw e;
+        if (e.daily) throw new Error('You’ve used today’s free Gemini questions. Try again tomorrow, or switch to a Claude key in Settings.');
+        if (++rateWaits > 3) throw new Error('Gemini’s free limit is busy. Wait a minute and try again.');
+        onWait?.(Math.round(e.retryMs / 1000));
+        await new Promise((r) => setTimeout(r, e.retryMs)); // free tier allows only a few calls a minute
+        allBusy = false;
+        break;
+      }
     }
-    if (res.status === 404) { geminiModelCache = null; continue; } // model retired: pick again
-    try { throw new Error(await geminiError(res)); }
-    catch (e) {
-      if (e.message !== 'RATE') throw e;
-      if (e.daily) throw new Error('You’ve used today’s free Gemini questions. Try again tomorrow, or switch to a Claude key in Settings.');
-      if (attempt === 3) throw new Error('Gemini’s free limit is busy. Wait a minute and try again.');
-      onWait?.(Math.round(e.retryMs / 1000));
-      await new Promise((r) => setTimeout(r, e.retryMs)); // free tier allows only a few calls a minute
+    if (allBusy) {
+      if (++busyRounds > 2) throw new Error('Google’s AI is very busy right now. Try again in a few minutes.');
+      onWait?.(8);
+      await new Promise((r) => setTimeout(r, 8000)); // every model overloaded: short pause, then once more
     }
   }
   throw new Error('Gemini could not answer.');
 }
+let lastGeminiModel = null;
 
 export async function testGeminiKey(key) {
-  geminiModelCache = null;
-  const model = await pickGeminiModel(key, { fresh: true });
+  geminiModels = null;
+  await listGeminiModels(key, { fresh: true });
   const out = await callGemini({ geminiKey: key }, 'Reply with {"ok":true}', [], 'You reply with JSON only.');
   if (!/ok/i.test(out)) throw new Error('Gemini answered oddly. Try again.');
-  return model.replace(/^models\//, '');
+  return (lastGeminiModel || '').replace(/^models\//, '');
 }
 
 /** One call to whichever AI is set up. */

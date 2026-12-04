@@ -16,11 +16,11 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 const GEMINI = Deno.env.get('GEMINI_BASE') ?? 'https://generativelanguage.googleapis.com/v1beta'; // overridable only for local tests
 const DAILY = Number(Deno.env.get('AI_DAILY_LIMIT') ?? 30);
-let model: string | null = null;
+let models: string[] | null = null; // ranked, best first
 
-/** Google renames models often: ask which Flash models the key can use and take the newest regular one. */
-async function pickModel(key: string, fresh = false): Promise<string> {
-  if (model && !fresh) return model;
+/** Google renames models often: list the Flash models this key can use, newest first and Lite last. */
+async function listModels(key: string, fresh = false): Promise<string[]> {
+  if (models && !fresh) return models;
   const res = await fetch(`${GEMINI}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
   if (!res.ok) throw new Error(`model list failed (${res.status})`);
   const list = ((await res.json()).models ?? []).filter((m: any) => (m.supportedGenerationMethods ?? []).includes('generateContent'));
@@ -30,10 +30,10 @@ async function pickModel(key: string, fresh = false): Promise<string> {
   const pool = stable.length ? stable : flash;
   if (!pool.length) throw new Error('no Gemini Flash model available for this key');
   const ver = (m: any) => parseFloat((/(\d+(?:\.\d+)?)/.exec(id(m)) ?? ['0', '0'])[1]);
-  const alias = pool.find((m: any) => /flash-latest$/i.test(id(m)));
-  pool.sort((a: any, b: any) => (Number(/lite/i.test(id(a))) - Number(/lite/i.test(id(b)))) || ver(b) - ver(a));
-  model = (alias ?? pool[0]).name;
-  return model!;
+  const latest = (m: any) => Number(/flash-latest$/i.test(id(m)));
+  pool.sort((a: any, b: any) => (latest(b) - latest(a)) || (Number(/lite/i.test(id(a))) - Number(/lite/i.test(id(b)))) || ver(b) - ver(a));
+  models = pool.slice(0, 5).map((m: any) => m.name as string);
+  return models!;
 }
 
 /** The project's secret key, provided by Supabase (new-style keys first, then the legacy service_role key). */
@@ -75,24 +75,29 @@ Deno.serve(async (req) => {
       contents: [{ role: 'user', parts }],
       generationConfig: { temperature: 0.4, maxOutputTokens: 8192, responseMimeType: 'application/json' },
     });
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const m = await pickModel(key, attempt > 0);
-      const res = await fetch(`${GEMINI}/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body });
-      if (res.status === 404) continue; // model retired: pick again
-      if (res.status === 429) {
-        const err = await res.json().catch(() => ({}));
-        const retry = (err?.error?.details ?? []).find((d: any) => d.retryDelay)?.retryDelay;
-        const daily = /per.?day|daily/i.test(err?.error?.message ?? '');
-        return json({ error: daily ? 'shared_daily' : 'busy', retryMs: retry ? Math.min(65000, parseFloat(retry) * 1000 + 500) : 20000 }, 503);
+    // best model first; if Google says it's overloaded, fall back to the next one
+    for (let pass = 0; pass < 2; pass++) {
+      const ranked = await listModels(key, pass > 0);
+      for (const m of ranked) {
+        const res = await fetch(`${GEMINI}/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body });
+        if (res.status === 404) break; // retired: re-list on the next pass
+        if (res.status === 429) {
+          const err = await res.json().catch(() => ({}));
+          const retry = (err?.error?.details ?? []).find((d: any) => d.retryDelay)?.retryDelay;
+          const daily = /per.?day|daily/i.test(err?.error?.message ?? '');
+          return json({ error: daily ? 'shared_daily' : 'busy', retryMs: retry ? Math.min(65000, parseFloat(retry) * 1000 + 500) : 20000 }, 503);
+        }
+        if (res.status === 503 || res.status === 500) continue; // overloaded: try the next model
+        if (!res.ok) return json({ error: 'gemini', status: res.status, message: (await res.text()).slice(0, 300) }, 502);
+        const data = await res.json();
+        const cand = data.candidates?.[0];
+        if (!cand) return json({ error: 'blocked', reason: data.promptFeedback?.blockReason ?? 'empty' }, 422);
+        const out = (cand.content?.parts ?? []).map((p: any) => p.text ?? '').join('');
+        if (m !== ranked[0]) models = [m, ...ranked.filter((x) => x !== m)]; // stick with what works
+        await admin.rpc('bump_ai_usage', { uid: user.id }); // count it only once it worked
+        return json({ text: out, left: Math.max(0, DAILY - used - 1), limit: DAILY });
       }
-      if (!res.ok) return json({ error: 'gemini', status: res.status, message: (await res.text()).slice(0, 300) }, 502);
-      const data = await res.json();
-      const cand = data.candidates?.[0];
-      if (!cand) return json({ error: 'blocked', reason: data.promptFeedback?.blockReason ?? 'empty' }, 422);
-      const out = (cand.content?.parts ?? []).map((p: any) => p.text ?? '').join('');
-      // count it only once it worked
-      await admin.rpc('bump_ai_usage', { uid: user.id });
-      return json({ text: out, left: Math.max(0, DAILY - used - 1), limit: DAILY });
+      if (pass === 0 && models) return json({ error: 'busy', retryMs: 8000 }, 503); // every model overloaded: the game waits and retries
     }
     return json({ error: 'gemini', message: 'model not found' }, 502);
   } catch (e) {
