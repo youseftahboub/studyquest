@@ -49,6 +49,25 @@ const app = {
 
   openMenu(sub, files = null) {
     const world = this.game.scene.getScene('World');
+    // inside your house: pause the house instead of the (sleeping) overworld
+    if (this.game.scene.isActive('Home')) {
+      const home = this.game.scene.getScene('Home');
+      if (home.leaving) return;
+      releaseDpad(this);
+      if (home.decorating) home.setDecorating(false);
+      this.game.scene.pause('Home');
+      if (this.homePanel) this.homePanel.hidden = true;
+      const closeHome = () => {
+        document.getElementById('ui').querySelectorAll('.screen').forEach((n) => n.remove());
+        if (this.homePanel) this.homePanel.hidden = false;
+        if (this.save) this.game.scene.resume('Home');
+        updateHud(this);
+      };
+      if (sub === 'library') showLibrary(this, closeHome);
+      else if (sub === 'add') showAddMaterial(this, () => showLibrary(this, closeHome), files);
+      else showMenu(this, closeHome);
+      return;
+    }
     if (!world || !this.game.scene.isActive('World')) return;
     world.busy = true;
     releaseDpad(this);
@@ -79,11 +98,26 @@ const app = {
   },
 
   refreshPlayerLook() {
-    this.game.scene.getScene('World')?.refreshLook();
+    const world = this.game.scene.getScene('World');
+    world?.refreshLook();
+    // the house borrows the overworld's player texture: follow the swap
+    const home = this.game.scene.getScene('Home');
+    if (home && home.player && (this.game.scene.isActive('Home') || this.game.scene.isPaused('Home'))) {
+      home.pk = world.pk;
+      home.player.setTexture(world.pk, 0);
+      home.player.anims.play(`${world.pk}-idle-${home.facing ?? 0}`, true);
+    }
   },
 
   quitToTitle() {
     const world = this.game.scene.getScene('World');
+    // quitting from inside the house: save the hero on the doorstep outside, not inside the wall
+    if (this.game.scene.isActive('Home') || this.game.scene.isPaused('Home')) {
+      world?.homeDoorstep?.();
+      this.homePanel?.remove();
+      this.game.scene.stop('Home');
+      if (world) world.busy = false;
+    }
     world?.persistPos?.();
     this.persist();
     this.game.scene.stop('Battle');
