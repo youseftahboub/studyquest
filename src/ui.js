@@ -1673,7 +1673,8 @@ export function installEscape(app) {
     // 3) decorating the house: finish
     const done = document.querySelector('.home-panel [data-act=done]');
     if (visible(done)) { e.preventDefault(); done.click(); return; }
-    // 4) walking around: open the menu
+    // 4) walking around (outside or in your house): open the menu
+    if (app.save && app.game?.scene?.isActive('Home')) { e.preventDefault(); app.openMenu?.(); return; }
     const world = app.game?.scene?.getScene('World');
     if (app.save && world?.scene.isActive() && !world.busy && !app.game.scene.isActive('Battle')) { e.preventDefault(); app.openMenu?.(); }
   });

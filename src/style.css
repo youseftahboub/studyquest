@@ -439,3 +439,4 @@ button:active { box-shadow: 0 1px 0 #b58f3b, inset 0 2px 0 rgba(255,255,255,.2);
 .panel.signin .msg { margin: 0; font-size: 13px; }
 .panel.signin .good { color: #7bed9f; } .panel.signin .bad { color: #ff7675; }
 .panel.signin .switch a { color: var(--gold, #f6d58e); }
+.home-panel[hidden] { display: none !important; }
