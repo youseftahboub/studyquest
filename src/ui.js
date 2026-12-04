@@ -1,6 +1,7 @@
 // DOM menus layered over the game canvas.
 import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview, drawHeroFrame, HERO_W, HERO_H, WEARABLES, WEAR_SLOTS, SLOT_LABELS, FREE_WEARABLES, DYE_LABELS, STYLE_LABELS } from './art.js';
 import { ABILITIES } from './abilities.js';
+import { cloud, cloudAvailable, onCloudChange, signIn, signUp, signOut, resetPassword, updatePassword, syncAll } from './cloud.js';
 import { FURNITURE, WALL_STYLES, FLOOR_STYLES, drawFurniture, ownedCount, placedCount, freeSpot, canPlace } from './home.js';
 import { MATERIALS, TRINKETS, WEAPON_RECIPES, ARMOR_RECIPES, canAfford, pay, recipeChips, equipped } from './items.js';
 import { audio } from './audio.js';
@@ -116,10 +117,12 @@ export function showSlots(app) {
       <h2>Choose a save slot</h2>
       <p class="hint">Each slot keeps its own hero, decks and progress — e.g. one per class.<br>
       📄 <b>Adding PDFs or PowerPoints?</b> Play a slot, then tap <b>📚</b> in the top-right corner.</p>
+      <div class="cloud-bar"></div>
       <div class="slots"></div>
       <div class="row"><button class="ghost" data-act="settings">⚙ Settings</button></div>
     </div>
   </div>`));
+  mountCloudBar(app, node.querySelector('.cloud-bar'), () => showSlots(app));
   const wrap = node.querySelector('.slots');
   slots.forEach((s, i) => {
     const n = i + 1;
@@ -140,7 +143,7 @@ export function showSlots(app) {
       if (act === 'new') showAvatarCreator(app, { slot: n });
       if (act === 'backup') showBackup(app, n, s);
       if (act === 'delete') {
-        const c = await dialog(`Delete slot ${n} (${s.name}, Lv ${s.level})? This removes its decks and progress on this device.`, ['Cancel', 'Delete']);
+        const c = await dialog(`Delete slot ${n} (${s.name}, Lv ${s.level})? This removes its decks and progress${cloud.user ? ' here and from your online save' : ' on this device'}.`, ['Cancel', 'Delete']);
         if (c === 1) { deleteSlot(n); showSlots(app); }
       }
       if (act === 'import') showBackup(app, n, null);
@@ -460,6 +463,102 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
     app.startGame(save);
   });
   render();
+}
+
+// ------------------------------------------------------------------- cloud saves
+
+const syncLabel = () => ({ synced: `☁ Saved online${cloud.lastSync ? ` · ${new Date(cloud.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`, pending: '☁ Saving soon…', saving: '☁ Syncing…', error: `⚠ Not saved online yet: ${cloud.error || 'will retry'}` }[cloud.status] || '☁ Online saves on');
+
+/** The strip on the slot screen: sign in, or who you're signed in as and whether it's synced. */
+function mountCloudBar(app, el, rerender) {
+  if (!cloudAvailable()) { el.remove(); return; }
+  const paint = () => {
+    if (!el.isConnected) return off();
+    el.innerHTML = cloud.user
+      ? `<span class="cb-state ${cloud.status}">${esc(syncLabel())}</span><span class="cb-who">${esc(cloud.user.email || '')}</span><button class="small ghost" data-act="cloud-out">Sign out</button>`
+      : `<span>☁ <b>Keep your progress safe.</b> Sign in to save online and play on any device.</span><button class="small" data-act="cloud-in">Sign in</button>`;
+  };
+  let lastStatus = cloud.status;
+  const off = onCloudChange(() => {
+    // fresh saves arrived from the account: redraw the slot cards
+    if (lastStatus !== 'synced' && cloud.status === 'synced' && el.isConnected) { lastStatus = cloud.status; return rerender(); }
+    lastStatus = cloud.status; paint();
+  });
+  el.addEventListener('click', async (e) => {
+    const a = e.target.closest('button')?.dataset.act;
+    if (a === 'cloud-in') showSignIn(app, rerender);
+    if (a === 'cloud-out') {
+      const c = await dialog('Sign out? Your saves stay online and on this device. Sign in again any time to keep syncing.', ['Cancel', 'Sign out']);
+      if (c === 1) { await signOut(); rerender(); }
+    }
+  });
+  paint();
+}
+
+/** Email + password sign-in / create account / forgot password. */
+export function showSignIn(app, onDone) {
+  let mode = 'in';
+  const node = mountScreen(h(`<div class="menu-screen dim"><div class="panel signin"></div></div>`));
+  const box = node.querySelector('.signin');
+  const render = (msg = '', ok = false) => {
+    box.innerHTML = `<h2>${{ in: '☁ Sign in', up: '☁ Create an account', reset: 'Reset your password' }[mode]}</h2>
+      <p class="hint">${mode === 'reset' ? 'We’ll email you a link to set a new password.' : 'Your save slots are stored online under this account, so clearing your browser or switching devices won’t lose them.'}</p>
+      <form class="col">
+        <label class="field">Email <input type="email" name="email" autocomplete="email" required></label>
+        ${mode === 'reset' ? '' : `<label class="field">Password <input type="password" name="pw" minlength="8" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" required></label>`}
+        ${mode === 'up' ? `<label class="field">Password again <input type="password" name="pw2" minlength="8" autocomplete="new-password" required></label>` : ''}
+        ${msg ? `<p class="${ok ? 'good' : 'bad'} msg">${esc(msg)}</p>` : ''}
+        <div class="row"><button type="button" class="ghost" data-act="back">Back</button><button type="submit">${{ in: 'Sign in', up: 'Create account', reset: 'Send link' }[mode]}</button></div>
+      </form>
+      <p class="hint switch">${mode === 'in' ? `New here? <a href="#" data-m="up">Create an account</a> · <a href="#" data-m="reset">Forgot password?</a>` : `Have an account? <a href="#" data-m="in">Sign in</a>`}</p>`;
+    box.querySelector('input').focus();
+  };
+  box.addEventListener('click', (e) => {
+    const m = e.target.closest('[data-m]')?.dataset.m;
+    if (m) { e.preventDefault(); mode = m; render(); }
+    if (e.target.closest('[data-act=back]')) { node.remove(); onDone?.(); }
+  });
+  box.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target), email = String(f.get('email') || '').trim(), pw = String(f.get('pw') || '');
+    const btn = box.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'One moment…';
+    try {
+      if (mode === 'up') {
+        if (pw !== f.get('pw2')) throw new Error('The passwords don’t match.');
+        const { needsConfirm } = await signUp(email, pw);
+        if (needsConfirm) { mode = 'in'; render('Account created! Check your email for a confirmation link, then sign in here.', true); return; }
+      } else if (mode === 'reset') {
+        await resetPassword(email); mode = 'in'; render('If that email has an account, a reset link is on its way.', true); return;
+      } else await signIn(email, pw);
+      node.remove();
+      toast('☁ Signed in. Your saves now sync online.', 3500);
+      onDone?.();
+    } catch (err) { render(err.message); box.querySelector('input[type=email]').value = email; }
+  });
+  render();
+}
+
+/** First sign-in on a device that already has a different hero in a slot: ask which to keep. */
+export async function chooseCloudConflict(slot, local, remote) {
+  const when = (t) => (t ? new Date(t).toLocaleDateString() : '?');
+  const c = await dialog(
+    `Slot ${slot} has a different hero on this device than in your account.\n\nThis device: ${local.name}, Lv ${local.level} (played ${when(local.updatedAt)})\nOnline: ${remote.name}, Lv ${remote.level} (played ${when(remote.updatedAt)})\n\nWhich one should slot ${slot} keep? The other is replaced.`,
+    [`Keep online (Lv ${remote.level})`, `Keep this device (Lv ${local.level})`],
+    { speaker: '☁ Two saves for one slot' }
+  );
+  return c === 1 ? 'local' : 'cloud';
+}
+
+/** After a password-reset email link: let them set the new password. */
+export function showNewPassword() {
+  const node = mountScreen(h(`<div class="menu-screen dim"><div class="panel signin"><h2>Set a new password</h2>
+    <form class="col"><label class="field">New password <input type="password" name="pw" minlength="8" autocomplete="new-password" required></label>
+    <p class="bad msg" hidden></p><div class="row"><button type="submit">Save password</button></div></form></div></div>`));
+  node.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await updatePassword(new FormData(e.target).get('pw')); node.remove(); toast('🔑 Password updated. You’re signed in.'); }
+    catch (err) { const m = node.querySelector('.msg'); m.hidden = false; m.textContent = err.message; }
+  });
 }
 
 // ------------------------------------------------------------------- house

@@ -427,3 +427,15 @@ button:active { box-shadow: 0 1px 0 #b58f3b, inset 0 2px 0 rgba(255,255,255,.2);
 .hp-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; background: var(--panel2); color: var(--text); border-color: #6a6aa8; box-shadow: none; }
 .hp-item canvas, .furn-ico { image-rendering: pixelated; }
 .furn-shop .furn-ico { background: #3a2f2a; border-radius: 4px; }
+
+/* online saves */
+.cloud-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; margin: 6px 0 10px; background: var(--panel2); border: 2px solid #4a4a7a; border-radius: 6px; font-size: 13px; }
+.cloud-bar > span:first-child { flex: 1; min-width: 180px; }
+.cloud-bar .cb-who { color: var(--dim); font-size: 12px; }
+.cloud-bar .cb-state.synced { color: #7bed9f; }
+.cloud-bar .cb-state.error { color: #ff7675; }
+.panel.signin { width: min(420px, calc(100vw - 24px)); }
+.panel.signin .col { display: flex; flex-direction: column; gap: 10px; }
+.panel.signin .msg { margin: 0; font-size: 13px; }
+.panel.signin .good { color: #7bed9f; } .panel.signin .bad { color: #ff7675; }
+.panel.signin .switch a { color: var(--gold, #f6d58e); }
