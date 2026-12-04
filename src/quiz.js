@@ -268,7 +268,7 @@ export function isGuessedDeck(d) {
 export function needsFixMessage(save) {
   if (!isAiReady()) return null;
   const active = save.decks.filter((d) => save.activeDeckIds.includes(d.id));
-  if (active.length && active.every(isGuessedDeck)) return 'Your checked decks were made without AI and need a quick fix first. Open 📚, then tap ✨ Fix with AI on each deck.';
+  if (active.length && active.every(isGuessedDeck)) return 'Your checked decks were made without AI and need a quick fix first. Open 📚, then tap Fix with AI on each deck.';
   return null;
 }
 

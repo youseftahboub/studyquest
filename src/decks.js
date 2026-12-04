@@ -209,7 +209,7 @@ export function stripBoilerplate(slides) {
 
 // ------------------------------------------------------------ offline mode
 
-const BULLET = /^[\s•▪▫◦○●■□►▶➢➤✓✔\-–—*·>]+|^\(?\d{1,2}[.)]\s+|^[a-z][.)]\s+/i;
+const BULLET = /^[\s•▪▫◦○●■□►▶✔\-–—*·>]+|^\(?\d{1,2}[.)]\s+|^[a-z][.)]\s+/i;
 export const cleanLine = (l) => String(l).replace(BULLET, '').replace(/\s+/g, ' ').trim();
 
 const GENERIC = /^(examples?|overview|introduction|intro|summary|conclusions?|agenda|outline|objectives?|learning objectives|goals|review|recap|questions\??|q\s*&\s*a|discussion|references|sources|bibliography|thank you|thanks|key (points|terms|concepts|takeaways)|definitions?|terms|notes|background|continued|cont\.?|part \d+|chapter \d+|lecture \d+|week \d+|module \d+|section \d+|appendix|case study|activity|exercise|homework|lab|today|next time|announcements?|why\??|how\??|what\??)\b[\s:.!?()\d-]*$/i;
@@ -374,7 +374,7 @@ export async function fileToSections(res, withImages) {
 /** Offline extraction for one file. */
 export function fileToItemsOffline(res) {
   if (res.kind === 'text') return parsePairsText(res.text);
-  if (res.scanned) throw new Error('This PDF is a scan, so there’s no text to pull out offline. Use ✨ AI, which can read the page images.');
+  if (res.scanned) throw new Error('This PDF is a scan, so there’s no text to pull out offline. Use AI, which can read the page images.');
   return slidesToPairsOffline(res.slides);
 }
 
