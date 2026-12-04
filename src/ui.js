@@ -822,7 +822,7 @@ export function showSettings(app, back) {
       <h3>AI question maker</h3>
       <p class="hint ai-status">Checking…</p>
       <div class="key-section">
-      <p class="hint">Outside the Claude app (for example on GitHub Pages), the game needs an AI key to turn slides, PDFs and notes into questions. Keys are stored on this device only and sent only to that company.</p>
+      <p class="hint">Optional: your own AI key, if you want more than the free daily allowance. Keys are stored on this device only and sent only to that company.</p>
       <div class="opt-row"><span>Use</span><div class="opt-vals">
         <button class="opt word ${st.provider !== 'claude' ? 'on' : ''}" data-prov="gemini">Google Gemini · free key</button>
         <button class="opt word ${st.provider === 'claude' ? 'on' : ''}" data-prov="claude">Claude · paid key</button>
@@ -860,9 +860,11 @@ export function showSettings(app, back) {
   }));
   const paintStatus = () => getBuiltinClaude().then((b) => {
     const useGem = st.provider !== 'claude' ? st.geminiKey : !st.apiKey && st.geminiKey;
+    const shared = cloud.user ? `✅ <b>Free AI included</b> because you’re signed in${cloud.aiLeft != null ? ` (${cloud.aiLeft} of ${cloud.aiLimit} requests left today)` : ''}. A key below is optional, for heavy use.`
+      : cloudAvailable() ? '☁ <b>Sign in on the save screen</b> to get free AI questions, no key needed. Or add your own key below.' : 'Not set up. Add a free Gemini key below to turn slides, PDFs and notes into questions.';
     node.querySelector('.ai-status').innerHTML = b
       ? '✅ <b>Built in.</b> You\u2019re playing inside the Claude app, so Claude writes your questions. No key needed.'
-      : useGem ? '🔑 Using your free Gemini key.' : st.apiKey ? '🔑 Using your Claude API key.' : 'Not set up. Add a free Gemini key below to turn slides, PDFs and notes into questions.';
+      : useGem ? '🔑 Using your own Gemini key.' : st.apiKey ? '🔑 Using your Claude API key.' : shared;
     node.querySelector('.key-section').hidden = !!b;
   });
   paintStatus();
@@ -1088,7 +1090,7 @@ export function showAddMaterial(app, back, initialFiles = null) {
           <button class="ai-off" data-act="offline">Extract terms</button>
           <button class="ai-on" data-act="ai" hidden>✨ Make questions with AI</button>
         </div>
-        <p class="hint ai-off small-note">For real exam questions, play inside the Claude app (Claude writes them for you), or add a free Gemini key in ⚙ Settings.</p>
+        <p class="hint ai-off small-note">${cloudAvailable() ? 'For real exam questions, <b>sign in on the save screen</b>: AI questions are free for signed-in players.' : 'For real exam questions, play inside the Claude app (Claude writes them for you), or add a free Gemini key in ⚙ Settings.'}</p>
       </div>
 
       <div class="tab" data-tab="paste" hidden>

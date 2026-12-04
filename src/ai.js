@@ -1,8 +1,9 @@
 // AI question maker.
 // Inside the Claude app, the game asks Claude through the artifact's built-in `sample` capability
 // (no API key needed, and it can look at slide images). Elsewhere (e.g. GitHub Pages) it falls back
-// to the person's own Claude API key.
+// to the game's shared AI (signed-in players; the key stays on the server), or the player's own key.
 import { uid } from './util.js';
+import { sharedAiReady, invokeSharedAI } from './cloud.js';
 
 const SYSTEM_PROMPT = `You write exam practice for a quiz game, from a student's own course material.
 Return ONLY a JSON object, no prose, shaped like:
@@ -45,7 +46,7 @@ export function getBuiltinClaude() {
 let aiReadyFlag = false;
 export const isAiReady = () => aiReadyFlag;
 
-/** 'builtin' | 'key' | null */
+/** 'builtin' | 'key' | 'gemini' | 'shared' | null */
 export async function aiMode(settings) {
   const m = await aiModeInner(settings);
   aiReadyFlag = !!m;
@@ -58,7 +59,28 @@ async function aiModeInner(settings) {
   if (wantClaude && settings.apiKey) return 'key';
   if (settings.geminiKey) return 'gemini';
   if (settings.apiKey) return 'key';
+  if (sharedAiReady()) return 'shared'; // the game's own key, kept on the server: free for signed-in players
   return null;
+}
+
+/** The shared AI on the server. Waits out short busy spells; explains daily limits in plain words. */
+async function callShared(text, images, system, onWait) {
+  const imgs = [];
+  for (const img of images) imgs.push({ mime: img.type || 'image/jpeg', data: await blobToBase64(img) });
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try { return await invokeSharedAI({ system, text, images: imgs }); }
+    catch (e) {
+      if (e.code === 'daily') throw new Error(`You\u2019ve used today\u2019s ${e.limit || ''} free AI requests. They refill tomorrow, or add your own free Gemini key in \u2699 Settings.`.replace('  ', ' '));
+      if (e.code === 'shared_daily') throw new Error('The game\u2019s free AI is used up for today across all players. Try tomorrow, or add your own free Gemini key in \u2699 Settings.');
+      if (e.code === 'signin') throw new Error('Sign in on the save screen to use the free AI questions.');
+      if (e.code === 'setup') throw new Error('The free AI isn\u2019t switched on yet. Add your own key in \u2699 Settings for now.');
+      if (e.code === 'too_big') throw new Error('That part of the file is too large. Try splitting it into smaller files.');
+      if (e.code !== 'busy' || attempt === 3) throw new Error(e.code === 'busy' ? 'The free AI is busy. Wait a minute and try again.' : e.message);
+      onWait?.(Math.round((e.retryMs || 20000) / 1000));
+      await new Promise((r) => setTimeout(r, e.retryMs || 20000));
+    }
+  }
+  throw new Error('The free AI could not answer.');
 }
 
 // ------------------------------------------------------------- Google Gemini (free key from AI Studio)
@@ -146,6 +168,7 @@ export async function testGeminiKey(key) {
 async function callAI(mode, sample, settings, text, images, system, onWait) {
   if (mode === 'builtin') return callBuiltin(sample, text, images, system);
   if (mode === 'gemini') return callGemini(settings, text, images, system, onWait);
+  if (mode === 'shared') return callShared(text, images, system, onWait);
   return callWithKey(settings, text, images, system);
 }
 
