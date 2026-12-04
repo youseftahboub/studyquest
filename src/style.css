@@ -551,3 +551,26 @@ body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices 
   #battle-hud { gap: 4px; padding: 0 4px; }
   .bh-pause { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); margin: 0; }
 }
+
+/* a little bigger still (desktop) */
+@media (min-width: 561px) {
+  .kh-ring { width: 108px; height: 108px; padding: 8px; }
+  .kh-ring .hud-face { width: 92px; height: 92px; }
+  .kh-info { margin-left: -32px; padding: 10px 22px 11px 42px; min-width: 240px; border-radius: 0 34px 34px 0; }
+  .kh-battle .kh-info { min-width: 260px; }
+  .kh-foe .kh-info { margin-right: -32px; padding: 10px 42px 11px 22px; border-radius: 34px 0 0 34px; }
+  .kh .hud-name, .kh .bh-name { font-size: 18px; }
+  .kh-info .bar.hp, .kh-battle .bar.hp { height: 23px; }
+  .kh-info .bar.hp span { font-size: 13px; line-height: 19px; }
+  .kh-info .bar.xp { height: 15px; }
+  .kh-info .bar.xp span { font-size: 10px; line-height: 11px; }
+  .kh-battle .bh-focus { font-size: 14px; }
+  .bh-pause { width: 52px; height: 52px; margin-top: 28px; }
+}
+@media (max-width: 560px) {
+  .kh-ring { width: 68px; height: 68px; padding: 5px; } .kh-ring .hud-face { width: 58px; height: 58px; }
+  .hud-left.kh .kh-info { width: 128px; }
+  .kh .hud-name, .kh .bh-name { font-size: 13px; }
+  .kh-info .bar.hp { height: 18px; } .kh-info .bar.hp span { font-size: 11px; line-height: 14px; }
+  .bh-pause { top: 84px; }
+}
