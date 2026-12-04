@@ -97,15 +97,15 @@ export function drawFullMap(scene, canvas) {
   for (const g of GATES) {
     const [gx, gy] = g.tiles[0];
     const open = save.gatesOpened?.includes(g.id);
-    label(open ? '⛩' : '🔒', (gx + 1) * px, (gy + 1) * px, 16);
+    label(open ? '' : '🔒', (gx + 1) * px, (gy + 1) * px, 16);
   }
   // town buildings
-  for (const b of BUILDINGS) label({ clinic: '🏥', shop: '🛒', library: '📚', hall: '🥋' }[b.id], (b.door[0] + 0.5) * px, (b.door[1] - 0.8) * px, 15);
+  for (const b of BUILDINGS) label({ clinic: '', shop: '', library: '📚', hall: '' }[b.id], (b.door[0] + 0.5) * px, (b.door[1] - 0.8) * px, 15);
   // guardians
   for (const z of ZONES) {
     if (!unlocked[z.id]) continue;
     const beaten = save.bossesDefeated.includes(z.boss);
-    label(beaten ? '✔' : '👑', (z.bossPos[0] + 0.5) * px, (z.bossPos[1] + 0.5) * px, 16, beaten ? '#7dffb0' : '#fff');
+    label(beaten ? '✔' : '', (z.bossPos[0] + 0.5) * px, (z.bossPos[1] + 0.5) * px, 16, beaten ? '#7dffb0' : '#fff');
   }
   // you
   const x = (scene.player.x / 16) * px, y = (scene.player.y / 16) * px;

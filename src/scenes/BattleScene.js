@@ -163,9 +163,9 @@ export default class BattleScene extends Phaser.Scene {
       box.querySelector('span').textContent = `HP ${Math.max(0, hp)}/${max}`;
     };
     if (!this.hudEl) return;
-    set(this.hudEl.querySelector('.bh-enemy'), `${this.enemyName}${this.info.boss ? ' 👑' : ''}`, this.enemy.hp, this.enemy.maxHp);
+    set(this.hudEl.querySelector('.bh-enemy'), `${this.enemyName}${this.info.boss ? ' ' : ''}`, this.enemy.hp, this.enemy.maxHp);
     set(this.hudEl.querySelector('.bh-player'), `${this.save.name}  Lv ${this.save.level}`, this.save.hp, st.maxHp);
-    this.hudEl.querySelector('.bh-focus').textContent = `Focus ${'◆'.repeat(this.focus)}${'◇'.repeat(MAX_FOCUS - this.focus)}${this.shielded ? '  🛡' : ''}`;
+    this.hudEl.querySelector('.bh-focus').textContent = `Focus ${'◆'.repeat(this.focus)}${'◇'.repeat(MAX_FOCUS - this.focus)}${this.shielded ? '  ' : ''}`;
     updateHud(this.app);
   }
 
@@ -617,7 +617,7 @@ export default class BattleScene extends Phaser.Scene {
   }
 
   async playerTurn(fast, gained) {
-    const header = fast ? `⚡ Correct and fast! +${gained} XP, +2 Focus.` : `✔ Correct! +${gained} XP, +1 Focus.`;
+    const header = fast ? `Correct and fast! +${gained} XP, +2 Focus.` : `✔ Correct! +${gained} XP, +1 Focus.`;
     const turnAbs = this.abilities('turn');
     const opts = [
       ...turnAbs.map((a) => ({
@@ -626,7 +626,7 @@ export default class BattleScene extends Phaser.Scene {
         disabled: this.focus < a.cost,
       })),
       { id: 'potion', html: `🧪 Potion ×${this.save.potions}`, disabled: this.save.potions <= 0 },
-      { id: 'run', html: '🏃 Run', cls: 'ghost' },
+      { id: 'run', html: 'Run', cls: 'ghost' },
     ];
     const choice = await new Promise((resolve) => {
       const btns = this.setPanel('Your turn', `<p>${header}</p>`, opts);
@@ -645,7 +645,7 @@ export default class BattleScene extends Phaser.Scene {
       if (choice === 'potion') this.save.potions--;
       this.save.hp = Math.min(st.maxHp, this.save.hp + heal);
       audio.sfxPlay('heal');
-      this.setPanel('Your turn', `<p>${choice === 'potion' ? '🧪 You drink a potion.' : '💚 Recall! You remember why you’re here.'}</p>`);
+      this.setPanel('Your turn', `<p>${choice === 'potion' ? '🧪 You drink a potion.' : 'Recall! You remember why you’re here.'}</p>`);
       this.healAnim();
       this.floatText(114, 56, `+${heal}`, '#2ecc71');
       this.refreshBars();
@@ -665,20 +665,20 @@ export default class BattleScene extends Phaser.Scene {
       this.refreshBars();
       await this.wait(350);
     };
-    if (choice === 'strike') await hit(1, '⚔ You attack!');
-    if (choice === 'blast') await hit(1.8, '✨ Brain Blast!', true);
+    if (choice === 'strike') await hit(1, 'You attack!');
+    if (choice === 'blast') await hit(1.8, 'Brain Blast!', true);
     if (choice === 'shield') {
       this.shielded = true;
       this.showShield();
-      await hit(1, '🛡 Mind Shield! You strike and raise a barrier.');
+      await hit(1, 'Mind Shield! You strike and raise a barrier.');
     }
     if (choice === 'double') {
-      await hit(0.75, '⚔ Double Strike!');
-      if (this.enemy.hp > 0) await hit(0.75, '⚔ …and again!');
+      await hit(0.75, 'Double Strike!');
+      if (this.enemy.hp > 0) await hit(0.75, '…and again!');
     }
     if (choice === 'fury') {
       this.focus = 0;
-      await hit(3, "🔥 Scholar's Fury!", true);
+      await hit(3, "Scholar's Fury!", true);
       this.cameras.main.flash(200, 255, 200, 120);
     }
     this.refreshBars();
@@ -706,7 +706,7 @@ export default class BattleScene extends Phaser.Scene {
 
   capToast() {
     const c = areaCaps(this.save);
-    if (c) toast(`📏 Level ${c.level} is the limit for the ${c.area}. Defeat ${c.boss} to keep growing.`, 5000);
+    if (c) toast(`Level ${c.level} is the limit for the ${c.area}. Defeat ${c.boss} to keep growing.`, 5000);
   }
 
   levelUpFx(levels, before) {
@@ -714,7 +714,7 @@ export default class BattleScene extends Phaser.Scene {
     this.floatText(114, 44, 'LEVEL UP!', '#f7d794');
     this.levelUpRings();
     const learned = learnedBetween(before, this.save.level);
-    toast(`🎉 Level ${this.save.level}! HP restored. +${STAT_POINTS_PER_LEVEL * levels} stat point${STAT_POINTS_PER_LEVEL * levels > 1 ? 's' : ''}.${learned.length ? ` New ability: ${learned.map((a) => a.icon + ' ' + a.name).join(', ')}!` : ''}`, 5000);
+    toast(`Level ${this.save.level}! HP restored. +${STAT_POINTS_PER_LEVEL * levels} stat point${STAT_POINTS_PER_LEVEL * levels > 1 ? 's' : ''}.${learned.length ? ` New ability: ${learned.map((a) => a.icon + ' ' + a.name).join(', ')}!` : ''}`, 5000);
   }
 
   /** Materials from this win: one or two of the monster's material; guardians give their core and a bundle. */
@@ -761,12 +761,12 @@ export default class BattleScene extends Phaser.Scene {
     const drops = this.rollDrops();
     if (drops.length) msg += `<br>Dropped: ${drops.map(([m, n]) => `${MATERIALS[m].icon} ${esc(MATERIALS[m].name)}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`;
     if (this.info.boss && this.info.rematch) {
-      msg += `<br>👑 Rematch won! It will be back again in 5 minutes.`;
+      msg += `<br>Rematch won! It will be back again in 5 minutes.`;
     } else if (this.info.boss) {
       const c = areaCaps(this.save);
-      msg += c ? `<br>👑 Guardian defeated! New limits: Lv ${c.level}, ATK ${c.atk}, DEF ${c.def}, HP ${c.maxHp}.` : `<br>👑 Every guardian has fallen. No more limits!`;
+      msg += c ? `<br>Guardian defeated! New limits: Lv ${c.level}, ATK ${c.atk}, DEF ${c.def}, HP ${c.maxHp}.` : `<br>Every guardian has fallen. No more limits!`;
       const t = Object.entries(TRINKETS).find(([, v]) => v.from === this.enemyName);
-      if (t) msg += `<br>✨ Forge the <b>${esc(t[1].name)}</b> (${esc(t[1].buff)}) at the Shop with its core.`;
+      if (t) msg += `<br>Forge the <b>${esc(t[1].name)}</b> (${esc(t[1].buff)}) at the Shop with its core.`;
     }
     await this.say(msg, { ask: 'Victory!' });
     this.end('won');

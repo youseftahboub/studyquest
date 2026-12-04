@@ -116,10 +116,10 @@ export function showSlots(app) {
     <div class="panel wide">
       <h2>Choose a save slot</h2>
       <p class="hint">Each slot keeps its own hero, decks and progress — e.g. one per class.<br>
-      📄 <b>Adding PDFs or PowerPoints?</b> Play a slot, then tap <b>📚</b> in the top-right corner.</p>
+      <b>Adding PDFs or PowerPoints?</b> Play a slot, then tap <b>📚</b> in the top-right corner.</p>
       <div class="cloud-bar"></div>
       <div class="slots"></div>
-      <div class="row"><button class="ghost" data-act="settings">⚙ Settings</button></div>
+      <div class="row"><button class="ghost" data-act="settings">Settings</button></div>
     </div>
   </div>`));
   mountCloudBar(app, node.querySelector('.cloud-bar'), () => showSlots(app));
@@ -201,7 +201,7 @@ function showBackup(app, n, save) {
         <div class="row"><button class="ghost" data-act="dl" hidden>Download file</button><button data-act="copy">Copy text</button></div>` : ''}
       <h3>${save ? 'Replace this slot with a save from another device' : 'Load a save from another device'}</h3>
       <p class="hint">Choose the save file, or paste the save text below.</p>
-      <div class="row" style="justify-content:flex-start"><button class="ghost" data-act="file">📄 Choose save file</button></div>
+      <div class="row" style="justify-content:flex-start"><button class="ghost" data-act="file">Choose save file</button></div>
       <textarea rows="4" class="bk-in" placeholder="Paste save text here…"></textarea>
       <div class="bk-status hint"></div>
       <div class="row"><button class="ghost" data-act="back">Back</button><button data-act="restore">Load</button></div>
@@ -221,7 +221,7 @@ function showBackup(app, n, save) {
       toast(`Loaded ${data.name} (Lv ${data.level}) into slot ${n}!`);
       showSlots(app);
     } catch (err) {
-      status('⚠ ' + (err instanceof SyntaxError ? 'That text isn\u2019t a complete save. Make sure you copied all of it.' : err.message));
+      status('' + (err instanceof SyntaxError ? 'That text isn\u2019t a complete save. Make sure you copied all of it.' : err.message));
     }
   };
   node.addEventListener('click', async (e) => {
@@ -240,7 +240,7 @@ function showBackup(app, n, save) {
       if (!f) return;
       if (await isStudyFile(f)) return redirectStudyFile(app, n, save, f);
       status(`Reading ${f.name}…`);
-      try { await restore(await f.text()); } catch (err) { status('⚠ ' + err.message); }
+      try { await restore(await f.text()); } catch (err) { status('' + err.message); }
     }
     if (act === 'restore') restore($('.bk-in').value);
   });
@@ -307,7 +307,7 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
   const trinketsOwned = existing?.trinkets || [];
   const node = mountScreen(h(`<div class="menu-screen">
     <div class="panel wide avatar">
-      <h2>${existing ? '🎒 Wardrobe' : 'Create your hero'}</h2>
+      <h2>${existing ? 'Wardrobe' : 'Create your hero'}</h2>
       <div class="avatar-layout">
         <div class="avatar-preview">
           <div class="pv-pair"><canvas class="pv-world" width="96" height="144"></canvas><canvas class="pv-hero" width="${HERO_W * 3}" height="${HERO_H * 3}"></canvas></div>
@@ -316,12 +316,12 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
         <div class="avatar-opts"></div>
       </div>
       ${existing ? '' : `<label class="field">Name <input maxlength="14" value="Hero" class="name-input"></label>`}
-      <div class="row"><button class="ghost" data-act="back">Back</button><button class="ghost" data-act="random">🎲 Random</button><button data-act="done">${existing ? 'Save' : 'Start adventure ▶'}</button></div>
+      <div class="row"><button class="ghost" data-act="back">Back</button><button class="ghost" data-act="random">Random</button><button data-act="done">${existing ? 'Save' : 'Start adventure ▶'}</button></div>
     </div>
   </div>`));
   const opts = node.querySelector('.avatar-opts');
   // ---- tabs keep the options in small, related groups
-  const TABS = [['body', '🧍 Body'], ['hair', '💇 Hair'], ['clothes', '👕 Clothes'], ['wear', '🎀 Extras'], ...(existing ? [['guard', '✨ Accessory']] : [])];
+  const TABS = [['body', 'Body'], ['hair', 'Hair'], ['clothes', 'Clothes'], ['wear', 'Extras'], ...(existing ? [['guard', 'Accessory']] : [])];
   opts.innerHTML = `<div class="tabs look-tabs">${TABS.map(([id, l], i) => `<button class="tab ${i ? '' : 'on'}" data-tab="${id}">${l}</button>`).join('')}</div>`
     + TABS.map(([id], i) => `<div class="look-pane" data-pane="${id}" ${i ? 'hidden' : ''}></div>`).join('');
   const pane = (id) => opts.querySelector(`[data-pane="${id}"]`);
@@ -467,7 +467,7 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
 
 // ------------------------------------------------------------------- cloud saves
 
-const syncLabel = () => ({ synced: `☁ Saved online${cloud.lastSync ? ` · ${new Date(cloud.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`, pending: '☁ Saving soon…', saving: '☁ Syncing…', error: `⚠ Not saved online yet: ${cloud.error || 'will retry'}` }[cloud.status] || '☁ Online saves on');
+const syncLabel = () => ({ synced: `Saved online${cloud.lastSync ? ` · ${new Date(cloud.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`, pending: 'Saving soon…', saving: 'Syncing…', error: `Not saved online yet: ${cloud.error || 'will retry'}` }[cloud.status] || 'Online saves on');
 
 /** The strip on the slot screen: sign in, or who you're signed in as and whether it's synced. */
 function mountCloudBar(app, el, rerender) {
@@ -476,7 +476,7 @@ function mountCloudBar(app, el, rerender) {
     if (!el.isConnected) return off();
     el.innerHTML = cloud.user
       ? `<span class="cb-state ${cloud.status}">${esc(syncLabel())}</span><span class="cb-who">${esc(cloud.user.email || '')}</span><button class="small ghost" data-act="cloud-out">Sign out</button>`
-      : `<span>☁ <b>Keep your progress safe.</b> Sign in to save online and play on any device.</span><button class="small" data-act="cloud-in">Sign in</button>`;
+      : `<span><b>Keep your progress safe.</b> Sign in to save online and play on any device.</span><button class="small" data-act="cloud-in">Sign in</button>`;
   };
   let lastStatus = cloud.status;
   const off = onCloudChange(() => {
@@ -501,7 +501,7 @@ export function showSignIn(app, onDone) {
   const node = mountScreen(h(`<div class="menu-screen dim"><div class="panel signin"></div></div>`));
   const box = node.querySelector('.signin');
   const render = (msg = '', ok = false) => {
-    box.innerHTML = `<h2>${{ in: '☁ Sign in', up: '☁ Create an account', reset: 'Reset your password' }[mode]}</h2>
+    box.innerHTML = `<h2>${{ in: 'Sign in', up: 'Create an account', reset: 'Reset your password' }[mode]}</h2>
       <p class="hint">${mode === 'reset' ? 'We’ll email you a link to set a new password.' : 'Your save slots are stored online under this account, so clearing your browser or switching devices won’t lose them.'}</p>
       <form class="col">
         <label class="field">Email <input type="email" name="email" autocomplete="email" required></label>
@@ -531,7 +531,7 @@ export function showSignIn(app, onDone) {
         await resetPassword(email); mode = 'in'; render('If that email has an account, a reset link is on its way.', true); return;
       } else await signIn(email, pw);
       node.remove();
-      toast('☁ Signed in. Your saves now sync online.', 3500);
+      toast('Signed in. Your saves now sync online.', 3500);
       onDone?.();
     } catch (err) { render(err.message); box.querySelector('input[type=email]').value = email; }
   });
@@ -544,7 +544,7 @@ export async function chooseCloudConflict(slot, local, remote) {
   const c = await dialog(
     `Slot ${slot} has a different hero on this device than in your account.\n\nThis device: ${local.name}, Lv ${local.level} (played ${when(local.updatedAt)})\nOnline: ${remote.name}, Lv ${remote.level} (played ${when(remote.updatedAt)})\n\nWhich one should slot ${slot} keep? The other is replaced.`,
     [`Keep online (Lv ${remote.level})`, `Keep this device (Lv ${local.level})`],
-    { speaker: '☁ Two saves for one slot' }
+    { speaker: 'Two saves for one slot' }
   );
   return c === 1 ? 'local' : 'cloud';
 }
@@ -556,7 +556,7 @@ export function showNewPassword() {
     <p class="bad msg" hidden></p><div class="row"><button type="submit">Save password</button></div></form></div></div>`));
   node.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { await updatePassword(new FormData(e.target).get('pw')); node.remove(); toast('🔑 Password updated. You’re signed in.'); }
+    try { await updatePassword(new FormData(e.target).get('pw')); node.remove(); toast('Password updated. You’re signed in.'); }
     catch (err) { const m = node.querySelector('.msg'); m.hidden = false; m.textContent = err.message; }
   });
 }
@@ -607,20 +607,20 @@ export function showHomePanel(app, scene) {
   const render = () => {
     if (!scene.decorating) {
       el.className = 'home-panel panel slim';
-      el.innerHTML = `<b>🏠 Your house</b><span class="hint">Walk out the door to leave.</span><button data-act="deco">🛋 Decorate</button>`;
+      el.innerHTML = `<b>Your house</b><span class="hint">Walk out the door to leave.</span><button data-act="deco">Decorate</button>`;
       return;
     }
     el.className = 'home-panel panel';
     const it = scene.selected, f = it && FURNITURE[it.kind];
     const inv = Object.keys(FURNITURE).map((k) => [k, ownedCount(s, k) - placedCount(home, k)]).filter(([, n]) => n > 0);
-    el.innerHTML = `<div class="hp-top"><div class="tabs"><button class="${tab === 'furn' ? 'on' : ''}" data-tab="furn">🛋 Furniture</button><button class="${tab === 'room' ? 'on' : ''}" data-tab="room">🖼 Room</button></div><button data-act="done">✔ Done</button></div>
+    el.innerHTML = `<div class="hp-top"><div class="tabs"><button class="${tab === 'furn' ? 'on' : ''}" data-tab="furn">Furniture</button><button class="${tab === 'room' ? 'on' : ''}" data-tab="room">Room</button></div><button data-act="done">✔ Done</button></div>
       <div class="hp-body"></div>`;
     const body = el.querySelector('.hp-body');
     if (tab === 'furn') {
       if (it) {
         body.appendChild(h(`<div class="hp-sel"><b>${esc(f.name)}</b>
           <div class="row"><button class="small ghost" data-mv="-1,0">◀</button><button class="small ghost" data-mv="0,-1">▲</button><button class="small ghost" data-mv="0,1">▼</button><button class="small ghost" data-mv="1,0">▶</button>
-          <button class="small ghost" data-act="flip">↔ Flip</button><button class="small ghost" data-act="store">📦 Put away</button></div></div>`));
+          <button class="small ghost" data-act="flip">Flip</button><button class="small ghost" data-act="store">Put away</button></div></div>`));
         if (f.tint) colorSliders(body, 'Color', () => it.color || f.tint, (c) => { it.color = c; scene.afterChange(); });
       } else body.appendChild(h(`<p class="hint">Drag furniture to move it, or tap one to select it. Arrow keys nudge, F flips, Delete puts it away.</p>`));
       body.appendChild(h(`<div class="hp-inv">${inv.length ? inv.map(([k, n]) => `<button class="hp-item" data-place="${k}"><canvas width="40" height="40" data-kind="${k}"></canvas><small>${esc(FURNITURE[k].name)}${n > 1 ? ` ×${n}` : ''}</small></button>`).join('')
@@ -677,7 +677,7 @@ export function showHud(app) {
       <button class="hud-btn" data-act="menu" title="Menu">☰</button>
     </div>
     <div class="hud-zone"></div>
-    <button class="minimap panel" title="Open map" aria-label="Open map"><canvas width="128" height="96"></canvas><span>🗺 Map</span></button>`;
+    <button class="minimap panel" title="Open map" aria-label="Open map"><canvas width="128" height="96"></canvas><span>Map</span></button>`;
   hud.hidden = false;
   mountDpad(app);
   hud.querySelector('[data-act=menu]').onclick = () => { audio.sfxPlay('select'); app.openMenu(); };
@@ -731,12 +731,12 @@ export function showMenu(app, onClose) {
     <div class="panel menu-panel">
       <h2>Menu</h2>
       <button data-act="library">📚 Study decks</button>
-      <button data-act="char">🧍 Character & stats</button>
-      <button data-act="abilities">✨ Abilities</button>
-      <button data-act="howto">❓ How to play</button>
-      <button data-act="look">🎒 Wardrobe</button>
-      <button data-act="settings">⚙ Settings</button>
-      <button data-act="quit" class="ghost">💾 Save & quit to title</button>
+      <button data-act="char">Character & stats</button>
+      <button data-act="abilities">Abilities</button>
+      <button data-act="howto">How to play</button>
+      <button data-act="look">Wardrobe</button>
+      <button data-act="settings">Settings</button>
+      <button data-act="quit" class="ghost">Save & quit to title</button>
       <button data-act="close">▶ Resume</button>
     </div>
   </div>`));
@@ -766,16 +766,16 @@ export function showCharacter(app, back) {
       <div class="panel wide">
         <h2>${esc(s.name)} — Level ${s.level}</h2>
         <div class="stats-grid">
-          <div>❤ Max HP <b>${st.maxHp}</b></div><div>⚔ Attack <b>${st.atk}</b></div>
-          <div>🛡 Defense <b>${st.def}</b></div><div>🧠 Wisdom <b>${st.wis}</b></div>
+          <div>Max HP <b>${st.maxHp}</b></div><div>Attack <b>${st.atk}</b></div>
+          <div>Defense <b>${st.def}</b></div><div>Wisdom <b>${st.wis}</b></div>
         </div>
-        ${(() => { const c = areaCaps(s); if (!c) return '<p class="hint">🏆 All guardians defeated: no stat limits.</p>';
+        ${(() => { const c = areaCaps(s); if (!c) return '<p class="hint">All guardians defeated: no stat limits.</p>';
           const m = (k, lbl) => `${lbl} ${c[k]}${st.capped[k] ? ' <b class="cap">MAX</b>' : ''}`;
-          return `<p class="hint area-caps">📏 <b>${esc(c.area)} limits:</b> Lv ${c.level}${s.level >= c.level ? ' <b class="cap">MAX</b>' : ''} · ${m('atk', 'ATK')} · ${m('def', 'DEF')} · ${m('maxHp', 'HP')}<br>Defeat <b>${esc(c.boss)}</b> to raise them.</p>`; })()}
-        ${(() => { const id = equipped(s), t = TRINKETS[id]; return t && s.trinkets.includes(id) ? `<p class="hint">✨ Wearing <b>${esc(t.name)}</b>: ${esc(t.buff)}${s.look.showTrinket === false ? ' <small>(hidden)</small>' : ''}</p>` : ''; })()}
-        <h3>🎒 Materials</h3>
+          return `<p class="hint area-caps"><b>${esc(c.area)} limits:</b> Lv ${c.level}${s.level >= c.level ? ' <b class="cap">MAX</b>' : ''} · ${m('atk', 'ATK')} · ${m('def', 'DEF')} · ${m('maxHp', 'HP')}<br>Defeat <b>${esc(c.boss)}</b> to raise them.</p>`; })()}
+        ${(() => { const id = equipped(s), t = TRINKETS[id]; return t && s.trinkets.includes(id) ? `<p class="hint">Wearing <b>${esc(t.name)}</b>: ${esc(t.buff)}${s.look.showTrinket === false ? ' <small>(hidden)</small>' : ''}</p>` : ''; })()}
+        <h3>Materials</h3>
         <div class="chips">${Object.entries(MATERIALS).filter(([m]) => (s.materials?.[m] || 0) > 0).map(([m, d]) => `<span class="chip">${d.icon} ${esc(d.name)} ×${s.materials[m]}</span>`).join('') || '<span class="hint">None yet. Monsters drop materials when you beat them.</span>'}</div>
-        <p class="hint">🗡 ${esc(WEAPONS[s.gear?.weapon || 0].name)} · 🛡 ${esc(ARMORS[s.gear?.armor || 0].name)} — forge upgrades at the Shop.</p>
+        <p class="hint">${esc(WEAPONS[s.gear?.weapon || 0].name)} · ${esc(ARMORS[s.gear?.armor || 0].name)} — forge upgrades at the Shop.</p>
         ${s.statPoints ? `<p class="hint">You have <b>${s.statPoints}</b> stat point${s.statPoints > 1 ? 's' : ''} to spend:</p>
         <div class="alloc">
           <button data-a="vit">+ Vitality<br><small>+4 max HP</small></button>
@@ -860,11 +860,11 @@ export function showSettings(app, back) {
   }));
   const paintStatus = () => getBuiltinClaude().then((b) => {
     const useGem = st.provider !== 'claude' ? st.geminiKey : !st.apiKey && st.geminiKey;
-    const shared = cloud.user ? `✅ <b>Free AI included</b> because you’re signed in${cloud.aiLeft != null ? ` (${cloud.aiLeft} of ${cloud.aiLimit} requests left today)` : ''}. A key below is optional, for heavy use.`
-      : cloudAvailable() ? '☁ <b>Sign in on the save screen</b> to get free AI questions, no key needed. Or add your own key below.' : 'Not set up. Add a free Gemini key below to turn slides, PDFs and notes into questions.';
+    const shared = cloud.user ? `<b>Free AI included</b> because you’re signed in${cloud.aiLeft != null ? ` (${cloud.aiLeft} of ${cloud.aiLimit} requests left today)` : ''}. A key below is optional, for heavy use.`
+      : cloudAvailable() ? '<b>Sign in on the save screen</b> to get free AI questions, no key needed. Or add your own key below.' : 'Not set up. Add a free Gemini key below to turn slides, PDFs and notes into questions.';
     node.querySelector('.ai-status').innerHTML = b
-      ? '✅ <b>Built in.</b> You\u2019re playing inside the Claude app, so Claude writes your questions. No key needed.'
-      : useGem ? '🔑 Using your own Gemini key.' : st.apiKey ? '🔑 Using your Claude API key.' : shared;
+      ? '<b>Built in.</b> You\u2019re playing inside the Claude app, so Claude writes your questions. No key needed.'
+      : useGem ? 'Using your own Gemini key.' : st.apiKey ? 'Using your Claude API key.' : shared;
     node.querySelector('.key-section').hidden = !!b;
   });
   paintStatus();
@@ -872,8 +872,8 @@ export function showSettings(app, back) {
   node.querySelector('[data-act=gtest]').addEventListener('click', async (e) => {
     if (!st.geminiKey) return toast('Paste your key first.');
     e.target.disabled = true; e.target.textContent = 'Testing…';
-    try { const m = await testGeminiKey(st.geminiKey); toast(`✅ Key works! Using ${m}.`, 4000); }
-    catch (err) { toast('❌ ' + err.message, 6000); }
+    try { const m = await testGeminiKey(st.geminiKey); toast(`Key works! Using ${m}.`, 4000); }
+    catch (err) { toast('' + err.message, 6000); }
     e.target.disabled = false; e.target.textContent = 'Test key';
   });
   node.querySelector('[data-act=help]').addEventListener('click', () => showApiHelp());
@@ -881,8 +881,8 @@ export function showSettings(app, back) {
     if (!st.apiKey) return toast('Paste your key first.');
     e.target.disabled = true;
     e.target.textContent = 'Testing…';
-    try { await testApiKey(st.apiKey, st.model); toast('✅ Key works!'); }
-    catch (err) { toast('❌ ' + err.message, 5000); }
+    try { await testApiKey(st.apiKey, st.model); toast('Key works!'); }
+    catch (err) { toast('' + err.message, 5000); }
     e.target.disabled = false;
     e.target.textContent = 'Test key';
   });
@@ -937,7 +937,7 @@ async function fixDecks(app, decks, btn, done) {
       kept += d.items.length;
       app.persist();
     }
-    toast(`✨ Fixed! ${kept} cards ready${removed ? `, ${removed} junk card${removed > 1 ? 's' : ''} removed` : ''}.`, 4000);
+    toast(`Fixed! ${kept} cards ready${removed ? `, ${removed} junk card${removed > 1 ? 's' : ''} removed` : ''}.`, 4000);
     done();
   } catch (err) {
     toast('AI error: ' + err.message, 5000);
@@ -954,10 +954,10 @@ export function showLibrary(app, back) {
       <h2>📚 Study decks</h2>
       <p class="hint">Enemies quiz you from all the <b>checked</b> decks together. Mastery rises as you answer cards correctly over time.</p>
       <p class="pool-size"></p>
-      <div class="fix-banner" hidden><b>⚠ Some decks were made without AI.</b> Their cards were guessed from slide bullets, so they sit out of battles until fixed.
-        <div class="row" style="justify-content:flex-start"><button data-act="fixall">✨ Fix all with AI</button></div></div>
+      <div class="fix-banner" hidden><b>Some decks were made without AI.</b> Their cards were guessed from slide bullets, so they sit out of battles until fixed.
+        <div class="row" style="justify-content:flex-start"><button data-act="fixall">Fix all with AI</button></div></div>
       <div class="decks">${s.decks.length ? '' : '<p class="hint">No decks yet.</p>'}</div>
-      <div class="row"><button class="ghost merge-btn" data-act="merge" hidden>🔗 Merge checked decks into one</button><button data-act="add">＋ Add study material</button><button class="ghost" data-act="back">Back</button></div>
+      <div class="row"><button class="ghost merge-btn" data-act="merge" hidden>Merge checked decks into one</button><button data-act="add">＋ Add study material</button><button class="ghost" data-act="back">Back</button></div>
     </div>
   </div>`));
   const list = node.querySelector('.decks');
@@ -967,7 +967,7 @@ export function showLibrary(app, back) {
     const row = h(`<div class="deck-row ${guessed ? 'guessed' : ''}">
       <label class="deck-check"><input type="checkbox" ${active.has(d.id) ? 'checked' : ''}></label>
       <div class="deck-info"><b>${esc(d.name)}</b><br><small>${d.items.length} cards · ${esc(d.source || '')}</small>
-        ${guessed ? `<div class="guess-note">⚠ Made without AI <button class="small fix-one">✨ Fix with AI</button></div>` : ''}
+        ${guessed ? `<div class="guess-note">Made without AI <button class="small fix-one">Fix with AI</button></div>` : ''}
         <div class="bar mastery"><i style="width:${m}%"></i><span>Mastery ${m}%</span></div></div>
       <div class="deck-btns"><button class="ghost small" data-act="view">View</button><button class="ghost small danger" data-act="del">✕</button></div>
     </div>`);
@@ -1010,7 +1010,7 @@ export function showLibrary(app, back) {
   const showPool = () => {
     const n = playablePoolSize(s);
     const el = node.querySelector('.pool-size');
-    el.innerHTML = `🎯 <b>${n}</b> card${n === 1 ? '' : 's'} in play right now.` + (n < 25 ? ` <span class="dim">A small pool means more repeats. ${guessedDecks.length ? 'Fixing your decks with AI' : 'Adding more material'} will mix things up.</span>` : '');
+    el.innerHTML = `<b>${n}</b> card${n === 1 ? '' : 's'} in play right now.` + (n < 25 ? ` <span class="dim">A small pool means more repeats. ${guessedDecks.length ? 'Fixing your decks with AI' : 'Adding more material'} will mix things up.</span>` : '');
   };
   showPool();
   node.querySelectorAll('.deck-check input').forEach((i) => i.addEventListener('change', showPool));
@@ -1033,7 +1033,7 @@ function showDeck(app, deck, back) {
     <div class="panel wide">
       <h2><input class="deck-name" value="${esc(deck.name)}" maxlength="40"></h2>
       <p class="hint">${deck.items.length} cards. Tap ✕ to remove a card that came out wrong.</p>
-      <div class="row ai-on" hidden style="justify-content:flex-start"><button class="ghost" data-act="rewrite">✨ Fix with AI</button></div>
+      <div class="row ai-on" hidden style="justify-content:flex-start"><button class="ghost" data-act="rewrite">Fix with AI</button></div>
       <ul class="items">${deck.items.map((it, i) => `<li data-i="${i}"><span>${itemHtml(it)}</span><button class="ghost small danger">✕</button></li>`).join('')}</ul>
       <div class="row"><button data-act="back">Back</button></div>
     </div>
@@ -1056,7 +1056,7 @@ function showDeck(app, deck, back) {
     } catch (err) {
       toast('AI error: ' + err.message, 5000);
       btn.disabled = false;
-      btn.textContent = '✨ Fix with AI';
+      btn.textContent = 'Fix with AI';
     }
   });
   node.querySelectorAll('.items li button').forEach((b) =>
@@ -1083,14 +1083,14 @@ export function showAddMaterial(app, back, initialFiles = null) {
       <div class="tab" data-tab="file">
         <p class="hint ai-on" hidden>Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. The AI reads the text, speaker notes and pictures (diagrams, charts, screenshots) and writes short exam-style questions.</p>
         <p class="hint ai-off">Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. Terms are pulled from lines like “Term: definition”.</p>
-        <label class="filebtn">📄 Choose files<input type="file" multiple></label>
+        <label class="filebtn">Choose files<input type="file" multiple></label>
         <ul class="file-list"></ul>
         <label class="field check merge-opt" hidden><input type="checkbox" checked class="merge"> Merge into one deck (e.g. everything for one exam)</label>
         <div class="row file-actions" hidden>
           <button class="ai-off" data-act="offline">Extract terms</button>
-          <button class="ai-on" data-act="ai" hidden>✨ Make questions with AI</button>
+          <button class="ai-on" data-act="ai" hidden>Make questions with AI</button>
         </div>
-        <p class="hint ai-off small-note">${cloudAvailable() ? 'For real exam questions, <b>sign in on the save screen</b>: AI questions are free for signed-in players.' : 'For real exam questions, play inside the Claude app (Claude writes them for you), or add a free Gemini key in ⚙ Settings.'}</p>
+        <p class="hint ai-off small-note">${cloudAvailable() ? 'For real exam questions, <b>sign in on the save screen</b>: AI questions are free for signed-in players.' : 'For real exam questions, play inside the Claude app (Claude writes them for you), or add a free Gemini key in Settings.'}</p>
       </div>
 
       <div class="tab" data-tab="paste" hidden>
@@ -1098,14 +1098,14 @@ export function showAddMaterial(app, back, initialFiles = null) {
         Quizlet doesn’t let other sites read sets from a link, so export is the way in.<br>
         Also works: one card per line as <code>term - definition</code>, <code>term: definition</code> or CSV.</p>
         <textarea rows="7" placeholder="Phishing&#9;A deceptive message that tricks people…&#10;Firewall&#9;Filters network traffic by rules"></textarea>
-        <div class="row"><button class="ghost ai-on" data-act="aipaste" hidden>✨ Turn into short questions</button><button data-act="parse">Use as flashcards</button></div>
-        <p class="hint ai-on" hidden>Long Quizlet definitions make clunky answer buttons. ✨ has the AI rewrite the set as short multiple-choice questions.</p>
+        <div class="row"><button class="ghost ai-on" data-act="aipaste" hidden>Turn into short questions</button><button data-act="parse">Use as flashcards</button></div>
+        <p class="hint ai-on" hidden>Long Quizlet definitions make clunky answer buttons. has the AI rewrite the set as short multiple-choice questions.</p>
       </div>
 
       <div class="tab" data-tab="notes" hidden>
         <p class="hint">Paste lecture notes, a study guide or a textbook section. The AI turns it into terms and multiple-choice questions.</p>
         <textarea rows="7" class="notes" placeholder="Paste notes here…"></textarea>
-        <div class="row"><button data-act="ainotes">✨ Make questions with AI</button></div>
+        <div class="row"><button data-act="ainotes">Make questions with AI</button></div>
       </div>
 
       <div class="preview" hidden></div>
@@ -1126,7 +1126,7 @@ export function showAddMaterial(app, back, initialFiles = null) {
     const prev = $('.preview');
     if (!decks.length) {
       prev.hidden = true;
-      toast("Couldn't find any cards in that. Check the format, or try ✨ AI.", 4000);
+      toast("Couldn't find any cards in that. Check the format, or try AI.", 4000);
       return;
     }
     pending = decks;
@@ -1219,7 +1219,7 @@ export function showAddMaterial(app, back, initialFiles = null) {
   // ---------------- files
   const renderFiles = () => {
     const ok = files.filter((f) => f.res);
-    $('.file-list').innerHTML = files.map((f) => `<li><span>${f.res ? '✔' : f.error ? '⚠' : '⏳'} <b>${esc(f.file.name)}</b></span>
+    $('.file-list').innerHTML = files.map((f) => `<li><span>${f.res ? '✔' : f.error ? '' : ''} <b>${esc(f.file.name)}</b></span>
       <small class="${f.error ? 'err' : ''}">${f.error ? esc(f.error) : f.res ? `${f.res.count} ${f.res.unit}${f.res.count === 1 ? '' : 's'}${f.res.pics ? ` · ${f.res.pics} picture${f.res.pics === 1 ? '' : 's'}` : ''}${f.res.scanned ? ' · scanned' : ''}` : 'reading…'}</small></li>`).join('');
     $('.merge-opt').hidden = ok.length < 2;
     $('.file-actions').hidden = !ok.length || files.some((f) => !f.res && !f.error);
@@ -1308,10 +1308,10 @@ export function showAddMaterial(app, back, initialFiles = null) {
 // --------------------------------------------------------------- buildings
 
 const INTERIOR = {
-  clinic: { icon: '🏥', floor: '#cfe9e4', wall: '#7fcbbd', who: 'Nurse Ada', greet: 'Welcome in! Rest here anytime, it’s free.' },
-  shop: { icon: '🛒', floor: '#d9b98b', wall: '#a0522d', who: 'Merchant Kip', greet: 'Potions and the forge! Bring me gold and monster materials, and I\u2019ll make you something sharp.' },
+  clinic: { icon: '', floor: '#cfe9e4', wall: '#7fcbbd', who: 'Nurse Ada', greet: 'Welcome in! Rest here anytime, it’s free.' },
+  shop: { icon: '', floor: '#d9b98b', wall: '#a0522d', who: 'Merchant Kip', greet: 'Potions and the forge! Bring me gold and monster materials, and I\u2019ll make you something sharp.' },
   library: { icon: '📚', floor: '#b39ddb', wall: '#5e35b1', who: 'Librarian Oz', greet: 'Every book here is one you brought me. Shall we add more?' },
-  hall: { icon: '🥋', floor: '#e0c097', wall: '#8d6e63', who: 'Sage Mira', greet: 'Sharpen your mind before you sharpen your sword.' },
+  hall: { icon: '', floor: '#e0c097', wall: '#8d6e63', who: 'Sage Mira', greet: 'Sharpen your mind before you sharpen your sword.' },
 };
 
 /** Inside a town building. `actions` = { practice(), library(), add() } supplied by the world scene. */
@@ -1323,7 +1323,7 @@ export function showBuilding(app, b, actions, onLeave) {
     let body = '';
     if (b.id === 'clinic') {
       body = `<p>HP: <b>${s.hp}/${st.maxHp}</b></p>
-        <div class="bld-actions"><button data-act="rest">🛏 Rest (free)</button></div>`;
+        <div class="bld-actions"><button data-act="rest">Rest (free)</button></div>`;
     } else if (b.id === 'shop') {
       const w = WEAPONS[s.gear.weapon], nw = WEAPONS[s.gear.weapon + 1], wr = WEAPON_RECIPES[s.gear.weapon + 1];
       const a = ARMORS[s.gear.armor], na = ARMORS[s.gear.armor + 1], ar = ARMOR_RECIPES[s.gear.armor + 1];
@@ -1341,17 +1341,17 @@ export function showBuilding(app, b, actions, onLeave) {
         <div class="shop-grid">
           <div class="shop-item"><b>🧪 Potion</b><small>Heals half your HP in battle</small>
             <div class="row"><button data-act="pot1" ${s.gold < 10 ? 'disabled' : ''}>Buy 1 · 10g</button><button data-act="pot5" ${s.gold < 45 ? 'disabled' : ''}>Buy 5 · 45g</button></div></div>
-          <h3>⚒ Forge</h3>
+          <h3>Forge</h3>
           <p class="hint">Upgrades need gold <b>and</b> materials. Monsters drop their area's materials; guardians drop rare cores.</p>
-          <div class="forge-row"><div><b>🗡 ${esc(w.name)}</b> <small>+${w.atk} attack</small>
+          <div class="forge-row"><div><b>${esc(w.name)}</b> <small>+${w.atk} attack</small>
             ${nw ? `<div class="next">Next: <b>${esc(nw.name)}</b> (+${nw.atk})</div><div class="chips">${recipeChips(s, wr, esc)}</div>` : '<div class="chips"><span class="chip ok">Best weapon owned!</span></div>'}</div>
             ${nw ? `<button data-act="weapon" ${canAfford(s, wr) ? '' : 'disabled'}>Forge</button>` : ''}</div>
-          <div class="forge-row"><div><b>🛡 ${esc(a.name)}</b> <small>+${a.def} defense</small>
+          <div class="forge-row"><div><b>${esc(a.name)}</b> <small>+${a.def} defense</small>
             ${na ? `<div class="next">Next: <b>${esc(na.name)}</b> (+${na.def})</div><div class="chips">${recipeChips(s, ar, esc)}</div>` : '<div class="chips"><span class="chip ok">Best armor owned!</span></div>'}</div>
             ${na ? `<button data-act="armor" ${canAfford(s, ar) ? '' : 'disabled'}>Forge</button>` : ''}</div>
-          <h3>✨ Guardian accessories</h3>
+          <h3>Guardian accessories</h3>
           ${trink}
-          <h3>👗 Boutique <small class="hint">just for looks: no stats, buy with gold</small></h3>
+          <h3>Boutique <small class="hint">just for looks: no stats, buy with gold</small></h3>
           <div class="boutique">${Object.entries(WEARABLES).filter(([, w]) => w.price > 0).map(([id, w]) => {
             const have = s.vanity.includes(id), on = s.look[w.slot] === id;
             return `<div class="vanity ${have ? 'owned' : ''}"><canvas class="try" data-id="${id}" width="48" height="72"></canvas>
@@ -1359,7 +1359,7 @@ export function showBuilding(app, b, actions, onLeave) {
               ${have ? (on ? `<button class="small ghost" data-act="voff" data-id="${id}">Take off</button>` : `<button class="small" data-act="vwear" data-id="${id}">Wear</button>`)
                 : `<button class="small" data-act="vbuy" data-id="${id}" ${s.gold < w.price ? 'disabled' : ''}>Buy</button>`}</div></div>`;
           }).join('')}</div>
-          <h3>🛋 Furniture <small class="hint">for your house (the one marked HOME)</small></h3>
+          <h3>Furniture <small class="hint">for your house (the one marked HOME)</small></h3>
           <div class="boutique furn-shop">${Object.entries(FURNITURE).filter(([, f]) => f.price).map(([id, f]) => {
             const n = ownedCount(s, id);
             return `<div class="vanity ${n ? 'owned' : ''}"><canvas class="furn-ico" data-kind="${id}" width="48" height="48"></canvas>
@@ -1372,10 +1372,10 @@ export function showBuilding(app, b, actions, onLeave) {
         <div class="bld-actions"><button data-act="add">＋ Add study material</button><button class="ghost" data-act="decks">📚 Manage decks</button></div>`;
     } else if (b.id === 'hall') {
       body = `<div class="bld-actions col">
-          <button data-act="study">🃏 Study Hall <small>— flashcards, no monsters</small></button>
-          <button data-act="practice">🎯 Practice battle <small>— nothing to lose</small></button>
-          <button data-act="abilities">✨ Your abilities</button>
-          <button class="ghost" data-act="howto">❓ How to play</button>
+          <button data-act="study">Study Hall <small>— flashcards, no monsters</small></button>
+          <button data-act="practice">Practice battle <small>— nothing to lose</small></button>
+          <button data-act="abilities">Your abilities</button>
+          <button class="ghost" data-act="howto">How to play</button>
         </div>`;
     }
     const node = mountScreen(h(`<div class="menu-screen dim">
@@ -1384,7 +1384,7 @@ export function showBuilding(app, b, actions, onLeave) {
         <h2>${esc(b.name)}</h2>
         <p class="speaker-line"><b>${esc(inn.who)}:</b> ${esc(inn.greet)}</p>
         ${body}
-        <div class="row"><button class="ghost" data-act="leave">🚪 Leave</button></div>
+        <div class="row"><button class="ghost" data-act="leave">Leave</button></div>
       </div>
     </div>`));
     const look = NPC_LOOKS[{ clinic: 'healer', shop: 'shop', library: 'librarian', hall: 'sage' }[b.id]];
@@ -1419,11 +1419,11 @@ export function showBuilding(app, b, actions, onLeave) {
         if (!canAfford(s, recipe)) return toast('You need more gold or materials for that.');
         pay(s, recipe); fn(); audio.sfxPlay('levelup'); app.persist(); toast(msg, 3500); render();
       };
-      if (act === 'weapon') { const n = WEAPONS[s.gear.weapon + 1]; forge(WEAPON_RECIPES[s.gear.weapon + 1], () => s.gear.weapon++, `⚒ Forged and equipped ${n.name}!`); }
-      if (act === 'armor') { const n = ARMORS[s.gear.armor + 1]; forge(ARMOR_RECIPES[s.gear.armor + 1], () => s.gear.armor++, `⚒ Forged and equipped ${n.name}!`); }
+      if (act === 'weapon') { const n = WEAPONS[s.gear.weapon + 1]; forge(WEAPON_RECIPES[s.gear.weapon + 1], () => s.gear.weapon++, `Forged and equipped ${n.name}!`); }
+      if (act === 'armor') { const n = ARMORS[s.gear.armor + 1]; forge(ARMOR_RECIPES[s.gear.armor + 1], () => s.gear.armor++, `Forged and equipped ${n.name}!`); }
       if (act === 'trinket') {
         const id = e.target.closest('button').dataset.id, t = TRINKETS[id];
-        forge(t.recipe, () => s.trinkets.push(id), `✨ Forged the ${t.name}! Equip it in Menu → Wardrobe.`);
+        forge(t.recipe, () => s.trinkets.push(id), `Forged the ${t.name}! Equip it in Menu → Wardrobe.`);
       }
       const vid = e.target.closest('button')?.dataset.id, vw = WEARABLES[vid];
       const wear = (id) => {
@@ -1434,8 +1434,8 @@ export function showBuilding(app, b, actions, onLeave) {
         }
         app.persist(); app.refreshPlayerLook(); render();
       };
-      if (act === 'fbuy') { const f = FURNITURE[vid]; buy(f.price, () => { s.home.owned[vid] = (s.home.owned[vid] || 0) + 1; toast(`🛋 Bought a ${f.name}! Place it in your house with Decorate.`); }); return; }
-      if (act === 'vbuy') buy(vw.price, () => { s.vanity.push(vid); toast(`👗 Bought the ${vw.name}! Tap Wear to put it on.`); });
+      if (act === 'fbuy') { const f = FURNITURE[vid]; buy(f.price, () => { s.home.owned[vid] = (s.home.owned[vid] || 0) + 1; toast(`Bought a ${f.name}! Place it in your house with Decorate.`); }); return; }
+      if (act === 'vbuy') buy(vw.price, () => { s.vanity.push(vid); toast(`Bought the ${vw.name}! Tap Wear to put it on.`); });
       if (act === 'vwear') { wear(vid); audio.sfxPlay('select'); }
       if (act === 'voff') wear('none');
       if (act === 'add') actions.add();
@@ -1469,7 +1469,7 @@ export function showStudyHall(app, back) {
     const backTxt = card.kind === 'pair' ? asSentence(card.def, 400) : `${card.choices[card.answer]}${card.explain ? ` — ${card.explain}` : ''}`;
     const node = mountScreen(h(`<div class="menu-screen dim">
       <div class="panel wide">
-        <h2>🃏 Study Hall</h2>
+        <h2>Study Hall</h2>
         <p class="hint">Tap the card to flip it. Be honest: cards you don't know come back sooner, in here and in battle. ${done ? `(${knewCount}/${done} known this session)` : ''}</p>
         <button class="flashcard ${flipped ? 'flipped' : ''}"><span class="fc-label">${flipped ? 'Answer' : card.kind === 'pair' ? 'Term' : 'Question'}</span><span class="fc-text">${esc(flipped ? backTxt : front)}</span></button>
         <div class="row">${flipped ? `<button class="ghost" data-act="no">✗ Didn't know</button><button data-act="yes">✔ Knew it</button>` : '<button data-act="flip">Flip ↻</button>'}</div>
@@ -1498,9 +1498,9 @@ export function showAbilities(app, back) {
   const lv = app.save.level;
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide">
-      <h2>✨ Abilities</h2>
+      <h2>Abilities</h2>
       <p class="hint">Every correct answer gives <b>1 Focus</b> (◆), or 2 for a fast answer. You can hold up to 5. A wrong answer costs 1.
-      💡 and ⏳ are used <b>while answering</b>; the rest are used on <b>your turn</b>.</p>
+      and are used <b>while answering</b>; the rest are used on <b>your turn</b>.</p>
       <ul class="ab-list">${ABILITIES.map((a) => `<li class="${a.level <= lv ? '' : 'locked'}">
         <span class="ab-ic">${a.level <= lv ? a.icon : '🔒'}</span>
         <span><b>${esc(a.name)}</b> ${a.cost ? `<small>${a.cost}◆</small>` : ''}<br><small>${esc(a.desc)}</small></span>
@@ -1514,18 +1514,18 @@ export function showAbilities(app, back) {
 // ---------------------------------------------------------------- how to play
 
 const HOWTO = [
-  ['🕹 Moving', 'Desktop: W, A, S, D to walk, and E (or Space) to talk to whoever you\u2019re facing. Phone: the D-pad in the bottom-left corner and the 💬 Talk button on the right. Walk into doors to go inside.'],
-  ['⚔ Battles', 'Touch a monster to fight. It asks a multiple-choice question from your decks. Right answer: you get a turn to attack. Wrong answer: it hits you, and you see the correct answer so you learn it.'],
-  ['✨ Focus & abilities', 'Correct answers fill your Focus (◆). Spend it on abilities like 💡 Hint, ✨ Brain Blast and 🛡 Mind Shield. You learn new ones as you level up. Answer fast for critical hits and bonus Focus.'],
+  ['Moving', 'Desktop: W, A, S, D to walk, and E (or Space) to talk to whoever you\u2019re facing. Phone: the D-pad in the bottom-left corner and the Talk button on the right. Walk into doors to go inside.'],
+  ['Battles', 'Touch a monster to fight. It asks a multiple-choice question from your decks. Right answer: you get a turn to attack. Wrong answer: it hits you, and you see the correct answer so you learn it.'],
+  ['Focus & abilities', 'Correct answers fill your Focus (◆). Spend it on abilities like Hint, Brain Blast and Mind Shield. You learn new ones as you level up. Answer fast for critical hits and bonus Focus.'],
   ['📚 Your decks', 'Monsters only ask about the decks you check. Add Quizlet sets, PowerPoints, PDFs or notes in the Great Library or with the 📚 button.'],
-  ['🏘 Town', 'Clinic: free healing. Shop: potions and gear upgrades. Library: your decks. Training Hall: flashcards, practice battles and this guide.'],
-  ['🔓 Progress', 'XP only comes from correct answers. Gates open at Lv 5, 10 and 15. Each land caps your level and stats until you beat its crowned guardian. Each level-up gives 1 stat point to spend under Menu → Character.'],
+  ['Town', 'Clinic: free healing. Shop: potions and gear upgrades. Library: your decks. Training Hall: flashcards, practice battles and this guide.'],
+  ['Progress', 'XP only comes from correct answers. Gates open at Lv 5, 10 and 15. Each land caps your level and stats until you beat its crowned guardian. Each level-up gives 1 stat point to spend under Menu → Character.'],
 ];
 
 export function showHowToPlay(back) {
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide">
-      <h2>❓ How to play</h2>
+      <h2>How to play</h2>
       ${HOWTO.map(([t, d]) => `<h3>${t}</h3><p class="hint" style="color:var(--text)">${d}</p>`).join('')}
       <div class="row"><button data-act="back">Got it</button></div>
     </div>
@@ -1536,11 +1536,11 @@ export function showHowToPlay(back) {
 // ---------------------------------------------------------------- intro story
 
 const STORY = [
-  { art: '🏰', text: 'Long ago, the Kingdom of Studia was a land where every question had an answer, and every answer was remembered.' },
-  { art: '💀', text: 'Then the Lich King rose in the Exam Castle and scattered the kingdom’s knowledge to the winds. Forgotten facts turned into monsters.' },
-  { art: '🦇', text: 'Now slimes, bats and wraiths roam the land, and they won’t fight with claws. They fight with questions.' },
-  { art: '📖', text: 'Only a true scholar can defeat them, by actually learning. Bring your own notes, slides and flashcards, and turn them into power.' },
-  { art: '⚔', text: null },
+  { art: '', text: 'Long ago, the Kingdom of Studia was a land where every question had an answer, and every answer was remembered.' },
+  { art: '', text: 'Then the Lich King rose in the Exam Castle and scattered the kingdom’s knowledge to the winds. Forgotten facts turned into monsters.' },
+  { art: '', text: 'Now slimes, bats and wraiths roam the land, and they won’t fight with claws. They fight with questions.' },
+  { art: '', text: 'Only a true scholar can defeat them, by actually learning. Bring your own notes, slides and flashcards, and turn them into power.' },
+  { art: '', text: null },
 ];
 
 /** Full-screen story pages. Resolves when finished or skipped. */
@@ -1593,8 +1593,8 @@ export function mountDpad(app) {
 /** "E Talk" bubble over whoever you're facing, plus a Talk button for touch screens. */
 function mountInteract(app, hud) {
   const touch = window.matchMedia?.('(pointer: coarse)').matches;
-  const prompt = h(`<div class="interact-prompt" hidden>${touch ? '💬 Talk' : '<kbd>E</kbd> Talk'}</div>`);
-  const btn = h(`<button class="act-btn" aria-label="Talk" disabled>💬<small>Talk</small></button>`);
+  const prompt = h(`<div class="interact-prompt" hidden>${touch ? 'Talk' : '<kbd>E</kbd> Talk'}</div>`);
+  const btn = h(`<button class="act-btn" aria-label="Talk" disabled><small>Talk</small></button>`);
   hud.append(prompt, btn);
   app.interactEl = prompt;
   let queued = false;
@@ -1633,13 +1633,48 @@ export function wipe(mode) {
 export function showMap(app, draw, onClose) {
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide map-panel">
-      <h2>🗺 Map of Studia</h2>
+      <h2>Map of Studia</h2>
       <div class="map-wrap"><canvas width="512" height="384"></canvas></div>
-      <div class="map-legend"><span><i class="dot you"></i> You</span><span>👑 Guardian</span><span>✔ Defeated</span><span>⛩ Open gate</span><span>🔒 Locked</span><span>🏥🛒📚🥋 Town</span></div>
+      <div class="map-legend"><span><i class="dot you"></i> You</span><span>Guardian</span><span>✔ Defeated</span><span>Open gate</span><span>🔒 Locked</span><span>📚Town</span></div>
       <p class="hint">Grey areas are locked. Reach the level on their gate to open them.</p>
       <div class="row"><button data-act="close">Close</button></div>
     </div>
   </div>`));
   draw(node.querySelector('canvas'));
   node.querySelector('[data-act=close]').addEventListener('click', () => { node.remove(); onClose(); });
+}
+
+// ------------------------------------------------------------------ Escape key
+
+/**
+ * Escape closes whatever is on top: a yes/no dialog picks its Cancel-style answer, a screen (shop,
+ * settings, library, map, wardrobe...) goes back or closes, Decorate mode ends. With nothing open on
+ * the map, it opens the menu.
+ */
+export function installEscape(app) {
+  const visible = (el) => el && el.offsetParent !== null && !el.disabled;
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.repeat) return;
+    // 1) a dialog: choose its "no thanks" answer if it has one (story dialogs with only "Next" stay put)
+    const dlg = [...document.querySelectorAll('#dialogs .dialog')].pop();
+    if (dlg) {
+      const btn = [...dlg.querySelectorAll('button')].find((b) => /^(cancel|back|close|not now|no\b|later|maybe later|leave|bye|keep playing|got it|ok\b)/i.test(b.textContent.trim()));
+      if (btn) { e.preventDefault(); btn.click(); }
+      return;
+    }
+    // 2) the topmost screen: its Back / Close / Leave button
+    const screens = [...document.querySelectorAll('#ui > .screen')].filter((s) => !s.classList.contains('title-screen'));
+    const top = screens.pop();
+    if (top) {
+      const btn = [...top.querySelectorAll('[data-act=back], [data-act=close], [data-act=leave], [data-act=cancel]')].filter(visible).pop();
+      if (btn) { e.preventDefault(); btn.click(); }
+      return;
+    }
+    // 3) decorating the house: finish
+    const done = document.querySelector('.home-panel [data-act=done]');
+    if (visible(done)) { e.preventDefault(); done.click(); return; }
+    // 4) walking around: open the menu
+    const world = app.game?.scene?.getScene('World');
+    if (app.save && world?.scene.isActive() && !world.busy && !app.game.scene.isActive('Battle')) { e.preventDefault(); app.openMenu?.(); }
+  });
 }
