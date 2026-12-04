@@ -4,6 +4,8 @@ import { SAMPLE_DECK } from './sampleDeck.js';
 import { uid } from './util.js';
 import { newHome, migrateHome } from './home.js';
 import { hasBuff } from './items.js';
+import { sanitizeSave } from './sanitize.js';
+import { ABILITIES } from './abilities.js';
 
 export const SLOT_COUNT = 3;
 const SLOT_KEY = (n) => `studyquest.slot.${n}`;
@@ -41,11 +43,23 @@ const DEFAULT_SETTINGS = {
   musicVol: 0.5,
   sfxVol: 0.7,
   timer: true,
+  shake: 'full', // camera shake: off | low | full
 };
 
 export function loadSettings() {
   try {
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(lsGet(SETTINGS_KEY)) || {}) };
+    const raw = JSON.parse(lsGet(SETTINGS_KEY)) || {};
+    // keep only known settings, each with the same type as its default
+    const out = { ...DEFAULT_SETTINGS };
+    for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
+      const r = raw[k];
+      if (r === undefined || r === null) continue;
+      if (typeof v === 'number' && typeof r === 'number' && Number.isFinite(r)) out[k] = r;
+      else if (typeof v === 'boolean' && typeof r === 'boolean') out[k] = r;
+      else if (typeof v === 'string' && typeof r === 'string') out[k] = r.slice(0, 400);
+      else if (v === null && typeof r === 'string') out[k] = r.slice(0, 400);
+    }
+    return out;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -94,7 +108,7 @@ export function newSave(slot, name, look) {
 export function loadSlot(n) {
   try {
     const raw = lsGet(SLOT_KEY(n));
-    return raw ? JSON.parse(raw) : null;
+    return raw ? sanitizeSave(JSON.parse(raw), n) : null; // never trust what's in storage
   } catch {
     return null;
   }
@@ -114,7 +128,8 @@ export function saveSlot(save, { silent = false } = {}) {
 
 /** Write a save exactly as given (keeps its updatedAt): used when pulling from the cloud. */
 export function writeSlotRaw(save) {
-  return lsSet(SLOT_KEY(save.slot), JSON.stringify(save));
+  const clean = sanitizeSave(save, save?.slot);
+  return clean ? lsSet(SLOT_KEY(clean.slot), JSON.stringify(clean)) : false;
 }
 
 export function deleteSlot(n, { silent = false } = {}) {
@@ -151,9 +166,10 @@ export async function exportSave(save) {
 }
 
 export function importSaveInto(slot, json) {
-  const data = JSON.parse(json);
-  if (!data || !Array.isArray(data.decks) || typeof data.level !== 'number') throw new Error('That file is not a StudyQuest save.');
-  data.slot = slot;
+  let raw;
+  try { raw = JSON.parse(json); } catch { throw new Error('That file is not a StudyQuest save.'); }
+  const data = sanitizeSave(raw, slot); // rebuilt field by field: no markup or script survives
+  if (!data) throw new Error('That file is not a StudyQuest save.');
   saveSlot(data);
   return data;
 }
@@ -200,6 +216,7 @@ export function migrateSave(save) {
   save.trinkets ??= [];
   save.look.accColor ??= '#e74c3c';
   save.vanity ??= [];
+  save.seenAbilities ??= ABILITIES.filter((a) => a.level <= save.level).length; // old saves: nothing new yet
   save.home ??= newHome();
   migrateHome(save.home);
   // Looks used to have one `accessory`; it now splits into wear slots plus a guardian accessory.

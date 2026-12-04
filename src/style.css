@@ -446,3 +446,72 @@ button:active { box-shadow: 0 1px 0 #b58f3b, inset 0 2px 0 rgba(255,255,255,.2);
 .profile-tabs { display: flex; gap: 4px; }
 .profile-tabs button { padding: 6px 12px; font-size: 13px; background: var(--panel2); color: var(--text); border-color: #6a6aa8; box-shadow: none; }
 .profile-tabs button.on { background: var(--gold, #f6d58e); color: var(--ink, #1b1b2a); }
+
+/* Kingdom Hearts-style HUD: round portrait with an HP ring, bars sweeping out to the right */
+.kh { display: flex; align-items: center; width: auto; padding: 0; background: none; border: 0; box-shadow: none; grid-template-columns: none; }
+.kh-ring { --ring: #5fd35f; position: relative; z-index: 2; flex: none; width: 66px; height: 66px; border-radius: 50%; padding: 5px;
+  background: conic-gradient(from 200deg, var(--ring) calc(var(--hp, 100) * 1%), rgba(10, 10, 25, .75) 0);
+  box-shadow: 0 0 0 2px var(--ink, #1b1b2a), 0 3px 8px rgba(0, 0, 0, .5); transition: background .3s; }
+.kh-ring .hud-face { display: block; width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--ink, #1b1b2a);
+  background: radial-gradient(circle at 50% 38%, #6ec6ff 0%, #3a7bd5 70%, #2b4d8f 100%); image-rendering: pixelated; grid-row: auto; }
+.kh-info { margin-left: -20px; padding: 5px 14px 6px 26px; min-width: 150px; border-radius: 0 22px 22px 0;
+  background: linear-gradient(180deg, rgba(36, 36, 70, .92), rgba(20, 20, 44, .92)); border: 2px solid var(--ink, #1b1b2a); box-shadow: 0 3px 8px rgba(0, 0, 0, .45); }
+.kh-info .bar { margin-top: 3px; }
+.kh-info .bar.hp { height: 13px; border-radius: 0 8px 8px 0; }
+.kh-info .bar.hp i { background: linear-gradient(180deg, #8ef58e, #3fbf3f); }
+.kh-info .bar.xp { height: 8px; border-radius: 0 6px 6px 0; }
+.kh-info .bar.xp span { font-size: 7px; line-height: 6px; }
+.kh.warn .kh-ring { --ring: #f6c945; }
+.kh.warn .bar.hp i { background: linear-gradient(180deg, #ffe680, #e0a800); }
+.kh.danger .kh-ring { --ring: #ff5e57; animation: kh-pulse 0.9s ease-in-out infinite; }
+.kh.danger .bar.hp i { background: linear-gradient(180deg, #ff8a80, #e53935); }
+@keyframes kh-pulse { 50% { box-shadow: 0 0 0 2px var(--ink, #1b1b2a), 0 0 14px 4px rgba(255, 70, 70, .7); } }
+@media (max-width: 560px) { .kh-ring { width: 54px; height: 54px; padding: 4px; } .kh-ring .hud-face { width: 46px; height: 46px; } .kh-info { min-width: 118px; margin-left: -16px; padding-left: 20px; } }
+
+.bh-box.kh-battle { width: auto; padding: 0; background: none; border: 0; box-shadow: none; }
+.kh-battle .kh-info { min-width: 170px; }
+.kh-battle .bh-focus { font-size: 11px; margin-top: 2px; color: #b9c2ff; }
+.kh-battle .bar.hp { height: 15px; }
+.kh-info .bar.xp { height: 10px; }
+.kh-info .bar.xp span { font-size: 8px; line-height: 9px; }
+
+/* battle pause: blurs everything (question included) so pausing can't be used to look things up */
+.bh-pause { pointer-events: auto; align-self: flex-start; margin-top: 4px; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--ink, #1b1b2a);
+  background: linear-gradient(180deg, rgba(36, 36, 70, .92), rgba(20, 20, 44, .92)); display: flex; gap: 5px; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,.45); }
+.bh-pause i { width: 5px; height: 15px; background: #fff; border-radius: 1px; }
+.bh-pause:hover { filter: brightness(1.25); }
+.pause-overlay { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; pointer-events: auto;
+  background: rgba(12, 12, 30, .45); backdrop-filter: blur(14px) saturate(.7); -webkit-backdrop-filter: blur(14px) saturate(.7); animation: pause-in .18s ease-out; }
+.pause-card { width: min(340px, 88vw); padding: 18px 20px; text-align: center; display: grid; gap: 10px; }
+.pause-card h2 { margin: 0; letter-spacing: 3px; text-transform: uppercase; }
+.pause-card p { margin: 0 0 4px; font-size: 13px; opacity: .8; }
+@keyframes pause-in { from { opacity: 0; } }
+.settings-foot { justify-content: space-between !important; }
+.settings-foot [data-act=gamehelp] { margin-right: auto; }
+
+/* enemy HUD: mirror of yours, ring on the right, bars sweeping left, red bar */
+.kh-foe { flex-direction: row; justify-content: flex-end; }
+.kh-foe .kh-ring { --ring: #ff6b6b; }
+.kh-foe .kh-ring .hud-face { background: radial-gradient(circle at 50% 40%, #5a3d6b 0%, #2b1d3f 75%, #1a1029 100%); }
+.kh-foe .kh-info { margin-left: 0; margin-right: -20px; padding: 5px 26px 6px 14px; border-radius: 22px 0 0 22px; text-align: right; }
+.kh-foe .bar.hp { border-radius: 8px 0 0 8px; }
+.kh-foe .bar.hp i { left: auto; right: 0; margin-left: auto; }
+.kh-foe .bar.hp span { text-align: right; padding: 0 6px 0 0; }
+.kh-foe .bar.hp i { background: linear-gradient(180deg, #ff8a80, #d63031) !important; }
+.kh-foe.warn .kh-ring { --ring: #f6c945; }
+.kh-foe.danger .kh-ring { animation: none; }
+@media (max-width: 560px) { .kh-foe .kh-info { margin-right: -16px; padding-right: 20px; } }
+
+/* blur the battle itself while paused (works even where backdrop-filter doesn't) */
+body.battle-paused #game, body.battle-paused #battle-ui, body.battle-paused #battle-hud { filter: blur(10px) saturate(.7); }
+body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices { visibility: hidden; }
+
+/* menu: Resume in its own section */
+.menu-sep { height: 0; border-top: 2px dashed rgba(255, 255, 255, .18); margin: 6px 2px 2px; }
+
+/* notification dots, Discord-style */
+.badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; vertical-align: 1px;
+  background: #ed4245; color: #fff; font: 700 11px/1 system-ui, sans-serif; box-shadow: 0 0 0 2px var(--ink, #1b1b2a); animation: badge-pop .25s ease-out; }
+.hud-btn { position: relative; }
+.hud-btn .badge { position: absolute; top: -6px; right: -6px; margin: 0; }
+@keyframes badge-pop { from { transform: scale(0); } }

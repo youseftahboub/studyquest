@@ -1,6 +1,6 @@
 // DOM menus layered over the game canvas.
-import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview, drawHeroFrame, HERO_W, HERO_H, WEARABLES, WEAR_SLOTS, SLOT_LABELS, FREE_WEARABLES, DYE_LABELS, STYLE_LABELS } from './art.js';
-import { ABILITIES } from './abilities.js';
+import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview, drawHeroFrame, HERO_W, HERO_H, WEARABLES, WEAR_SLOTS, SLOT_LABELS, FREE_WEARABLES, DYE_LABELS, STYLE_LABELS, drawPortrait, moodFor } from './art.js';
+import { ABILITIES, known } from './abilities.js';
 import { cloud, cloudAvailable, onCloudChange, signIn, signUp, signOut, resetPassword, updatePassword, syncAll } from './cloud.js';
 import { FURNITURE, WALL_STYLES, FLOOR_STYLES, drawFurniture, ownedCount, placedCount, freeSpot, canPlace } from './home.js';
 import { MATERIALS, TRINKETS, WEAPON_RECIPES, ARMOR_RECIPES, canAfford, pay, recipeChips, equipped } from './items.js';
@@ -665,11 +665,13 @@ export function showHomePanel(app, scene) {
 
 export function showHud(app) {
   let hud = document.getElementById('hud');
-  hud.innerHTML = `<div class="hud-left panel">
-      <canvas class="hud-face" width="32" height="32"></canvas>
-      <div class="hud-name"></div>
-      <div class="bar hp"><i></i><span></span></div>
-      <div class="bar xp"><i></i><span></span></div>
+  hud.innerHTML = `<div class="hud-left kh">
+      <div class="kh-ring"><canvas class="hud-face" width="32" height="32"></canvas></div>
+      <div class="kh-info">
+        <div class="hud-name"></div>
+        <div class="bar hp"><i></i><span></span></div>
+        <div class="bar xp"><i></i><span></span></div>
+      </div>
     </div>
     <div class="hud-right">
       <div class="hud-gold panel"></div>
@@ -696,7 +698,7 @@ export function updateHud(app) {
   if (!s || hud.hidden) return;
   const st = derivedStats(s);
   const need = xpToNext(s.level);
-  hud.querySelector('.hud-name').innerHTML = `${esc(s.name)} <b>Lv ${s.level}</b>${s.statPoints ? ` <em class="pts">+${s.statPoints} pts</em>` : ''}`;
+  hud.querySelector('.hud-name').innerHTML = `${esc(s.name)} <b>Lv ${Number(s.level) | 0}</b>${s.statPoints ? ` <em class="pts">+${Number(s.statPoints) | 0} pts</em>` : ''}`;
   hud.querySelector('.hp i').style.width = `${(100 * s.hp) / st.maxHp}%`;
   hud.querySelector('.hp span').textContent = `HP ${s.hp}/${st.maxHp}`;
   hud.querySelector('.xp i').style.width = `${(100 * s.xp) / need}%`;
@@ -704,14 +706,23 @@ export function updateHud(app) {
   hud.querySelector('.xp span').textContent = atCap ? `MAX for area · beat ${areaCaps(s).boss}` : `XP ${s.xp}/${need}`;
   if (atCap) hud.querySelector('.xp i').style.width = '100%';
   hud.querySelector('.hud-gold').textContent = `🪙 ${s.gold}  🧪 ${s.potions}`;
+  const menuBtn = hud.querySelector('[data-act=menu]');
+  if (menuBtn) { menuBtn.querySelector('.badge')?.remove(); const n = notices(s).total; if (n) menuBtn.insertAdjacentHTML('beforeend', badge(n)); }
+  // Kingdom Hearts-style: the ring around your face drains with HP, and your face shows how you're holding up
+  const pct = Math.max(0, Math.min(100, (100 * s.hp) / st.maxHp));
+  const left = hud.querySelector('.hud-left');
+  left.style.setProperty('--hp', pct);
+  left.classList.toggle('warn', pct < 40);
+  left.classList.toggle('danger', pct < 15);
   const face = hud.querySelector('.hud-face');
-  const lookKey = JSON.stringify(s.look);
+  const mood = moodFor(s.hp, st.maxHp);
+  const lookKey = JSON.stringify(s.look) + mood;
   if (face && face.dataset.look !== lookKey) {
     face.dataset.look = lookKey;
     const fctx = face.getContext('2d');
     fctx.imageSmoothingEnabled = false;
     fctx.clearRect(0, 0, 32, 32);
-    fctx.drawImage(drawCharacterPreview(s.look, 0, 0, 2), 0, 0, 32, 32, 0, 0, 32, 32); // head and shoulders
+    fctx.drawImage(drawPortrait(s.look, mood), 0, 0);
   }
 }
 
@@ -726,15 +737,29 @@ export function showZoneBanner(name) {
 
 // -------------------------------------------------------------------- menu
 
+// ------------------------------------------------------------- notification dots
+
+/** What's waiting for you: unspent stat points, newly learned abilities, new things to wear. */
+export function notices(s) {
+  if (!s) return { stats: 0, abilities: 0, wardrobe: 0, total: 0 };
+  const stats = Number(s.statPoints) || 0;
+  const abilities = Math.max(0, known(s.level).length - (s.seenAbilities ?? known(s.level).length));
+  const wardrobe = Number(s.newItems) || 0;
+  return { stats, abilities, wardrobe, total: stats + abilities + wardrobe };
+}
+/** A little red count bubble (nothing when n is 0). */
+export const badge = (n) => (n > 0 ? `<span class="badge">${n > 9 ? '9+' : n | 0}</span>` : '');
+
 export function showMenu(app, onClose) {
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel menu-panel">
       <h2>Menu</h2>
-      <button data-act="library">📚 Study decks</button>
-      <button data-act="profile">Profile</button>
+      <button data-act="library">Study decks</button>
+      <button data-act="profile">Profile${badge(notices(app.save).total)}</button>
       <button data-act="settings">Settings</button>
       <button data-act="quit" class="ghost">Save & quit to title</button>
-      <button data-act="close">▶ Resume</button>
+      <div class="menu-sep"></div>
+      <button data-act="close" class="menu-resume">▶ Resume</button>
     </div>
   </div>`));
   node.addEventListener('click', (e) => {
@@ -756,6 +781,8 @@ export function showMenu(app, onClose) {
  */
 export function showProfile(app, back, tab = 'stats') {
   const go = (t) => showProfile(app, back, t);
+  if (tab === 'abilities') { app.save.seenAbilities = known(app.save.level).length; app.persist(); }
+  if (tab === 'wardrobe' && app.save.newItems) { app.save.newItems = 0; app.persist(); }
   if (tab === 'stats') showCharacter(app, back);
   else if (tab === 'abilities') showAbilities(app, back);
   else showAvatarCreator(app, { existing: app.save, onDone: (look) => { if (look) { app.persist(); app.refreshPlayerLook(); toast('Look saved.'); go('wardrobe'); } else back(); } });
@@ -764,7 +791,7 @@ export function showProfile(app, back, tab = 'stats') {
   if (!panel) return;
   const head = panel.querySelector('h2');
   const bar = h(`<div class="profile-head"><h2>${esc(app.save.name)}</h2><div class="tabs profile-tabs">
-    ${[['stats', 'Stats'], ['abilities', 'Abilities'], ['wardrobe', 'Wardrobe']].map(([id, l]) => `<button class="${id === tab ? 'on' : ''}" data-ptab="${id}">${l}</button>`).join('')}
+    ${[['stats', 'Stats'], ['abilities', 'Abilities'], ['wardrobe', 'Wardrobe']].map(([id, l]) => `<button class="${id === tab ? 'on' : ''}" data-ptab="${id}">${l}${id === tab ? '' : badge(notices(app.save)[id])}</button>`).join('')}
   </div></div>`);
   if (head) head.replaceWith(bar); else panel.prepend(bar);
   bar.addEventListener('click', (e) => { const t = e.target.closest('[data-ptab]')?.dataset.ptab; if (t && t !== tab) go(t); });
@@ -834,6 +861,7 @@ export function showSettings(app, back) {
       <label class="field">Music <input type="range" min="0" max="1" step="0.05" value="${st.musicVol}" data-k="musicVol"></label>
       <label class="field">Sound effects <input type="range" min="0" max="1" step="0.05" value="${st.sfxVol}" data-k="sfxVol"></label>
       <label class="field check"><input type="checkbox" ${st.timer ? 'checked' : ''} data-k="timer"> Answer timer (turn off for relaxed studying)</label>
+      <div class="opt-row"><span>Camera shake</span><div class="opt-vals">${['off', 'low', 'full'].map((v) => `<button class="opt word ${(st.shake || 'full') === v ? 'on' : ''}" data-shake="${v}">${v}</button>`).join('')}</div></div>
       <h3>AI question maker</h3>
       <p class="hint ai-status">Checking…</p>
       <div class="key-section">
@@ -856,7 +884,7 @@ export function showSettings(app, back) {
       <div class="row"><button class="ghost" data-act="help">How do I get a key?</button><button class="ghost" data-act="test">Test key</button></div>
       </div>
       </div>
-      <div class="row"><button class="ghost" data-act="gamehelp">Help</button><button data-act="back">Done</button></div>
+      <div class="row settings-foot"><button class="ghost" data-act="gamehelp">Help</button><button data-act="back">Done</button></div>
     </div>
   </div>`));
   node.querySelectorAll('[data-k]').forEach((inp) =>
@@ -901,6 +929,10 @@ export function showSettings(app, back) {
     e.target.disabled = false;
     e.target.textContent = 'Test key';
   });
+  node.querySelectorAll('[data-shake]').forEach((b) => b.addEventListener('click', () => {
+    st.shake = b.dataset.shake; saveSettings(st);
+    node.querySelectorAll('[data-shake]').forEach((x) => x.classList.toggle('on', x === b));
+  }));
   node.querySelector('[data-act=gamehelp]').addEventListener('click', () => showHowToPlay(() => showSettings(app, back)));
   node.querySelector('[data-act=back]').addEventListener('click', back);
 }
@@ -1439,7 +1471,7 @@ export function showBuilding(app, b, actions, onLeave) {
       if (act === 'armor') { const n = ARMORS[s.gear.armor + 1]; forge(ARMOR_RECIPES[s.gear.armor + 1], () => s.gear.armor++, `Forged and equipped ${n.name}!`); }
       if (act === 'trinket') {
         const id = e.target.closest('button').dataset.id, t = TRINKETS[id];
-        forge(t.recipe, () => s.trinkets.push(id), `Forged the ${t.name}! Equip it in Menu → Wardrobe.`);
+        forge(t.recipe, () => { s.trinkets.push(id); s.newItems = (s.newItems || 0) + 1; }, `Forged the ${t.name}! Equip it in Menu → Wardrobe.`);
       }
       const vid = e.target.closest('button')?.dataset.id, vw = WEARABLES[vid];
       const wear = (id) => {
@@ -1451,7 +1483,7 @@ export function showBuilding(app, b, actions, onLeave) {
         app.persist(); app.refreshPlayerLook(); render();
       };
       if (act === 'fbuy') { const f = FURNITURE[vid]; buy(f.price, () => { s.home.owned[vid] = (s.home.owned[vid] || 0) + 1; toast(`Bought a ${f.name}! Place it in your house with Decorate.`); }); return; }
-      if (act === 'vbuy') buy(vw.price, () => { s.vanity.push(vid); toast(`Bought the ${vw.name}! Tap Wear to put it on.`); });
+      if (act === 'vbuy') buy(vw.price, () => { s.vanity.push(vid); s.newItems = (s.newItems || 0) + 1; toast(`Bought the ${vw.name}! Tap Wear to put it on.`); });
       if (act === 'vwear') { wear(vid); audio.sfxPlay('select'); }
       if (act === 'voff') wear('none');
       if (act === 'add') actions.add();
@@ -1671,6 +1703,9 @@ export function installEscape(app) {
   const visible = (el) => el && el.offsetParent !== null && !el.disabled;
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.repeat) return;
+    // 0) in a battle: pause / resume
+    const battle = app.game?.scene?.getScene('Battle');
+    if (battle?.hudEl && !document.querySelector('#dialogs .dialog')) { e.preventDefault(); battle.togglePause(); return; }
     // 1) a dialog: choose its "no thanks" answer if it has one (story dialogs with only "Next" stay put)
     const dlg = [...document.querySelectorAll('#dialogs .dialog')].pop();
     if (dlg) {

@@ -47,6 +47,12 @@ const app = {
     }
   },
 
+  /** Camera shake that respects the Camera shake setting (off / low / full). */
+  shake(cam, ms, intensity) {
+    const k = { off: 0, low: 0.35, full: 1 }[this.settings.shake || 'full'] ?? 1;
+    if (k > 0 && cam) cam.shake(ms, intensity * k);
+  },
+
   openMenu(sub, files = null) {
     const world = this.game.scene.getScene('World');
     // inside your house: pause the house instead of the (sleeping) overworld

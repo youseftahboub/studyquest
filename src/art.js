@@ -1425,3 +1425,111 @@ export function drawBuilding(id) {
   outline(c);
   return c;
 }
+
+// ------------------------------------------------------------------ HUD portrait with moods
+/**
+ * A 32x32 front-facing bust for the HUD, matching your look. mood: happy | ok | tired | hurt
+ * (picked from HP), so the face reacts to how the fight is going.
+ */
+export const PORTRAIT = 32;
+export function drawPortrait(look, mood = 'ok') {
+  const S = PORTRAIT;
+  const [c, ctx] = makeCanvas(S, S);
+  const P = pen(ctx);
+  const skin0 = look.skin || '#f1c27d';
+  const skin = mood === 'hurt' ? mix(skin0, '#c8d6e5', 0.18) : skin0, skinSh = shade(skin, -0.16);
+  const hair = look.hair, hairSh = shade(hair, -0.3), hairHi = shade(hair, 0.32);
+  const shirt = look.shirt, shirtSh = shade(shirt, -0.24);
+  const eye = '#1a1a2e', iris = '#3d5a98', white = '#ffffff', mouth = '#7a3b2e';
+  const blush = mix(skin, '#ff6f6f', 0.45);
+  const worn = wornItems(look);
+  const c1 = look.accColor || '#e74c3c', c2 = shade(c1, -0.28), c3 = shade(c1, 0.3), gold = '#f1c40f';
+  const hs = look.hairStyle;
+  const sleeved = look.top === 'jacket' || look.top === 'suit';
+  const outer = look.outer || '#2d3436';
+
+  // hair that falls behind the head
+  const [hl, hctx] = makeCanvas(S, S);
+  const H = pen(hctx);
+  if (hs === 'long') { H.poly([[5, 12], [27, 12], [29, 32], [3, 32]], hair); H.line(7, 20, 6, 31, hairSh); H.line(25, 20, 26, 31, hairSh); }
+  if (hs === 'twintails') { const t = look.accColor || '#e74c3c'; H.poly([[5, 11], [1, 16], [1.5, 30], [5, 26]], hairSh); H.poly([[27, 11], [31, 16], [30.5, 30], [27, 26]], hairSh); H.px(3.5, 11, t, 2, 2); H.px(26.5, 11, t, 2, 2); }
+  if (hs === 'ponytail') H.poly([[25, 9], [30, 12], [30, 24], [27, 20]], hairSh);
+  if (hs === 'bun') { H.ell(16, 3.5, 4.5, 3.6, hair); H.ell(16, 3.5, 4.5, 3.6, hairSh, (x, y) => y > 4); }
+  applyDye(hl, look, [hair, hairSh, hairHi], [-0.3, 0.32], { streak: (x, y) => x + y * 0.3 > 21 && x + y * 0.3 < 24, tips: 3, spike: 3, under: 20 });
+  ctx.drawImage(hl, 0, 0);
+
+  // shoulders and neck
+  P.ell(16, 33, 14, 7.5, sleeved ? outer : shirt); P.ell(16, 33, 14, 7.5, sleeved ? shade(outer, -0.25) : shirtSh, (x) => x > 22);
+  if (sleeved) P.poly([[13, 26], [19, 26], [16, 32]], shirt);
+  P.px(13, 22, skinSh, 6, 5); P.poly([[13, 26], [19, 26], [16, 29]], skinSh);
+  // head
+  P.ell(16, 15, 9, 10, skin);
+  P.ell(16, 15, 9, 10, skinSh, (x, y) => x > 22 && y > 10);
+  P.px(6, 15, skinSh, 2, 4); P.px(24, 15, skinSh, 2, 4); // ears
+
+  // eyes, brows, mouth by mood
+  const eyes = (x) => {
+    if (mood === 'hurt') { P.px(x, 18, eye, 2, 1); P.px(x + (x < 16 ? 1 : 0), 17, eye); } // squeezed shut
+    else if (mood === 'tired') { P.px(x, 18, eye, 2, 2); P.px(x, 17, skinSh, 2, 1); P.px(x + 1, 18, iris); } // heavy lids
+    else { P.px(x, 16, eye, 2, 4); P.px(x, 18, iris, 2, 2); P.px(x + 1, 17, white); }
+  };
+  eyes(11); eyes(19);
+  if (look.lashes && mood !== 'hurt') { P.px(10, 16, eye); P.px(21, 16, eye); }
+  const brow = hairSh;
+  if (mood === 'hurt') { P.line(10, 14, 13, 13, brow); P.line(19, 13, 22, 14, brow); } // sad: inner ends raised
+  else if (mood === 'tired') { P.line(10, 13.6, 13, 14.2, brow); P.line(19, 14.2, 22, 13.6, brow); }
+  else { P.px(10, 14, brow, 3, 1); P.px(19, 14, brow, 3, 1); }
+  if (mood === 'happy') { P.px(14, 21, mouth); P.px(15, 22, mouth, 2, 1); P.px(17, 21, mouth); P.px(15, 21.6, '#e17055', 2, 1); P.px(9, 20, blush, 2, 1); P.px(21, 20, blush, 2, 1); }
+  else if (mood === 'ok') { P.px(14.5, 22, mouth, 3, 1); P.px(9, 20, blush, 2, 1); P.px(21, 20, blush, 2, 1); }
+  else if (mood === 'tired') { P.ell(16, 22.5, 1.3, 1.2, mouth); } // panting (sweat drop goes on top of the hair, below)
+  else { P.px(14, 23, mouth); P.px(15, 22, mouth, 2, 1); P.px(17, 23, mouth); P.px(11, 20, '#74b9ff', 1, 2); P.px(11, 22, '#a8d8ff'); } // frown and a tear
+
+  // hair in front
+  const [fl, fctx] = makeCanvas(S, S);
+  const F = pen(fctx);
+  if (hs === 'cap') {
+    const cap = shade(shirt, -0.08), capSh = shade(shirt, -0.32);
+    F.px(6, 11, hair, 2, 6); F.px(24, 11, hairSh, 2, 6);
+    F.ell(16, 9, 10, 7, cap, (x, y) => y < 10); F.px(4, 9, capSh, 24, 2.4); F.px(9, 4, shade(cap, 0.2), 6, 1);
+  } else if (hs === 'buzz') {
+    F.ell(16, 13, 9.4, 10, hair, (x, y) => y < 9 || ((x < 8 || x > 24) && y < 14)); F.line(10, 5, 15, 4, hairHi);
+  } else {
+    F.ell(16, 12, 10.4, 9, hair, (x, y) => y < 12);
+    F.poly([[6, 10], [8, 10], [8, 19], [6, 21]], hair); F.poly([[24, 10], [26, 10], [26, 21], [24, 19]], hairSh); // side locks
+    F.poly([[7, 9], [25, 9], [25, 12], [22, 11], [20, 14], [18, 11], [15, 14], [13, 11], [10, 13], [7, 12]], hair); // fringe
+    F.line(10, 5, 16, 3.4, hairHi); F.line(18, 3.6, 21, 4.4, hairHi);
+    if (hs === 'messy') for (const t of [[[7, 6], [3, 4], [8, 9]], [[12, 3], [11, -1], [15, 3]], [[18, 3], [21, -1], [21, 4]], [[24, 6], [29, 5], [25, 9]], [[15, 12], [16, 15.5], [17, 12]]]) F.poly(t, hair);
+    if (hs === 'spiky') for (const t of [[[7, 7], [3, 1], [10, 4]], [[11, 4], [12, -2], [15, 3]], [[16, 3], [19, -2], [20, 4]], [[21, 4], [28, 0], [25, 8]]]) F.poly(t, hair);
+    if (hs === 'bob') { F.poly([[5, 10], [9, 10], [9, 24], [4, 24]], hair); F.poly([[23, 10], [27, 10], [28, 24], [23, 24]], hairSh); F.px(4, 23, hairSh, 5, 1); F.px(23, 23, hairSh, 5, 1); }
+    if (hs === 'long') { F.poly([[5, 10], [8, 10], [8, 28], [4, 28]], hair); F.poly([[24, 10], [27, 10], [28, 28], [24, 28]], hairSh); }
+  }
+  applyDye(fl, look, [hair, hairSh, hairHi], [-0.3, 0.32], { streak: (x, y) => x + y * 0.3 > 21 && x + y * 0.3 < 24, tips: 3, spike: 2, under: 13 });
+  if (WEARABLES[worn.head]?.hat) fctx.clearRect(0, 0, S, 8);
+  ctx.drawImage(fl, 0, 0);
+
+  // things you wear that show on a face
+  const f = worn.face, hd = worn.head, ears = worn.ears, neck = worn.neck;
+  if (f === 'glasses') { for (const x of [12, 20]) { P.ell(x, 17.5, 3.2, 3, '#4b5563'); P.ell(x, 17.5, 2.3, 2.1, mix(skin, '#d6ecff', 0.45)); } P.px(15, 17, '#4b5563', 2, 1); eyes(11); eyes(19); }
+  if (f === 'halfrim') { P.px(9, 15, c1, 6, 1); P.px(17, 15, c1, 6, 1); P.px(15, 16, c2, 2, 1); }
+  if (f === 'shades') { P.px(9, 16, '#1e272e', 6, 4); P.px(17, 16, '#1e272e', 6, 4); P.px(15, 16, '#1e272e', 2, 1); P.px(10, 16.5, '#636e72', 2, 1); P.px(18, 16.5, '#636e72', 2, 1); }
+  if (ears) { const m = ears === 'studs' ? c1 : gold; P.px(6, 19, m); P.px(25, 19, m); if (ears !== 'studs') { P.px(6, 20, ears === 'drops' ? c1 : m, 1, 2); P.px(25, 20, ears === 'drops' ? c1 : m, 1, 2); } }
+  if (neck === 'scarf') { P.ell(16, 26.5, 7, 2.4, c1); P.px(18, 27, c2, 2, 4); }
+  if (neck === 'bowtie') { P.poly([[13, 26], [16, 27.5], [13, 29]], c1); P.poly([[19, 26], [16, 27.5], [19, 29]], c1); }
+  if (neck === 'tie') { P.px(15, 26, c2, 2, 2); P.poly([[15, 28], [17, 28], [17.5, 32], [14.5, 32]], c1); }
+  if (neck === 'chain' || neck === 'amulet') { P.line(12, 25, 16, 28.5, neck === 'chain' ? '#dfe6e9' : gold); P.line(20, 25, 16, 28.5, neck === 'chain' ? '#dfe6e9' : gold); P.ell(16, 29.5, 1.3, 1.3, neck === 'amulet' ? c1 : '#74b9ff'); }
+  if (hd === 'headband') { P.px(6, 9, c1, 20, 2); P.px(6, 10.6, c2, 20, 0.6); }
+  if (hd === 'beanie') { P.ell(16, 9, 10.4, 8, c1, (x, y) => y < 9); P.px(5, 7, c2, 22, 3); for (let x = 6; x < 27; x += 2) P.px(x, 7, shade(c2, -0.15), 1, 3); P.ell(16, 0.8, 2.4, 2, c3); }
+  if (hd === 'wizard') { P.poly([[7, 7], [25, 7], [17, -6], [15, -6]], c1); P.px(3, 7, c2, 26, 2.4); P.px(15, 1, gold, 2, 2); }
+  if (hd === 'crown') { P.px(9, 3, gold, 14, 3); P.poly([[9, 3], [10, -0.5], [12, 3]], gold); P.poly([[14.5, 3], [16, -1.5], [17.5, 3]], gold); P.poly([[20, 3], [22, -0.5], [23, 3]], gold); P.px(15, 4, '#e74c3c', 2, 1); }
+  if (hd === 'laurel') for (const [x, y] of [[7, 8], [9, 5], [12, 3.5], [20, 3.5], [23, 5], [25, 8]]) P.ell(x, y, 1.5, 1, '#27ae60');
+  if (hd === 'catears') { P.poly([[7, 7], [7, 0], [12, 4]], hair); P.poly([[8, 5.5], [8.4, 2.4], [10.6, 4.2]], '#f8a5c2'); P.poly([[25, 7], [25, 0], [20, 4]], hair); P.poly([[24, 5.5], [23.6, 2.4], [21.4, 4.2]], '#f8a5c2'); }
+  if (hd === 'bow') { P.ell(21, 4.5, 2.6, 2, c1); P.ell(26, 4.5, 2.6, 2, c1); P.ell(23.5, 4.5, 1.2, 1.3, c2); }
+  if (hd === 'flower') { for (const [x, y] of [[24, 7], [26.4, 7], [25.2, 5.6], [25.2, 8.4]]) P.ell(x, y, 1.3, 1.3, c1); P.px(25, 7, gold); }
+  if (hd === 'headphones') { P.ell(16, 13, 11, 11, '#2d3436', (x, y) => y < 4); P.ell(5, 16, 2.4, 3.6, c1); P.ell(27, 16, 2.4, 3.6, c1); }
+  if (mood === 'tired') { P.ell(27, 12, 1.4, 2, '#74b9ff'); P.px(26.6, 11, '#dff3ff'); } // sweat drop
+  outline(c);
+  return c;
+}
+
+/** Which face to show for a given share of HP left. */
+export const moodFor = (hp, max) => { const r = max ? hp / max : 1; return r >= 0.7 ? 'happy' : r >= 0.4 ? 'ok' : r >= 0.15 ? 'tired' : 'hurt'; };

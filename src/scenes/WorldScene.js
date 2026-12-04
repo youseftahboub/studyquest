@@ -480,7 +480,7 @@ export default class WorldScene extends Phaser.Scene {
     // Battle intro: "!" over the hero, the camera lunges in with a twist, a flash, then pixel blinds.
     this.alert(this.player);
     const cam = this.cameras.main;
-    cam.shake(220, 0.006);
+    this.app.shake(cam, 220, 0.006);
     this.time.delayedCall(260, () => {
       cam.zoomTo(this.baseZoom * 1.7, 420, 'Cubic.easeIn');
       cam.rotateTo?.(0.12, false, 420, 'Cubic.easeIn');
