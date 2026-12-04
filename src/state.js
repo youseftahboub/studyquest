@@ -100,13 +100,26 @@ export function loadSlot(n) {
   }
 }
 
-export function saveSlot(save) {
+// listeners let cloud saves follow every local write without each caller knowing about them
+const saveListeners = new Set();
+export function onSaveChange(fn) { saveListeners.add(fn); return () => saveListeners.delete(fn); }
+const notify = (kind, slot, save) => { for (const fn of saveListeners) { try { fn(kind, slot, save); } catch (e) { console.warn(e); } } };
+
+export function saveSlot(save, { silent = false } = {}) {
   save.updatedAt = Date.now();
+  const ok = lsSet(SLOT_KEY(save.slot), JSON.stringify(save));
+  if (ok && !silent) notify('save', save.slot, save);
+  return ok;
+}
+
+/** Write a save exactly as given (keeps its updatedAt): used when pulling from the cloud. */
+export function writeSlotRaw(save) {
   return lsSet(SLOT_KEY(save.slot), JSON.stringify(save));
 }
 
-export function deleteSlot(n) {
+export function deleteSlot(n, { silent = false } = {}) {
   lsDel(SLOT_KEY(n));
+  if (!silent) notify('delete', n, null);
 }
 
 export function listSlots() {

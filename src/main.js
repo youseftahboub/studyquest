@@ -6,7 +6,8 @@ import { HomeScene } from './scenes/HomeScene.js';
 import { audio } from './audio.js';
 import { aiMode } from './ai.js';
 import { loadSettings, saveSlot, derivedStats, migrateSave } from './state.js';
-import { showTitle, showHud, hideHud, showMenu, showLibrary, showAddMaterial, updateHud, toast, releaseDpad, showMap } from './ui.js';
+import { showTitle, showHud, hideHud, showMenu, showLibrary, showAddMaterial, updateHud, toast, releaseDpad, showMap, showSlots, chooseCloudConflict, showNewPassword } from './ui.js';
+import { initCloud } from './cloud.js';
 import { drawFullMap } from './minimap.js';
 
 class Boot extends Phaser.Scene {
@@ -113,3 +114,13 @@ app.game.registry.set('app', app);
 window.studyquest = app;
 
 showTitle(app);
+
+// online saves (on the website; the Claude app's sandbox can't reach them)
+initCloud({
+  chooseConflict: chooseCloudConflict,
+  onRecovery: () => showNewPassword(),
+  onPulled: (n) => {
+    toast(`☁ Loaded ${n} save${n > 1 ? 's' : ''} from your account.`, 3500);
+    if (!app.save && document.querySelector('.slots')) showSlots(app); // refresh the slot list if it's open
+  },
+}).catch((e) => console.warn('cloud saves unavailable', e));

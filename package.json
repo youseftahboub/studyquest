@@ -10,6 +10,7 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "jszip": "^3.10.2",
     "pdfjs-dist": "^4.10.38",
     "phaser": "^3.90.0"
