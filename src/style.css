@@ -515,3 +515,39 @@ body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices 
 .hud-btn { position: relative; }
 .hud-btn .badge { position: absolute; top: -6px; right: -6px; margin: 0; }
 @keyframes badge-pop { from { transform: scale(0); } }
+
+/* bigger KH HUDs */
+.kh-ring { width: 92px; height: 92px; padding: 7px; }
+.kh-ring .hud-face { width: 78px; height: 78px; border-width: 3px; }
+.kh-info { margin-left: -28px; padding: 8px 18px 9px 36px; min-width: 210px; border-radius: 0 30px 30px 0; }
+.kh .hud-name, .kh .bh-name { font-size: 16px; }
+.kh-info .bar.hp { height: 20px; }
+.kh-info .bar.hp span { font-size: 12px; line-height: 16px; }
+.kh-info .bar.xp { height: 13px; }
+.kh-info .bar.xp span { font-size: 9px; line-height: 10px; }
+.kh-battle .kh-info { min-width: 230px; }
+.kh-battle .bar.hp { height: 20px; }
+.kh-battle .bh-focus { font-size: 13px; margin-top: 4px; }
+.kh-foe .kh-info { margin-left: 0; margin-right: -28px; padding: 8px 36px 9px 18px; border-radius: 30px 0 0 30px; }
+.bh-pause { width: 48px; height: 48px; margin-top: 20px; }
+.bh-pause i { width: 6px; height: 18px; }
+@media (max-width: 560px) {
+  .kh-ring { width: 68px; height: 68px; padding: 5px; } .kh-ring .hud-face { width: 58px; height: 58px; }
+  .kh-info { min-width: 140px; margin-left: -20px; padding: 6px 12px 7px 26px; }
+  .kh-battle .kh-info { min-width: 130px; }
+  .kh-foe .kh-info { margin-right: -20px; padding: 6px 26px 7px 12px; }
+  .kh .hud-name, .kh .bh-name { font-size: 13px; }
+  .kh-info .bar.hp { height: 16px; } .kh-info .bar.hp span { font-size: 10px; line-height: 12px; }
+  .bh-pause { width: 40px; height: 40px; margin-top: 14px; }
+}
+@media (max-width: 560px) {
+  .kh-ring { width: 60px; height: 60px; padding: 4px; } .kh-ring .hud-face { width: 52px; height: 52px; }
+  .hud-left.kh .kh-info { min-width: 0; width: 118px; }
+  .kh-battle .kh-info { min-width: 0; width: 104px; }
+  .kh-info { margin-left: -18px; padding: 5px 10px 6px 22px; }
+  .kh-foe .kh-info { margin-right: -18px; padding: 5px 22px 6px 10px; }
+  .kh .hud-name, .kh .bh-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kh-battle .bh-focus { font-size: 10px; letter-spacing: -1px; }
+  #battle-hud { gap: 4px; padding: 0 4px; }
+  .bh-pause { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); margin: 0; }
+}
