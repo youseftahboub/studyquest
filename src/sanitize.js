@@ -2,7 +2,7 @@
 // rebuilt here field by field, so a doctored save can't smuggle markup or script into the page.
 // Numbers become real numbers, ids come from fixed lists, colours must be #rrggbb, and free text
 // is just text (the UI escapes it where it shows it).
-import { AVATAR_OPTIONS, DEFAULT_LOOK, WEARABLES } from './art.js';
+import { AVATAR_OPTIONS, DEFAULT_LOOK, WEARABLES, WEAPON_KINDS } from './art.js';
 import { FURNITURE, newHome, WALL_STYLES, FLOOR_STYLES } from './home.js';
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -36,6 +36,7 @@ function cleanLook(l) {
     pants: color(l.pants, d.pants), outer: color(l.outer, d.outer), shoeColor: color(l.shoeColor, d.shoeColor), accColor: color(l.accColor, d.accColor),
     hairStyle: pick(l.hairStyle, o.hairStyle, d.hairStyle), dyeStyle: pick(l.dyeStyle, o.dyeStyle, d.dyeStyle),
     top: pick(l.top, o.top, d.top), bottom: pick(l.bottom, o.bottom, d.bottom), shoes: pick(l.shoes, o.shoes, d.shoes),
+    weapon: pick(l.weapon, WEAPON_KINDS, d.weapon),
     belt: bool(l.belt, d.belt), lashes: bool(l.lashes, d.lashes), showTrinket: bool(l.showTrinket, d.showTrinket),
     head: wear('head'), face: wear('face'), ears: wear('ears'), neck: wear('neck'), back: wear('back'),
     trinket: l.trinket === 'none' || WEARABLES[l.trinket]?.trinket ? l.trinket : d.trinket,

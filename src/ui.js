@@ -1,5 +1,5 @@
 // DOM menus layered over the game canvas.
-import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview, drawHeroFrame, HERO_W, HERO_H, WEARABLES, WEAR_SLOTS, SLOT_LABELS, FREE_WEARABLES, DYE_LABELS, STYLE_LABELS, drawPortrait, moodFor } from './art.js';
+import { AVATAR_OPTIONS, DEFAULT_LOOK, NPC_LOOKS, drawCharacterPreview, drawHeroFrame, HERO_W, HERO_H, WEARABLES, WEAR_SLOTS, SLOT_LABELS, FREE_WEARABLES, DYE_LABELS, STYLE_LABELS, drawPortrait, moodFor, WEAPON_KINDS, WEAPON_NAMES, drawWeaponIcon } from './art.js';
 import { ABILITIES, known } from './abilities.js';
 import { cloud, cloudAvailable, onCloudChange, signIn, signUp, signOut, resetPassword, updatePassword, syncAll } from './cloud.js';
 import { FURNITURE, WALL_STYLES, FLOOR_STYLES, drawFurniture, ownedCount, placedCount, freeSpot, canPlace } from './home.js';
@@ -283,7 +283,7 @@ function hexToHsl(hex) {
 export const ownedWearables = (save) => new Set([...FREE_WEARABLES, ...(save?.vanity || [])]);
 
 /** Live preview: your overworld sprite (turnable) beside your battle pose. */
-function mountLookPreview(node, getLook) {
+function mountLookPreview(node, getLook, getTier = () => 0) {
   let dir = 0, frame = 0;
   const cv = node.querySelector('canvas.pv-world'), hv = node.querySelector('canvas.pv-hero');
   const render = () => {
@@ -292,7 +292,7 @@ function mountLookPreview(node, getLook) {
     ctx.drawImage(drawCharacterPreview(look, dir, 2 + (frame % 4), 6), 0, 0);
     if (hv) {
       const hx = hv.getContext('2d'); hx.imageSmoothingEnabled = false; hx.clearRect(0, 0, hv.width, hv.height);
-      hx.drawImage(drawHeroFrame(look, Math.floor(frame / 3) % 2, 2), 0, 0, HERO_W * 3, HERO_H * 3);
+      hx.drawImage(drawHeroFrame(look, [0, 1, 0, 1, 2, 2, 0, 1, 4, 4][Math.floor(frame / 3) % 10], getTier()), 0, 0, HERO_W * 3, HERO_H * 3);
     }
   };
   const anim = setInterval(() => { if (!cv.isConnected) return clearInterval(anim); frame++; render(); }, 200);
@@ -321,7 +321,7 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
   </div>`));
   const opts = node.querySelector('.avatar-opts');
   // ---- tabs keep the options in small, related groups
-  const TABS = [['body', 'Body'], ['hair', 'Hair'], ['clothes', 'Clothes'], ['wear', 'Extras'], ...(existing ? [['guard', 'Accessory']] : [])];
+  const TABS = [['body', 'Body'], ['hair', 'Hair'], ['clothes', 'Clothes'], ['wear', 'Extras'], ['weapon', 'Weapon'], ...(existing ? [['guard', 'Accessory']] : [])];
   opts.innerHTML = `<div class="tabs look-tabs">${TABS.map(([id, l], i) => `<button class="tab ${i ? '' : 'on'}" data-tab="${id}">${l}</button>`).join('')}</div>`
     + TABS.map(([id], i) => `<div class="look-pane" data-pane="${id}" ${i ? 'hidden' : ''}></div>`).join('');
   const pane = (id) => opts.querySelector(`[data-pane="${id}"]`);
@@ -412,6 +412,18 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
     });
   }
   addColor(pane('wear'), 'accColor', 'Accent color');
+  // Weapon style: pictures, coloured by your current upgrade at the Shop
+  const tier = existing?.gear?.weapon || 0;
+  pane('weapon').appendChild(h(`<p class="hint">Pick how you fight. Its colour comes from your weapon upgrade at the Shop (now: <b>${['wood', 'bronze', 'iron', 'mythril', 'gold'][tier] || 'wood'}</b>).</p>`));
+  const wrow = h('<div class="weapon-grid"></div>');
+  for (const k of WEAPON_KINDS) {
+    const b = h(`<button class="opt pic" title="${esc(WEAPON_NAMES[k])}"><img alt=""><small>${esc(WEAPON_NAMES[k])}</small></button>`);
+    b.querySelector('img').src = drawWeaponIcon(k, tier).toDataURL();
+    b.dataset.key = 'weapon'; b.dataset.val = k;
+    b.addEventListener('click', () => { look.weapon = k; render(); });
+    wrow.appendChild(b);
+  }
+  pane('weapon').appendChild(wrow);
   // Guardian accessory
   if (existing) {
     pane('guard').appendChild(h('<p class="hint">Forged from a guardian’s core. Gives a buff.</p>'));
@@ -424,7 +436,7 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
     sw.querySelector('input').addEventListener('change', (e) => { look.showTrinket = e.target.checked; render(); });
     pane('guard').appendChild(sw);
   }
-  const drawPreview = mountLookPreview(node, () => look);
+  const drawPreview = mountLookPreview(node, () => look, () => existing?.gear?.weapon || 0);
   function render() {
     drawPreview();
     node.querySelectorAll('.opt').forEach((b) => b.classList.toggle('on', String(look[b.dataset.key]) === b.dataset.val));

@@ -1,5 +1,5 @@
 // Lo-fi music engine on the Web Audio API: chord progressions with soft keys, pads, round bass,
-// swung drums, tape echo and vinyl crackle. Melodies are composed from each song's chords with a
+// swung drums and tape echo. Melodies are composed from each song's chords with a
 // fixed seed, so every song is always the same tune, but changes from section to section.
 import { mulberry32 } from './util.js';
 
@@ -40,13 +40,13 @@ export const SONGS = {
     keys: 'comp', lead: 'bell', density: 0.3, bassStyle: 'pedal', crackle: 0.3, cutoff: 3200,
     drums: { k: 'x...............', s: '........x.......', h: '....x.......x...' },
     sections: [['pk', 1], ['pkbd', 1], ['pkbdlA', 2], ['pkbdlB', 1]] },
-  battle: { bpm: 124, swing: 0.53, key: 'A', scale: 'minor', prog: [['A2', 'm7'], ['F2', 'maj7'], ['G2', '6'], ['E2', '7']],
-    keys: 'arp16', lead: 'pluck', density: 0.62, bassStyle: 'drive', crackle: 0, cutoff: 6500,
-    drums: { k: 'x.....x.x.....x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' },
-    sections: [['pkbd', 1], ['pkbdlA', 2], ['pkbdlB', 2], ['kbd', 1]] },
+  battle: { bpm: 140, swing: 0.5, key: 'A', scale: 'minor', prog: [['A2', 'm7'], ['F2', 'maj7'], ['G2', '6'], ['E2', '7']],
+    keys: 'arp16', lead: 'saw', density: 0.66, bassStyle: 'drive', cutoff: 8000, intense: true,
+    drums: { k: 'x...x...x...x.x.', s: '....x..o....x..o', h: 'xxx.xxx.xxx.xxxx' },
+    sections: [['kbd', 1], ['pkbdlA', 2], ['pkbdlB', 2], ['pkbd', 1], ['pkbdlA', 1]] },
   boss: { bpm: 136, swing: 0.52, key: 'D', scale: 'harmmin', prog: [['D2', 'm'], ['A#1', 'maj7'], ['C2', 'M'], ['A1', '7']],
-    keys: 'arp16', lead: 'saw', density: 0.68, bassStyle: 'drive', crackle: 0, cutoff: 6000,
-    drums: { k: 'x..x..x.x..x..x.', s: '....x.......x...', h: 'xxxxxxxxxxxxxxxx' },
+    keys: 'arp16', lead: 'saw', density: 0.7, bassStyle: 'drive', cutoff: 7500, intense: true,
+    drums: { k: 'x..xx.x.x..x..x.', s: '....x..o....x.oo', h: 'xxxxxxxxxxxxxxxx' },
     sections: [['pkbd', 1], ['pkbdlA', 2], ['pkbdlB', 2], ['pbd', 1]] },
 };
 
@@ -124,7 +124,11 @@ class ChipAudio {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.35;
-      this.master.connect(this.ctx.destination);
+      // a gentle limiter so stacked notes never clip into crunchy static
+      this.limiter = this.ctx.createDynamicsCompressor();
+      this.limiter.threshold.value = -10; this.limiter.knee.value = 8; this.limiter.ratio.value = 12;
+      this.limiter.attack.value = 0.003; this.limiter.release.value = 0.2;
+      this.master.connect(this.limiter); this.limiter.connect(this.ctx.destination);
       this.music = this.ctx.createGain();
       this.sfx = this.ctx.createGain();
       this.music.connect(this.master);
@@ -181,7 +185,7 @@ class ChipAudio {
     mod.connect(mg); mg.connect(car.frequency);
     const g = this.env(t, 0.006, vol, dur + 0.5, dest);
     car.connect(g);
-    for (const o of [car, mod]) { o.start(t); o.stop(t + dur + 1.2); }
+    for (const o of [car, mod]) { o.start(t); o.stop(t + 0.006 + (dur + 0.5) * 2.6 + 0.3); }
   }
   pad(ms, t, dur, vol, dest) {
     const c = this.ctx, lp = c.createBiquadFilter();
@@ -292,7 +296,6 @@ class ChipAudio {
         const vel = () => 0.85 + Math.random() * 0.3;
         if (step === 0) {
           if (arr.includes('p')) this.pad(v, t, beat * 4, 0.045, bus);
-          if (song.crackle) this.crackle(t, beat * 4, song.crackle, out);
         }
         // keys
         if (arr.includes('k')) {
@@ -310,6 +313,12 @@ class ChipAudio {
           if (B === 'pedal' && step === 0) this.bassNote(r, t, beat * 3.8, 0.3, bus);
           if (B === 'walk' && step % 4 === 0) this.bassNote([r, r + 3 + (q.startsWith('m') ? 0 : 1), fifth, r + 10][step / 4], t, beat * 0.9, 0.28, bus);
           if (B === 'drive' && step % 2 === 0) this.bassNote(step % 8 === 6 ? r + 12 : r, t, s16 * 1.6, 0.26, bus, true);
+        }
+        // battle intensity: power stabs, a crash on every new phrase, snare rolls into the next one
+        if (song.intense && arr.includes('d')) {
+          if (step === 0 && bar.bi === 0) this.noiseHit(t, 0.16, 1.1, 'highpass', 5000, 0.3, bus);
+          if ([0, 3, 6, 10].includes(step)) v.slice(0, 3).forEach((m) => this.leadNote('saw', m + 12, t, s16 * 1.2, 0.02, bus));
+          if (bar.bi === song.prog.length - 1 && step >= 12) this.snare(t, 0.12 + (step - 12) * 0.05, bus);
         }
         // drums
         if (arr.includes('d')) {

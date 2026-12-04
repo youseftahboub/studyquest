@@ -574,3 +574,9 @@ body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices 
   .kh-info .bar.hp { height: 18px; } .kh-info .bar.hp span { font-size: 11px; line-height: 14px; }
   .bh-pause { top: 84px; }
 }
+
+/* weapon picker: picture buttons */
+.weapon-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.opt.pic { display: grid; justify-items: center; gap: 4px; padding: 8px 4px 6px; height: auto; }
+.opt.pic img { width: 48px; height: 48px; image-rendering: pixelated; }
+.opt.pic small { font-size: 11px; line-height: 1.1; }

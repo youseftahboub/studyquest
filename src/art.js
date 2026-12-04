@@ -104,6 +104,7 @@ export const DEFAULT_LOOK = {
   accColor: '#e74c3c',
   trinket: 'none',
   showTrinket: true,
+  weapon: 'sword',
 };
 
 /**
@@ -1042,6 +1043,80 @@ const WEAPON_COLORS = [
   { blade: '#ffe27a', edge: '#e0a800', hilt: '#6a1b9a' }, // valedictorian's edge
 ];
 
+/** Weapon styles you can pick in the wardrobe. Their colours come from your weapon upgrade tier. */
+export const WEAPON_KINDS = ['sword', 'katana', 'scythe', 'pistols', 'lance', 'bow'];
+export const WEAPON_NAMES = { sword: 'Blade', katana: 'Katana', scythe: 'Reaper scythe', pistols: 'Twin pistols', lance: 'Lance', bow: 'Longbow' };
+export const weaponColors = (tier) => WEAPON_COLORS[Math.max(0, Math.min(WEAPON_COLORS.length - 1, tier | 0))];
+
+/** Draws a weapon held at the hand position for a pose: guard (hands ~24,29), thrust (hand 29,24), raise (hand 27.6,12.4). */
+export function drawWeapon(U, kind, pose, W) {
+  const B = W.blade, E = W.edge, H = W.hilt, dark = '#2d3436', gun = shade(W.edge, -0.35);
+  if (kind === 'sword') {
+    if (pose === 'thrust') { U.px(30, 20.5, H, 2, 7); U.px(27.4, 23, H, 2, 2); for (let i = 0; i < 9; i++) U.px(32 + i, 23, B, 1, 2); U.px(41, 23.4, E); U.px(33, 23, E, 6, 1); }
+    else if (pose === 'raise') { U.px(24.6, 9.4, H, 6, 1.6); U.px(26.8, 10.6, H, 2, 3); for (let i = 0; i < 13; i++) U.px(27, -4 + i, B, 2, 1); U.px(27, -5, E, 2, 1); U.px(27, -3, E, 1, 10); }
+    else { U.line(21.4, 31.6, 25.6, 26.8, H, 2); U.line(24.2, 25.4, 28, 29, H, 1.4); U.line(26.6, 26, 35, 16.6, B, 2); U.line(27.2, 25.2, 34.6, 16.8, E, 1); }
+  } else if (kind === 'katana') {
+    // long thin slightly curved blade, round guard, wrapped grip
+    if (pose === 'thrust') { U.px(25, 23.4, H, 5, 1.6); U.ell(30.6, 24.2, 1.1, 2, E); U.poly([[31.6, 23.4], [40, 22.6], [42, 23.2], [31.6, 24.8]], B); U.line(32, 23.4, 40, 22.8, E); }
+    else if (pose === 'raise') { U.px(27, 13, H, 1.6, 4); U.ell(27.8, 11.6, 2, 1, E); U.poly([[27, 11], [28.6, 11], [28.2, -4], [27, -6]], B); U.line(28.2, 10, 28, -3, E); }
+    else { U.line(20.6, 32.4, 25.2, 27.6, H, 1.6); U.ell(25.8, 27, 1.6, 1.6, E); U.poly([[26.2, 26.2], [27.2, 27], [37.4, 14.4], [38.6, 11]], B); U.line(26.8, 26, 37.6, 12.6, E); }
+  } else if (kind === 'scythe') {
+    // tall staff with a curved blade on top, hooked toward the monster
+    const blade = (x, y) => {
+      const k = 0.72, q = (dx, dy) => [x + dx * k, y + dy * k];
+      U.poly([q(-1, 1), q(5, -3), q(11, -2.6), q(16, 1), q(18, 8), q(13, 3), q(7, 0.6), q(2, 2.6)], B);
+      U.line(...q(4, -1.6), ...q(12, -1.4), shade(B, 0.35)); U.line(...q(13, 2.6), ...q(17, 7), E); U.line(...q(3, 2.2), ...q(12, 1.8), E);
+    };
+    if (pose === 'thrust') { U.line(21, 34, 29, 12, H, 1.6); U.px(28, 11, E, 2, 2); blade(29, 12); }
+    else if (pose === 'raise') { U.line(26.6, 30, 28.4, -1, H, 1.6); U.px(27.4, -2, E, 2, 2); blade(28.4, -1); }
+    else { U.line(19.6, 42, 28, 6, H, 1.6); U.px(27.2, 5, E, 2, 2); blade(28, 6); U.px(19, 41.6, E, 2, 1.4); }
+  } else if (kind === 'lance') {
+    const tip = (x, y, dx, dy) => { U.poly([[x, y], [x + dx * 5 - dy * 1.6, y + dy * 5 + dx * 1.6], [x + dx * 9, y + dy * 9], [x + dx * 5 + dy * 1.6, y + dy * 5 - dx * 1.6]], B); U.line(x + dx, y + dy, x + dx * 8, y + dy * 8, E); };
+    if (pose === 'thrust') { U.line(14, 24.6, 34, 24.2, H, 1.6); U.px(33, 22.8, E, 1.4, 3); tip(33.4, 24.4, 1, 0); }
+    else if (pose === 'raise') { U.line(27.6, 32, 27.8, 2, H, 1.6); U.px(26.2, 2, E, 3, 1.2); tip(27.8, 2, 0, -1); }
+    else { U.line(14, 36, 33.4, 18, H, 1.6); U.px(32.6, 17.4, E, 2, 1.6); tip(33.6, 17.6, 0.74, -0.68); }
+  } else if (kind === 'pistols') {
+    // two compact sci-fi pistols with a glowing core in your tier colour
+    const pistol = (x, y, s = 1, up = false) => {
+      if (up) { U.px(x - 1, y - 7 * s, gun, 2.4, 7 * s); U.px(x - 1, y, dark, 2.4, 3); U.px(x - 0.4, y - 5 * s, B, 1.2, 2.4); U.px(x - 1, y - 8 * s, E, 2.4, 1); return; }
+      U.px(x - 1, y - 2, gun, 9 * s, 3.2); U.px(x - 1, y - 2.4, shade(gun, 0.25), 9 * s, 0.8); U.px(x - 0.6, y + 1, dark, 2.6, 3.6); U.px(x + 2.6, y - 1.4, B, 3, 1.4); U.px(x + 9 * s - 1, y - 1.6, E, 1.2, 2.4); U.px(x + 1.6, y + 1.2, dark, 1, 1.6);
+    };
+    if (pose === 'thrust') { pistol(29.4, 23.6, 1.1); pistol(26.6, 27.8, 1); }
+    else if (pose === 'raise') { pistol(27.6, 11, 1, true); }
+    else { pistol(24.4, 28.2, 1); pistol(22.4, 25.6, 0.9); }
+  } else if (kind === 'bow') {
+    // a tall recurve bow with a string; an arrow nocked while guarding
+    const bow = (x, y0, y1, nock) => {
+      const m = (y0 + y1) / 2;
+      U.line(x - 1, y0, x + 2.4, m - 4, H, 1.4); U.line(x + 2.4, m - 4, x + 2.6, m + 4, H, 1.6); U.line(x + 2.4, m + 4, x - 1, y1, H, 1.4);
+      U.px(x - 1.6, y0 - 1, E, 1.6, 1.4); U.px(x - 1.6, y1, E, 1.6, 1.4); U.px(x + 1.8, m - 1, B, 1.6, 2);
+      U.line(x - 1, y0, nock ?? x - 1, m, '#ecf0f1', 0.6); U.line(nock ?? x - 1, m, x - 1, y1, '#ecf0f1', 0.6);
+    };
+    if (pose === 'thrust') bow(30.4, 14, 34);
+    else if (pose === 'raise') bow(28.4, -4, 16);
+    else { bow(26.4, 19, 39, 22.6); U.line(22.6, 29, 36, 29, shade(H, 0.25), 1); U.poly([[36, 27.6], [39, 29], [36, 30.4]], B); U.px(22, 28, E, 1.6, 2); }
+  }
+}
+
+/** A small picture of a weapon style for the wardrobe buttons. */
+export function drawWeaponIcon(kind, tier = 2) {
+  const [t, tctx] = makeCanvas(56, 56);
+  const P = pen(tctx, 4, 8), Wc = weaponColors(tier);
+  if (kind === 'pistols') { // one big pistol reads better than two small ones
+    const gun = shade(Wc.edge, -0.35);
+    P.px(8, 20, gun, 22, 7); P.px(8, 19, shade(gun, 0.25), 22, 2); P.px(10, 27, '#2d3436', 6, 10); P.px(16, 27, '#2d3436', 2, 4); P.px(14, 22, Wc.blade, 8, 3); P.px(30, 21, Wc.edge, 3, 5);
+  } else drawWeapon(P, kind, 'guard', Wc);
+  outline(t);
+  const d = tctx.getImageData(0, 0, 56, 56).data;
+  let x0 = 56, y0 = 56, x1 = 0, y1 = 0;
+  for (let y = 0; y < 56; y++) for (let x = 0; x < 56; x++) if (d[(y * 56 + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const [c, ctx] = makeCanvas(32, 32);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(30 / w, 30 / h);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(t, x0, y0, w, h, Math.round(16 - (w * k) / 2), Math.round(16 - (h * k) / 2), Math.round(w * k), Math.round(h * k));
+  return c;
+}
+
 /** Small vector-ish pen for pixel art: filled polygons, ellipses and thick lines, all snapped to whole pixels. */
 export function pen(ctx, dx = 0, dy = 0) {
   const px = (x, y, col, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x + dx), Math.round(y + dy), w, h); };
@@ -1310,31 +1385,23 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
     for (const [x, y, k] of [[7.6, 6.6, l], [6.6, 9.4, ld], [9.4, 4.2, l], [12.2, 2.8, l], [17.6, 2.6, l], [21, 3.8, l], [23.4, 5.6, ld]]) U.ell(x, y, 1.4, 1, k);
   }
 
-  // ------------------------------------------------ near (right) arm + sword
+  // ------------------------------------------------ near (right) arm, then the weapon you picked
+  const wk = WEAPON_KINDS.includes(look.weapon) ? look.weapon : 'sword';
   if (pose === 2) {
     // lunge: right arm thrust straight at the monster
     U.poly([[15.4, 21.4], [19.6, 21.2], [28, 22.6], [27.6, 26], [17.6, 26]], slv); U.line(18, 25.4, 27.4, 25.6, slvSh);
     U.ell(29, 24, 2, 1.9, skin);
-    U.px(30, 20.5, W.hilt, 2, 7); U.px(27.4, 23, W.hilt, 2, 2);
-    for (let i = 0; i < 9; i++) U.px(32 + i, 23, W.blade, 1, 2);
-    U.px(41, 23.4, W.edge); U.px(33, 23, W.edge, 6, 1);
   } else if (pose === 4) {
-    // victory: right arm raised, sword to the sky
+    // victory: right arm raised
     U.poly([[15.6, 22.4], [19.4, 21.4], [28.4, 14.6], [25.6, 13]], slv); U.line(19, 21.8, 28, 15, slvSh);
     U.ell(27.6, 12.4, 2, 2, skin);
-    U.px(24.6, 9.4, W.hilt, 6, 1.6); U.px(26.8, 10.6, W.hilt, 2, 3);
-    for (let i = 0; i < 13; i++) U.px(27, -4 + i, W.blade, 2, 1);
-    U.px(27, -5, W.edge, 2, 1); U.px(27, -3, W.edge, 1, 10);
   } else {
-    // guard: both hands on the hilt in front of the belly, blade angled up at the monster
-    U.line(21.4, 31.6, 25.6, 26.8, W.hilt, 2); // grip
-    U.poly([[15.2, 21.4], [19.2, 21.4], [19.6, 27], [17, 27.6]], slv); // upper arm hangs from the near shoulder
-    U.poly([[17, 26], [19.8, 25.6], [24, 28.2], [23, 30.6]], slv); U.line(17.6, 27.4, 22.8, 30, slvSh); // forearm forward
-    U.ell(24.4, 29.6, 2, 1.8, skin); U.px(23.6, 30.4, skinSh, 2, 1); // right fist below the left
-    U.line(24.2, 25.4, 28, 29, W.hilt, 1.4); // cross-guard
-    U.line(26.6, 26, 35, 16.6, W.blade, 2); U.line(27.2, 25.2, 34.6, 16.8, W.edge, 1);
+    // guard: both hands forward in front of the belly
+    U.poly([[15.2, 21.4], [19.2, 21.4], [19.6, 27], [17, 27.6]], slv);
+    U.poly([[17, 26], [19.8, 25.6], [24, 28.2], [23, 30.6]], slv); U.line(17.6, 27.4, 22.8, 30, slvSh);
+    U.ell(24.4, 29.6, 2, 1.8, skin); U.px(23.6, 30.4, skinSh, 2, 1);
   }
-
+  drawWeapon(U, wk, pose === 2 ? 'thrust' : pose === 4 ? 'raise' : 'guard', W);
   return outline(c);
 }
 
