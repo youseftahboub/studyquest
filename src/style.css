@@ -440,3 +440,9 @@ button:active { box-shadow: 0 1px 0 #b58f3b, inset 0 2px 0 rgba(255,255,255,.2);
 .panel.signin .good { color: #7bed9f; } .panel.signin .bad { color: #ff7675; }
 .panel.signin .switch a { color: var(--gold, #f6d58e); }
 .home-panel[hidden] { display: none !important; }
+/* profile */
+.profile-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.profile-head h2 { margin: 0; }
+.profile-tabs { display: flex; gap: 4px; }
+.profile-tabs button { padding: 6px 12px; font-size: 13px; background: var(--panel2); color: var(--text); border-color: #6a6aa8; box-shadow: none; }
+.profile-tabs button.on { background: var(--gold, #f6d58e); color: var(--ink, #1b1b2a); }

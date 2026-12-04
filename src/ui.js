@@ -731,10 +731,7 @@ export function showMenu(app, onClose) {
     <div class="panel menu-panel">
       <h2>Menu</h2>
       <button data-act="library">📚 Study decks</button>
-      <button data-act="char">Character & stats</button>
-      <button data-act="abilities">Abilities</button>
-      <button data-act="howto">How to play</button>
-      <button data-act="look">Wardrobe</button>
+      <button data-act="profile">Profile</button>
       <button data-act="settings">Settings</button>
       <button data-act="quit" class="ghost">Save & quit to title</button>
       <button data-act="close">▶ Resume</button>
@@ -745,16 +742,34 @@ export function showMenu(app, onClose) {
     if (!act) return;
     if (act === 'close') { node.remove(); onClose(); }
     if (act === 'library') showLibrary(app, () => showMenu(app, onClose));
-    if (act === 'char') showCharacter(app, () => showMenu(app, onClose));
-    if (act === 'abilities') showAbilities(app, () => showMenu(app, onClose));
-    if (act === 'howto') showHowToPlay(() => showMenu(app, onClose));
-    if (act === 'look') showAvatarCreator(app, { existing: app.save, onDone: (look) => { if (look) { app.persist(); app.refreshPlayerLook(); } showMenu(app, onClose); } });
+    if (act === 'profile') showProfile(app, () => showMenu(app, onClose));
     if (act === 'settings') showSettings(app, () => showMenu(app, onClose));
     if (act === 'quit') { node.remove(); app.quitToTitle(); }
   });
 }
 
 // -------------------------------------------------------------- character
+
+/**
+ * Profile: one place for your hero, with tabs for Stats, Abilities and Wardrobe.
+ * Each tab is the existing screen with a shared tab bar on top.
+ */
+export function showProfile(app, back, tab = 'stats') {
+  const go = (t) => showProfile(app, back, t);
+  if (tab === 'stats') showCharacter(app, back);
+  else if (tab === 'abilities') showAbilities(app, back);
+  else showAvatarCreator(app, { existing: app.save, onDone: (look) => { if (look) { app.persist(); app.refreshPlayerLook(); toast('Look saved.'); go('wardrobe'); } else back(); } });
+  const screen = [...$ui().querySelectorAll('.screen')].pop();
+  const panel = screen?.querySelector('.panel');
+  if (!panel) return;
+  const head = panel.querySelector('h2');
+  const bar = h(`<div class="profile-head"><h2>${esc(app.save.name)}</h2><div class="tabs profile-tabs">
+    ${[['stats', 'Stats'], ['abilities', 'Abilities'], ['wardrobe', 'Wardrobe']].map(([id, l]) => `<button class="${id === tab ? 'on' : ''}" data-ptab="${id}">${l}</button>`).join('')}
+  </div></div>`);
+  if (head) head.replaceWith(bar); else panel.prepend(bar);
+  bar.addEventListener('click', (e) => { const t = e.target.closest('[data-ptab]')?.dataset.ptab; if (t && t !== tab) go(t); });
+  panel.classList.add('profile-panel');
+}
 
 export function showCharacter(app, back) {
   const s = app.save;
@@ -841,7 +856,7 @@ export function showSettings(app, back) {
       <div class="row"><button class="ghost" data-act="help">How do I get a key?</button><button class="ghost" data-act="test">Test key</button></div>
       </div>
       </div>
-      <div class="row"><button data-act="back">Done</button></div>
+      <div class="row"><button class="ghost" data-act="gamehelp">Help</button><button data-act="back">Done</button></div>
     </div>
   </div>`));
   node.querySelectorAll('[data-k]').forEach((inp) =>
@@ -886,6 +901,7 @@ export function showSettings(app, back) {
     e.target.disabled = false;
     e.target.textContent = 'Test key';
   });
+  node.querySelector('[data-act=gamehelp]').addEventListener('click', () => showHowToPlay(() => showSettings(app, back)));
   node.querySelector('[data-act=back]').addEventListener('click', back);
 }
 
@@ -1375,7 +1391,7 @@ export function showBuilding(app, b, actions, onLeave) {
           <button data-act="study">Study Hall <small>— flashcards, no monsters</small></button>
           <button data-act="practice">Practice battle <small>— nothing to lose</small></button>
           <button data-act="abilities">Your abilities</button>
-          <button class="ghost" data-act="howto">How to play</button>
+          <button class="ghost" data-act="howto">Help</button>
         </div>`;
     }
     const node = mountScreen(h(`<div class="menu-screen dim">
@@ -1525,7 +1541,7 @@ const HOWTO = [
 export function showHowToPlay(back) {
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide">
-      <h2>How to play</h2>
+      <h2>Help</h2>
       ${HOWTO.map(([t, d]) => `<h3>${t}</h3><p class="hint" style="color:var(--text)">${d}</p>`).join('')}
       <div class="row"><button data-act="back">Got it</button></div>
     </div>
