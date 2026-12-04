@@ -2,6 +2,7 @@
 // to any browser or device. The URL and publishable key are meant to be public; the database's
 // row-level security rules only ever let a signed-in player read and change their own rows.
 import { onSaveChange, loadSlot, writeSlotRaw, deleteSlot, SLOT_COUNT } from './state.js';
+import { sanitizeSave } from './sanitize.js';
 
 const SUPABASE_URL = 'https://raxlocdktulfrptbzbgn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_DKMlRhEn3PKhKmhApPVp3g_EVxJiOvd';
@@ -138,7 +139,7 @@ export async function syncAll() {
   const sb = await client();
   const { data, error } = await sb.from('saves').select('slot,data,updated_at').eq('user_id', state.user.id);
   if (error) { setStatus('error'); state.error = friendly(error); throw error; }
-  const remote = new Map((data || []).map((r) => [r.slot, r.data]));
+  const remote = new Map((data || []).map((r) => [r.slot, sanitizeSave(r.data, r.slot)]).filter(([, d]) => d)); // cloud rows are untrusted too
   const linked = (() => { try { return localStorage.getItem(LINK_KEY); } catch { return null; } })();
   const sameAccount = linked === state.user.id;
   let pulled = 0;

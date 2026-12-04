@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ENEMY_TYPES, BOSS_TYPES, enemyKind } from '../art.js';
+import { ENEMY_TYPES, BOSS_TYPES, enemyKind, drawPortrait, moodFor } from '../art.js';
 import { audio } from '../audio.js';
 import { ZONES } from '../world.js';
 import { drawBackdrop, addAmbience, BACKDROP } from '../backdrop.js';
@@ -145,26 +145,42 @@ export default class BattleScene extends Phaser.Scene {
     const hud = document.createElement('div');
     hud.id = 'battle-hud';
     // Each side's box sits above that side: hero on the left, monster on the right.
-    hud.innerHTML = `<div class="bh-box bh-player panel"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div><div class="bh-focus"></div></div>
-      <div class="bh-box bh-enemy panel"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div></div>`;
+    hud.innerHTML = `<div class="bh-box bh-player kh-battle kh"><div class="kh-ring"><canvas class="hud-face bh-face" width="32" height="32"></canvas></div>
+        <div class="kh-info"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div><div class="bh-focus"></div></div></div>
+      <button class="bh-pause" title="Pause (Esc)" aria-label="Pause"><i></i><i></i></button>
+      <div class="bh-box bh-enemy kh-battle kh kh-foe"><div class="kh-info"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div></div>
+        <div class="kh-ring"><canvas class="hud-face bh-foe-face" width="48" height="48"></canvas></div></div>`;
     document.getElementById('ui').appendChild(hud);
     this.hudEl = hud;
+    this.paintFoeFace(hud.querySelector('.bh-foe-face'));
+    hud.querySelector('.bh-pause').onclick = () => this.togglePause();
+    // switching tabs or apps mid-fight pauses too (and the open question gets swapped on resume)
+    this.onHidden = () => { if (document.hidden && !this.ended) this.pause(); };
+    document.addEventListener('visibilitychange', this.onHidden);
     this.refreshBars();
   }
 
   refreshBars() {
     const st = derivedStats(this.save);
-    const set = (box, name, hp, max) => {
+    const set = (box, name, hp, max, kh = false) => {
       const f = Math.max(0, hp) / max;
       box.querySelector('.bh-name').textContent = name;
       const i = box.querySelector('i');
       i.style.width = `${f * 100}%`;
-      i.style.background = f > 0.5 ? '#2ecc71' : f > 0.2 ? '#f1c40f' : '#e74c3c';
+      if (kh) {
+        // your side: HP ring around a face that reacts to how the fight is going
+        box.style.setProperty('--hp', f * 100);
+        box.classList.toggle('warn', f < 0.4);
+        box.classList.toggle('danger', f < 0.15);
+        const mood = moodFor(hp, max), face = box.querySelector('.bh-face');
+        const key = JSON.stringify(this.save.look) + mood;
+        if (face.dataset.k !== key) { face.dataset.k = key; const x = face.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 32, 32); x.drawImage(drawPortrait(this.save.look, mood), 0, 0); }
+      } else { box.style.setProperty('--hp', f * 100); box.classList.toggle('warn', f < 0.4); box.classList.toggle('danger', f < 0.15); }
       box.querySelector('span').textContent = `HP ${Math.max(0, hp)}/${max}`;
     };
     if (!this.hudEl) return;
     set(this.hudEl.querySelector('.bh-enemy'), `${this.enemyName}${this.info.boss ? ' ' : ''}`, this.enemy.hp, this.enemy.maxHp);
-    set(this.hudEl.querySelector('.bh-player'), `${this.save.name}  Lv ${this.save.level}`, this.save.hp, st.maxHp);
+    set(this.hudEl.querySelector('.bh-player'), `${this.save.name}  Lv ${this.save.level}`, this.save.hp, st.maxHp, true);
     this.hudEl.querySelector('.bh-focus').textContent = `Focus ${'◆'.repeat(this.focus)}${'◇'.repeat(MAX_FOCUS - this.focus)}${this.shielded ? '  ' : ''}`;
     updateHud(this.app);
   }
@@ -311,7 +327,7 @@ export default class BattleScene extends Phaser.Scene {
     this.stopIdle();
     this.slash(e.x - 6, e.y, kind === 'fury' ? 0xff9f43 : big ? 0xf7d794 : 0xffffff, big);
     this.burst(e.x, e.y, [0xffffff, 0xf7d794, 0xffe08a], big ? 16 : 10, big ? 60 : 40);
-    if (big) this.cameras.main.shake(220, 0.012);
+    if (big) this.app.shake(this.cameras.main, 220, 0.012);
     e.setTintFill(0xffffff);
     this.tweens.add({ targets: e, x: this.enemyBase.x + 14, duration: 70, yoyo: true, repeat: 1 });
     this.tweens.add({ targets: p, x: b.x, y: b.y, duration: 260, ease: 'Cubic.easeOut', delay: 60 });
@@ -328,7 +344,7 @@ export default class BattleScene extends Phaser.Scene {
     await this.tween({ targets: e, scaleX: b.scale * 1.18, scaleY: b.scale * 1.18, y: b.y - 6, duration: 160, ease: 'Quad.easeOut' }); // wind-up
     await this.tween({ targets: e, x: 165, y: 104, scaleX: b.scale, scaleY: b.scale, duration: 150, ease: 'Quad.easeIn' }); // lunge
     this.burst(p.x + 6, p.y - 6, [0xff6b6b, 0xffffff, 0xffa94d], 12, 46);
-    this.cameras.main.shake(180, 0.01);
+    this.app.shake(this.cameras.main, 180, 0.01);
     this.cameras.main.flash(90, 255, 80, 80);
     p.setTint(0xff6b6b);
     p.anims.stop();
@@ -436,7 +452,59 @@ export default class BattleScene extends Phaser.Scene {
     else if ((e.key === 'Enter' || e.key === ' ') && btns.length === 1) { e.preventDefault(); btns[0].click(); }
   }
 
+  /** The monster's first frame, cropped to its painted pixels and centred in the round frame. */
+  paintFoeFace(cv) {
+    const fr = this.enemySprite?.frame; if (!cv || !fr) return;
+    const src = fr.source.image, [sx, sy, sw, sh] = [fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight];
+    const [t, tc] = (() => { const c = document.createElement('canvas'); c.width = sw; c.height = sh; return [c, c.getContext('2d')]; })();
+    tc.drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
+    const d = tc.getImageData(0, 0, sw, sh).data; let x0 = sw, y0 = sh, x1 = 0, y1 = 0;
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (d[(y * sw + x) * 4 + 3] > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    if (x1 < x0) return;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.max(1, Math.floor(40 / Math.max(w, h))) || 1, sc = Math.min(k, 40 / Math.max(w, h));
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, 48, 48);
+    ctx.drawImage(t, x0, y0, w, h, Math.round(24 - (w * sc) / 2), Math.round(26 - (h * sc) / 2), w * sc, h * sc);
+  }
+
+  // ------------------------------------------------------------- pause
+
+  togglePause() { this.pausedEl ? this.resume() : this.pause(); }
+
+  pause() {
+    if (this.pausedEl || this.ended || !this.hudEl) return;
+    audio.sfxPlay('select');
+    this.pausedAt = performance.now();
+    document.body.classList.add('battle-paused');
+    this.scene.pause(); // freezes tweens, animations and delayed steps
+    const el = document.createElement('div');
+    el.className = 'pause-overlay';
+    el.innerHTML = `<div class="pause-card panel"><h2>Paused</h2>
+      <p>The question is hidden while you're paused. When you come back you'll get a different one.</p>
+      <button class="btn primary" data-act="resume">Resume battle</button>
+      <button class="btn" data-act="quit">Save &amp; quit to title</button></div>`;
+    el.querySelector('[data-act=resume]').onclick = () => this.resume();
+    el.querySelector('[data-act=quit]').onclick = () => { this.resume(true); this.app.quitToTitle(); };
+    document.getElementById('ui').appendChild(el);
+    this.pausedEl = el;
+    el.querySelector('[data-act=resume]').focus();
+  }
+
+  resume(quitting = false) {
+    if (!this.pausedEl) return;
+    this.pausedEl.remove();
+    this.pausedEl = null;
+    this.pausedAt = 0;
+    document.body.classList.remove('battle-paused');
+    if (quitting) return;
+    audio.sfxPlay('select');
+    this.scene.resume();
+    // anti-peeking: an unanswered question is replaced, with no penalty
+    this.cancelAsk?.();
+  }
+
   cleanup() {
+    this.pausedEl?.remove(); this.pausedEl = null; document.body.classList.remove('battle-paused');
+    document.removeEventListener('visibilitychange', this.onHidden);
     clearInterval(this.timerId);
     window.removeEventListener('keydown', this.keyHandler);
     this.panel?.remove();
@@ -484,10 +552,12 @@ export default class BattleScene extends Phaser.Scene {
       const finish = (correct, pickedIdx = -1, typed = '') => {
         if (done) return;
         done = true;
+        this.cancelAsk = null;
         clearInterval(this.timerId);
         const elapsed = (performance.now() - start) / 1000;
         resolve({ correct, pickedIdx, typed, fast: correct && useTimer && elapsed < total * 0.3, timeout: pickedIdx === -2 });
       };
+      this.cancelAsk = () => { if (done) return; done = true; this.cancelAsk = null; clearInterval(this.timerId); resolve({ reroll: true }); };
       const asker = `${this.enemyName} asks…`;
       const qAbs = this.abilities('question');
       const abHtml = qAbs.length
@@ -550,6 +620,7 @@ export default class BattleScene extends Phaser.Scene {
         this.$timer.hidden = false;
         const bar = this.$timer.querySelector('i');
         this.timerId = setInterval(() => {
+          if (this.pausedAt) return;
           const left = 1 - (performance.now() - start) / 1000 / total;
           bar.style.width = `${Math.max(0, Math.min(1, left) * 100)}%`;
           bar.classList.toggle('low', left < 0.25);
@@ -580,6 +651,7 @@ export default class BattleScene extends Phaser.Scene {
       if (this.recent.length > 4) this.recent.shift();
 
       const res = await this.ask(q);
+      if (res.reroll) { this.recent.pop(); continue; } // came back from pause: fresh question
       recordAnswer(this.save, q.itemId, res.correct);
 
       if (res.correct) {
