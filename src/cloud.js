@@ -164,3 +164,24 @@ export async function syncAll() {
 }
 
 export { deleteSlot };
+
+// ------------------------------------------------------------------ shared AI (the game's own key, on the server)
+
+/** True when the shared AI can be used right now (on the website, signed in). */
+export const sharedAiReady = () => cloudAvailable() && !!state.user;
+
+/**
+ * Ask the "ai" server function. Returns the model's text; throws an Error whose .code is
+ * 'signin' | 'daily' | 'busy' | 'shared_daily' | 'setup' | ... so the caller can explain it.
+ */
+export async function invokeSharedAI(payload) {
+  const sb = await client();
+  const { data, error } = await sb.functions.invoke('ai', { body: payload });
+  if (!error) { state.aiLeft = data.left; state.aiLimit = data.limit; emit(); return data.text; }
+  let info = {};
+  try { info = await error.context?.json?.(); } catch {}
+  const e = new Error(info?.message || error.message || 'AI request failed');
+  e.code = info?.error || (/fetch|network/i.test(error.message) ? 'network' : 'server');
+  e.retryMs = info?.retryMs; e.limit = info?.limit;
+  throw e;
+}

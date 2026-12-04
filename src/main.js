@@ -7,7 +7,7 @@ import { audio } from './audio.js';
 import { aiMode } from './ai.js';
 import { loadSettings, saveSlot, derivedStats, migrateSave } from './state.js';
 import { showTitle, showHud, hideHud, showMenu, showLibrary, showAddMaterial, updateHud, toast, releaseDpad, showMap, showSlots, chooseCloudConflict, showNewPassword } from './ui.js';
-import { initCloud } from './cloud.js';
+import { initCloud, onCloudChange } from './cloud.js';
 import { drawFullMap } from './minimap.js';
 
 class Boot extends Phaser.Scene {
@@ -124,3 +124,4 @@ initCloud({
     if (!app.save && document.querySelector('.slots')) showSlots(app); // refresh the slot list if it's open
   },
 }).catch((e) => console.warn('cloud saves unavailable', e));
+onCloudChange(() => aiMode(app.settings)); // signing in switches the free shared AI on
