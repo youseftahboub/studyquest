@@ -21,7 +21,7 @@ let model: string | null = null;
 /** Google renames models often: ask which Flash models the key can use and take the newest regular one. */
 async function pickModel(key: string, fresh = false): Promise<string> {
   if (model && !fresh) return model;
-  const res = await fetch(`${GEMINI}/models?pageSize=200&key=${encodeURIComponent(key)}`);
+  const res = await fetch(`${GEMINI}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
   if (!res.ok) throw new Error(`model list failed (${res.status})`);
   const list = ((await res.json()).models ?? []).filter((m: any) => (m.supportedGenerationMethods ?? []).includes('generateContent'));
   const id = (m: any) => String(m.name).replace(/^models\//, '');
@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
     });
     for (let attempt = 0; attempt < 2; attempt++) {
       const m = await pickModel(key, attempt > 0);
-      const res = await fetch(`${GEMINI}/${m}:generateContent?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+      const res = await fetch(`${GEMINI}/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body });
       if (res.status === 404) continue; // model retired: pick again
       if (res.status === 429) {
         const err = await res.json().catch(() => ({}));
