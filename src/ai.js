@@ -94,7 +94,7 @@ let geminiModelCache = null;
  */
 export async function pickGeminiModel(key, { fresh = false } = {}) {
   if (geminiModelCache && !fresh) return geminiModelCache;
-  const res = await fetch(`${GEMINI}/models?pageSize=200&key=${encodeURIComponent(key)}`);
+  const res = await fetch(`${GEMINI}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
   if (!res.ok) throw new Error(await geminiError(res));
   const list = ((await res.json()).models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'));
   const id = (m) => m.name.replace(/^models\//, '');
@@ -136,7 +136,7 @@ async function callGemini(settings, text, images, system = SYSTEM_PROMPT, onWait
   });
   for (let attempt = 0; attempt < 4; attempt++) {
     const model = await pickGeminiModel(key);
-    const res = await fetch(`${GEMINI}/${model}:generateContent?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    const res = await fetch(`${GEMINI}/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body });
     if (res.ok) {
       const data = await res.json();
       const cand = data.candidates?.[0];

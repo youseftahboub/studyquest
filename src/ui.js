@@ -828,7 +828,7 @@ export function showSettings(app, back) {
         <button class="opt word ${st.provider === 'claude' ? 'on' : ''}" data-prov="claude">Claude · paid key</button>
       </div></div>
       <div class="prov" data-for="gemini" ${st.provider === 'claude' ? 'hidden' : ''}>
-        <label class="field">Gemini key <input type="password" placeholder="AIza..." value="${esc(st.geminiKey || '')}" data-k="geminiKey" autocomplete="off"></label>
+        <label class="field">Gemini key <input type="password" placeholder="Paste your Gemini key" value="${esc(st.geminiKey || '')}" data-k="geminiKey" autocomplete="off"></label>
         <p class="hint">Free from Google, with a daily limit. If you hit it, the game waits or tells you to try tomorrow.</p>
         <div class="row"><button class="ghost" data-act="ghelp">How do I get a free key?</button><button class="ghost" data-act="gtest">Test key</button></div>
       </div>
@@ -893,7 +893,7 @@ export function showGeminiHelp() {
   dialog(
     '1. Go to aistudio.google.com/apikey and sign in with a Google account (you need to be 18 or older).\n' +
       '2. Accept the terms if asked, then click Create API key.\n' +
-      '3. Copy the key (it starts with AIza) and paste it into Settings here.\n' +
+      '3. Copy the key and paste it into Settings here.\n' +
       '4. Press Test key. No card needed.\n\n' +
       'The free tier has a daily limit; a big PDF uses a few calls. If you hit it, the game waits or tells you to try tomorrow. Google may use free-tier prompts to improve its models, so don\u2019t upload anything private.',
     ['Got it'],
