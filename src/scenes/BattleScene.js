@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ENEMY_TYPES, BOSS_TYPES, enemyKind, drawPortrait, moodFor } from '../art.js';
+import { ENEMY_TYPES, BOSS_TYPES, enemyKind, drawPortrait, moodFor, WEAPON_KINDS, weaponColors } from '../art.js';
 import { audio } from '../audio.js';
 import { ZONES } from '../world.js';
 import { drawBackdrop, addAmbience, BACKDROP } from '../backdrop.js';
@@ -312,6 +312,10 @@ export default class BattleScene extends Phaser.Scene {
 
   async playerAttackAnim(big, kind = 'strike') {
     const p = this.playerSprite, b = this.playerBase, e = this.enemySprite;
+    const wk = WEAPON_KINDS.includes(this.save.look?.weapon) ? this.save.look.weapon : 'sword';
+    const wc = weaponColors(this.save.gear?.weapon || 0);
+    const tint = Phaser.Display.Color.HexStringToColor(wc.blade).color;
+    const fxCol = kind === 'fury' ? 0xff9f43 : big ? 0xf7d794 : 0xffffff;
     if (big) {
       // charge up
       this.ring(p.x, p.y, 0xf7d794, 6, 40, 320);
@@ -320,22 +324,88 @@ export default class BattleScene extends Phaser.Scene {
       await this.wait(300);
       p.clearTint();
     }
+    const hit = (n = 10) => {
+      this.burst(e.x, e.y, [0xffffff, tint, 0xffe08a], big ? n + 6 : n, big ? 60 : 40);
+      if (big) this.app.shake(this.cameras.main, 220, 0.012);
+      e.setTintFill(0xffffff);
+      this.tweens.add({ targets: e, x: this.enemyBase.x + 14, duration: 70, yoyo: true, repeat: 1 });
+      this.time.delayedCall(140, () => e.clearTint());
+    };
+    const back = async (delay = 60) => { this.tweens.add({ targets: p, x: b.x, y: b.y, angle: 0, duration: 260, ease: 'Cubic.easeOut', delay }); await this.wait(300); p.play('hero-idle'); this.startIdle(); };
+
+    if (wk === 'pistols' || wk === 'bow') {
+      // ranged: stay put, aim and fire
+      this.stopIdle();
+      p.anims.stop(); p.setFrame(2);
+      const shots = wk === 'bow' ? (big ? 3 : 1) : big ? 6 : 4;
+      for (let i = 0; i < shots; i++) {
+        const sx = p.x + 34, sy = p.y - 6 + (wk === 'pistols' ? (i % 2) * 8 : 0);
+        const bullet = wk === 'bow'
+          ? this.add.rectangle(sx, sy, 16, 2, 0xecf0f1).setDepth(31)
+          : this.add.rectangle(sx, sy, 7, 3, tint).setDepth(31);
+        if (wk === 'pistols') { const fl = this.add.circle(sx, sy, 5, 0xfff3b0).setDepth(32); this.tweens.add({ targets: fl, scale: 0.2, alpha: 0, duration: 90, onComplete: () => fl.destroy() }); }
+        this.tweens.add({ targets: p, x: b.x - 4, duration: 50, yoyo: true }); // recoil
+        audio.sfxPlay('select');
+        const ty = e.y + Phaser.Math.Between(-8, 8);
+        this.tweens.add({ targets: bullet, x: e.x - 10, y: ty, duration: wk === 'bow' ? 220 : 130, ease: 'Linear', onComplete: () => {
+          bullet.destroy();
+          this.burst(e.x - 8, ty, [0xffffff, tint], 5, 22);
+          e.setTintFill(0xffffff); this.time.delayedCall(60, () => e.clearTint());
+        } });
+        await this.wait(wk === 'bow' ? 160 : 90);
+      }
+      await this.wait(160);
+      hit(6);
+      this.ring(e.x, e.y, tint, 6, 34, 300);
+      await this.wait(160);
+      return back(0);
+    }
+
     await this.tween({ targets: p, x: b.x - 10, y: b.y + 4, duration: 110, ease: 'Quad.easeOut' }); // wind-up
     p.anims.stop();
-    p.setFrame(2); // sword thrust
-    await this.tween({ targets: p, x: 200, y: 82, duration: 120, ease: 'Quad.easeIn' }); // dash
+    p.setFrame(2);
     this.stopIdle();
-    this.slash(e.x - 6, e.y, kind === 'fury' ? 0xff9f43 : big ? 0xf7d794 : 0xffffff, big);
-    this.burst(e.x, e.y, [0xffffff, 0xf7d794, 0xffe08a], big ? 16 : 10, big ? 60 : 40);
-    if (big) this.app.shake(this.cameras.main, 220, 0.012);
-    e.setTintFill(0xffffff);
-    this.tweens.add({ targets: e, x: this.enemyBase.x + 14, duration: 70, yoyo: true, repeat: 1 });
-    this.tweens.add({ targets: p, x: b.x, y: b.y, duration: 260, ease: 'Cubic.easeOut', delay: 60 });
-    await this.wait(160);
-    e.clearTint();
-    await this.wait(130);
-    p.play('hero-idle');
-    this.startIdle();
+    if (wk === 'lance') {
+      // long charge straight through
+      await this.tween({ targets: p, x: 215, y: 80, duration: 110, ease: 'Quad.easeIn' });
+      const line = this.add.rectangle(e.x - 40, e.y, 80, 4, tint).setDepth(31).setOrigin(0, 0.5);
+      this.tweens.add({ targets: line, scaleX: 1.6, alpha: 0, duration: 240, onComplete: () => line.destroy() });
+      this.ring(e.x + 6, e.y, 0xffffff, 4, 26, 220);
+      hit(12);
+      return back(120);
+    }
+    if (wk === 'scythe') {
+      // a wide reaping arc with a spin
+      await this.tween({ targets: p, x: 195, y: 84, duration: 130, ease: 'Quad.easeIn' });
+      this.tweens.add({ targets: p, angle: -14, duration: 90, yoyo: true });
+      const g = this.add.graphics({ x: e.x - 4, y: e.y }).setDepth(31);
+      g.lineStyle(big ? 9 : 7, 0x2d1b4e, 0.85); g.beginPath(); g.arc(0, 0, big ? 42 : 36, Phaser.Math.DegToRad(-170), Phaser.Math.DegToRad(40)); g.strokePath();
+      g.lineStyle(3, tint, 1); g.beginPath(); g.arc(0, 0, big ? 42 : 36, Phaser.Math.DegToRad(-160), Phaser.Math.DegToRad(30)); g.strokePath();
+      g.setAngle(-40).setScale(0.7);
+      this.tweens.add({ targets: g, angle: 70, scale: 1.2, alpha: 0, duration: 340, ease: 'Cubic.easeOut', onComplete: () => g.destroy() });
+      hit(14);
+      return back(160);
+    }
+    if (wk === 'katana') {
+      // a blink-fast dash and two crossing cuts
+      p.setAlpha(0.5);
+      await this.tween({ targets: p, x: 208, y: 82, duration: 70, ease: 'Quad.easeIn' });
+      p.setAlpha(1);
+      const cut = (ang, delay) => this.time.delayedCall(delay, () => {
+        const r = this.add.rectangle(e.x, e.y, big ? 70 : 58, 2, 0xffffff).setDepth(31).setAngle(ang);
+        const r2 = this.add.rectangle(e.x, e.y, big ? 70 : 58, 1, tint).setDepth(32).setAngle(ang);
+        this.tweens.add({ targets: [r, r2], scaleY: 3, alpha: 0, duration: 220, onComplete: () => { r.destroy(); r2.destroy(); } });
+      });
+      cut(-30, 0); cut(30, 110);
+      hit(10);
+      await this.wait(120);
+      return back(80);
+    }
+    // sword
+    await this.tween({ targets: p, x: 200, y: 82, duration: 120, ease: 'Quad.easeIn' }); // dash
+    this.slash(e.x - 6, e.y, fxCol, big);
+    hit(10);
+    return back(60);
   }
 
   async enemyAttackAnim() {
