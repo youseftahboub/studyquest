@@ -36,10 +36,13 @@ async function pickModel(key: string, fresh = false): Promise<string> {
   return model!;
 }
 
+/** The project's secret key, provided by Supabase (new-style keys first, then the legacy service_role key). */
 function serviceKey(): string {
-  const k = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (k) return k;
-  try { const all = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}'); return Object.values(all)[0] as string; } catch { return ''; }
+  try {
+    const all = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+    if (all.default) return all.default;
+  } catch { /* not set */ }
+  return Deno.env.get('SUPABASE_SECRET_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 }
 
 Deno.serve(async (req) => {
