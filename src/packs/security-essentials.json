@@ -1,0 +1,4016 @@
+{
+ "studyquest": "deck",
+ "version": 1,
+ "name": "Security Essentials (cards + scenarios)",
+ "source": "Quizlet set + scenario questions",
+ "items": [
+  {
+   "kind": "pair",
+   "term": "Mission",
+   "def": "A statement of an organization's ongoing purpose and reason for existence."
+  },
+  {
+   "kind": "pair",
+   "term": "Objectives",
+   "def": "Statements of activities or end-states that the organization wishes to achieve, supporting the mission and defining strategic priorities."
+  },
+  {
+   "kind": "pair",
+   "term": "Goals",
+   "def": "Specific accomplishments that enable the organization to meet its objectives."
+  },
+  {
+   "kind": "pair",
+   "term": "Risk Management",
+   "def": "The process of determining the maximum acceptable level of overall risk to and from a proposed activity, using risk assessment techniques to determine the initial level of risk, and mitigating it."
+  },
+  {
+   "kind": "pair",
+   "term": "Exposure Factor",
+   "def": "The portion or percentage of an asset damaged during an event."
+  },
+  {
+   "kind": "pair",
+   "term": "Single Loss Expectancy",
+   "def": "The monetary loss expected each time a risk occurs, calculated as Asset Value ($) x Exposure Factor (%)."
+  },
+  {
+   "kind": "pair",
+   "term": "Annualized Rate of Occurrence",
+   "def": "The probability or estimated frequency of a loss occurring within a single year."
+  },
+  {
+   "kind": "pair",
+   "term": "Annual Loss Expectancy",
+   "def": "The expected annual monetary loss from a risk, calculated as SLE x ARO."
+  },
+  {
+   "kind": "pair",
+   "term": "Residual Risk",
+   "def": "Any leftover risk remaining after risk treatment has been applied."
+  },
+  {
+   "kind": "pair",
+   "term": "Risk Acceptance",
+   "def": "Choosing to live with the identified risk without further mitigation."
+  },
+  {
+   "kind": "pair",
+   "term": "Risk Avoidance",
+   "def": "Discontinuing the risk-related activity entirely."
+  },
+  {
+   "kind": "pair",
+   "term": "Risk Transfer",
+   "def": "Transferring financial or operational risk to another party, such as purchasing insurance."
+  },
+  {
+   "kind": "pair",
+   "term": "Security Controls",
+   "def": "Measures taken to enforce security policy and reduce risk."
+  },
+  {
+   "kind": "pair",
+   "term": "Confidentiality",
+   "def": "Ensuring information and functions can be accessed only by properly authorized parties."
+  },
+  {
+   "kind": "pair",
+   "term": "Integrity",
+   "def": "Ensuring information and functions can be added, altered, or removed only by authorized persons and means."
+  },
+  {
+   "kind": "pair",
+   "term": "Availability",
+   "def": "Ensuring systems, functions, and data are available on-demand according to agreed-upon service levels."
+  },
+  {
+   "kind": "pair",
+   "term": "Defense in Depth",
+   "def": "A layered defense strategy using two or more controls or layers to protect an asset."
+  },
+  {
+   "kind": "pair",
+   "term": "Heterogeneity",
+   "def": "Using different types of controls within a defense-in-depth strategy to better resist attacks."
+  },
+  {
+   "kind": "pair",
+   "term": "Entire Protection",
+   "def": "Designing controls such that each individual control completely protects the asset from most or all threats."
+  },
+  {
+   "kind": "pair",
+   "term": "Single Point of Failure",
+   "def": "A weakness in a system where the failure of a single component leads to the failure of the entire system."
+  },
+  {
+   "kind": "pair",
+   "term": "Fail Open",
+   "def": "A state where a security mechanism permits all activity upon failing."
+  },
+  {
+   "kind": "pair",
+   "term": "Fail Closed",
+   "def": "A state where a security mechanism blocks all activity upon failing."
+  },
+  {
+   "kind": "pair",
+   "term": "Privacy",
+   "def": "The protection and proper handling of sensitive personal information."
+  },
+  {
+   "kind": "pair",
+   "term": "Security Governance",
+   "def": "The set of responsibilities and practices exercised by the board and management to provide strategic direction, ensure objectives are achieved, ascertain that risks are managed appropriately, and verify responsible resource usage."
+  },
+  {
+   "kind": "pair",
+   "term": "Policies",
+   "def": "Constraints on system and human behavior that define what must be done, but not how."
+  },
+  {
+   "kind": "pair",
+   "term": "Requirements",
+   "def": "Required characteristics of a system or process."
+  },
+  {
+   "kind": "pair",
+   "term": "Guidelines",
+   "def": "Descriptions defining how to support a security policy."
+  },
+  {
+   "kind": "pair",
+   "term": "Standards",
+   "def": "The specific products, technical specifications, and methods used to support policies."
+  },
+  {
+   "kind": "pair",
+   "term": "Procedures",
+   "def": "Step-by-step instructions for performing tasks."
+  },
+  {
+   "kind": "pair",
+   "term": "Service Level Agreements",
+   "def": "Formal agreements defining expected levels of service."
+  },
+  {
+   "kind": "pair",
+   "term": "Certification",
+   "def": "The process of evaluating a system against a set of formal standards, policies, or specifications."
+  },
+  {
+   "kind": "pair",
+   "term": "Accreditation",
+   "def": "The formal approval to operate a certified system for a defined period under specified conditions."
+  },
+  {
+   "kind": "pair",
+   "term": "Internal Audit",
+   "def": "The evaluation of security controls and policies by internal staff to measure their effectiveness."
+  },
+  {
+   "kind": "pair",
+   "term": "Separation of Duties",
+   "def": "Designing sensitive processes so that two or more people are required to complete them."
+  },
+  {
+   "kind": "pair",
+   "term": "Job Rotation",
+   "def": "Rotating employee job roles to cross-train staff and reduce the likelihood of collusion for personal gain."
+  },
+  {
+   "kind": "pair",
+   "term": "Mandatory Vacations",
+   "def": "Required leave designed to detect or prevent policy and operational irregularities."
+  },
+  {
+   "kind": "pair",
+   "term": "Identification",
+   "def": "An unproven assertion of identity, such as providing a user ID or username."
+  },
+  {
+   "kind": "pair",
+   "term": "Authentication",
+   "def": "A proven assertion of identity using verified credentials."
+  },
+  {
+   "kind": "pair",
+   "term": "What You Know",
+   "def": "An authentication factor based on knowledge, such as a userID and password or PIN."
+  },
+  {
+   "kind": "pair",
+   "term": "What You Have",
+   "def": "An authentication factor based on physical possession, such as a smart card or security token."
+  },
+  {
+   "kind": "pair",
+   "term": "What You Are",
+   "def": "An authentication factor based on physical or entity characteristics (biometrics), such as fingerprints, handwriting, or voice recognition."
+  },
+  {
+   "kind": "pair",
+   "term": "False Reject Rate (FRR)",
+   "def": "A biometric system performance metric measuring how frequently valid, authorized users are incorrectly rejected."
+  },
+  {
+   "kind": "pair",
+   "term": "False Accept Rate (FAR)",
+   "def": "A biometric system performance metric measuring how frequently invalid, unauthorized users are incorrectly accepted."
+  },
+  {
+   "kind": "pair",
+   "term": "Kerberos",
+   "def": "A standard network authentication protocol designed to provide mutual authentication over an insecure network."
+  },
+  {
+   "kind": "pair",
+   "term": "Single Sign-On (SSO)",
+   "def": "An access arrangement allowing a user to log in once using a single set of credentials to access multiple systems."
+  },
+  {
+   "kind": "pair",
+   "term": "Reduced Sign-On",
+   "def": "A system similar to SSO using a single credential, but lacking inter-system session management, which requires the user to log into each system individually."
+  },
+  {
+   "kind": "pair",
+   "term": "Buffer Overflow",
+   "def": "An attack where an application receives more data than it was designed to hold, corrupting application memory and causing a malfunction that permits unauthorized access or arbitrary code execution."
+  },
+  {
+   "kind": "pair",
+   "term": "Script Injection",
+   "def": "An attack where malicious scripting language characters are inserted into application input fields to execute scripts on the server or client side."
+  },
+  {
+   "kind": "pair",
+   "term": "SQL Injection",
+   "def": "A server-side script injection technique that inserts characters into input fields to execute database commands and extract data from an application database."
+  },
+  {
+   "kind": "pair",
+   "term": "Cross-Site Scripting",
+   "def": "A client-side script injection technique where malicious scripts are executed in a web browser to trick the user or client."
+  },
+  {
+   "kind": "pair",
+   "term": "Cross-Site Request Forgery (CSRF)",
+   "def": "A client-side injection attack where unauthorized commands are executed on behalf of a trusted user."
+  },
+  {
+   "kind": "pair",
+   "term": "Data Remanence",
+   "def": "Data that remains on storage media after it has been deleted, reformatted or erased."
+  },
+  {
+   "kind": "pair",
+   "term": "Dumpster Diving",
+   "def": "The physical practice of searching through organizational trash to recover discarded sensitive documents, trade secrets, or technical details."
+  },
+  {
+   "kind": "pair",
+   "term": "Spoofing and Masquerading",
+   "def": "Constructing specially crafted network packets that contain a forged origin address to disguise identity."
+  },
+  {
+   "kind": "pair",
+   "term": "Social Engineering",
+   "def": "The act of tricking individuals into revealing sensitive credentials or information by manipulating their willingness to help."
+  },
+  {
+   "kind": "pair",
+   "term": "Phishing",
+   "def": "Sending fraudulent, incoming email messages designed to mimic a legitimate institution in order to trick users into revealing sensitive data on a forged website or via reply."
+  },
+  {
+   "kind": "pair",
+   "term": "Password Guessing",
+   "def": "Attempting to log into a specific user account by systematically guessing likely words, pet names, or significant dates."
+  },
+  {
+   "kind": "pair",
+   "term": "Password Cracking",
+   "def": "Retrieving hashed password files, from a target system and running automated cracking tools locally on an attacker's machine."
+  },
+  {
+   "kind": "pair",
+   "term": "Malicious Code",
+   "def": "Software such as viruses, worms, Trojans, spyware, and keyloggers designed to harvest sensitive data or cause system malfunctions."
+  },
+  {
+   "kind": "pair",
+   "term": "Technical Controls",
+   "def": "Security safeguards implemented through hardware or software systems, such as firewalls, antivirus, and encryption."
+  },
+  {
+   "kind": "pair",
+   "term": "Physical Controls",
+   "def": "Physical safeguards installed to protect facilities and assets, such as key card entry, fencing, guards, and bollards."
+  },
+  {
+   "kind": "pair",
+   "term": "Administrative Controls",
+   "def": "Organizational policies, procedures, standards, and guidelines defining acceptable human conduct and operation rules."
+  },
+  {
+   "kind": "pair",
+   "term": "Detective Controls",
+   "def": "Controls designed to monitor, log, and record events without directly blocking or stopping them."
+  },
+  {
+   "kind": "pair",
+   "term": "Deterrent Controls",
+   "def": "Controls intended to discourage potential attackers by influencing their decision-making process."
+  },
+  {
+   "kind": "pair",
+   "term": "Preventive Controls",
+   "def": "Safeguards that proactively block or prevent unauthorized access or security violations."
+  },
+  {
+   "kind": "pair",
+   "term": "Corrective Controls",
+   "def": "Post-event mechanisms implemented to fix problems, repair damage, or prevent a recurrence of an issue."
+  },
+  {
+   "kind": "pair",
+   "term": "Recovery Controls",
+   "def": "Post-incident mechanisms designed to restore system capabilities and data to normal operational status."
+  },
+  {
+   "kind": "pair",
+   "term": "Compensating Controls",
+   "def": "Alternative controls introduced to compensate for the absence or failure of a primary security control."
+  },
+  {
+   "kind": "pair",
+   "term": "Security Scanning",
+   "def": "Automated testing to scan TCP/IP ports, discover active services, and detect missing patches or operating system vulnerabilities."
+  },
+  {
+   "kind": "pair",
+   "term": "Penetration Testing",
+   "def": "Advanced manual testing that actively attempts to exploit identified vulnerabilities to gain unauthorized access."
+  },
+  {
+   "kind": "pair",
+   "term": "Application Vulnerability Testing",
+   "def": "Testing performed using automated or manual tools to find software flaws such as injection vulnerabilities, XSS, and broken session management."
+  },
+  {
+   "kind": "pair",
+   "term": "Application Code Reviews",
+   "def": "Manual or automated examination of application source code by someone other than the developer to discover logic flaws and security bugs."
+  },
+  {
+   "kind": "pair",
+   "term": "Audit Log Analysis",
+   "def": "Regular examination of system and event logs to detect unauthorized access attempts, account abuse, or system errors."
+  },
+  {
+   "kind": "pair",
+   "term": "Kernel",
+   "def": "The foundational core component of an operating system responsible for process management, memory management, and hardware resource handling."
+  },
+  {
+   "kind": "pair",
+   "term": "Agents",
+   "def": "Standalone programs that operate as part of a larger security or management infrastructure."
+  },
+  {
+   "kind": "pair",
+   "term": "Applets",
+   "def": "Small software programs designed to execute within the context of a larger host application."
+  },
+  {
+   "kind": "pair",
+   "term": "Distributed Applications",
+   "def": "Applications where software components are divided across multiple systems or tiers for scalability and performance."
+  },
+  {
+   "kind": "pair",
+   "term": "Control Flow Languages",
+   "def": "Linear, sequential languages using conditional statements and branching, such as BASIC, COBOL, and Python."
+  },
+  {
+   "kind": "pair",
+   "term": "Structured Languages",
+   "def": "Languages featuring nested subroutines and functions without unstructured branching, such as C and Pascal."
+  },
+  {
+   "kind": "pair",
+   "term": "Object-Oriented Languages",
+   "def": "Languages based on objects, classes, instances, inheritance, encapsulation, abstraction, and polymorphism."
+  },
+  {
+   "kind": "pair",
+   "term": "Neural Networks",
+   "def": "Knowledge-based systems modeled after biological reasoning that store information across artificial neurons to predict future outcomes."
+  },
+  {
+   "kind": "pair",
+   "term": "Expert Systems",
+   "def": "Knowledge-based systems relying on an inference engine and a knowledge base of past cases to solve complex problems."
+  },
+  {
+   "kind": "pair",
+   "term": "Authentication Bypass",
+   "def": "Gaining access to protected system resources without supplying valid credentials."
+  },
+  {
+   "kind": "pair",
+   "term": "Privilege Escalation",
+   "def": "Tricking an application or system into providing a higher level of user privileges than intended."
+  },
+  {
+   "kind": "pair",
+   "term": "Covert Channel",
+   "def": "An unauthorized communication channel used to covertly transfer information in violation of system security policy."
+  },
+  {
+   "kind": "pair",
+   "term": "Side Channel Attack",
+   "def": "An attack exploiting physical information emissions from hardware, such as power consumption or electromagnetic emanations."
+  },
+  {
+   "kind": "pair",
+   "term": "Back Door",
+   "def": "Undocumented entry points deliberately planted by developers to simplify testing, maintenance, or administrative access."
+  },
+  {
+   "kind": "pair",
+   "term": "Logic Bomb",
+   "def": "Code embedded in an application designed to execute a malicious payload when triggered by a specific event or time/date."
+  },
+  {
+   "kind": "pair",
+   "term": "Virus",
+   "def": "Malware that requires human assistance or a host file to replicate and infect files, master boot records, or programs."
+  },
+  {
+   "kind": "pair",
+   "term": "Worm",
+   "def": "Self-replicating malware that independently scans networks to infect other vulnerable systems rapidly."
+  },
+  {
+   "kind": "pair",
+   "term": "Trojan Horse",
+   "def": "A program that pretends to perform a useful function while secretly delivering a malicious payload."
+  },
+  {
+   "kind": "pair",
+   "term": "Rootkit",
+   "def": "Malware designed to hide deep within or beneath the operating system to evade detection while maintaining administrative access."
+  },
+  {
+   "kind": "pair",
+   "term": "Bot/Remote Access Trojan",
+   "def": "Malware that enables remote control of an infected machine, making it a \"zombie\" within a botnet."
+  },
+  {
+   "kind": "pair",
+   "term": "Object Reuse",
+   "def": "Reallocating physical or virtual storage resources previously used by one process to another process."
+  },
+  {
+   "kind": "pair",
+   "term": "Mobile Code",
+   "def": "Executable programs or active content downloaded from a network to run locally on a client system."
+  },
+  {
+   "kind": "pair",
+   "term": "Software Development Life Cycle",
+   "def": "The end-to-end framework of processes used to plan, design, build, test, deploy, and maintain software securely."
+  },
+  {
+   "kind": "pair",
+   "term": "Threat Risk Modeling",
+   "def": "An SDLC design-stage process used to identify threats and security risks before actual software coding begins."
+  },
+  {
+   "kind": "pair",
+   "term": "Role-Based Access Control",
+   "def": "An access model where permissions are assigned to organizational roles, and users are assigned to those roles."
+  },
+  {
+   "kind": "pair",
+   "term": "Relational Database",
+   "def": "The most common database structure, organizing data into tables, rows, and fields."
+  },
+  {
+   "kind": "pair",
+   "term": "Data Warehouse",
+   "def": "A specialized database containing copies of transaction data, refreshed periodically and optimized for decision support and research queries without impacting production operations."
+  },
+  {
+   "kind": "pair",
+   "term": "Database Views",
+   "def": "Virtual tables representing a subset or join of base tables, used as a security control to restrict user data visibility."
+  },
+  {
+   "kind": "pair",
+   "term": "Disaster",
+   "def": "Any natural or man-made event that disrupts business operations so significantly that a considerable, coordinated recovery effort is required."
+  },
+  {
+   "kind": "pair",
+   "term": "Business Continuity Planning",
+   "def": "Activities required to ensure the ongoing continuation of an organization's critical business processes using alternate personnel, equipment, and facilities."
+  },
+  {
+   "kind": "pair",
+   "term": "Disaster Recovery Planning",
+   "def": "Activities focused on the assessment, salvage, repair, and eventual physical and technical restoration of damaged facilities and systems."
+  },
+  {
+   "kind": "pair",
+   "term": "ISO 27001/ISO 27002",
+   "def": "Codes of practice for information security management, where Section 14 specifically governs business continuity management."
+  },
+  {
+   "kind": "pair",
+   "term": "ISO 22301",
+   "def": "The international standard dedicated specifically to Business Continuity Management Systems."
+  },
+  {
+   "kind": "pair",
+   "term": "NIST SP 800-34",
+   "def": "The Contingency Planning Guide for Information Technology Systems, which defines a seven-step BCP/DRP planning process."
+  },
+  {
+   "kind": "pair",
+   "term": "NFPA 1600",
+   "def": "Standard on Disaster/Emergency Management and Business Continuity Programs."
+  },
+  {
+   "kind": "pair",
+   "term": "NFPA 1620",
+   "def": "The recommended practice for pre-incident planning."
+  },
+  {
+   "kind": "pair",
+   "term": "HIPAA",
+   "def": "Federal regulatory mandate requiring documented and tested disaster recovery plans for healthcare data."
+  },
+  {
+   "kind": "pair",
+   "term": "Business Impact Assessment",
+   "def": "A foundational project phase that surveys critical processes, assesses risks, defines recovery metrics, and ranks business criticality."
+  },
+  {
+   "kind": "pair",
+   "term": "Maximum Tolerable Downtime",
+   "def": "The maximum timeframe a business process can remain inoperative before causing significant damage or threatening long-term organizational viability."
+  },
+  {
+   "kind": "pair",
+   "term": "Recovery Time Objective",
+   "def": "The targeted duration of time from disaster onset to the successful resumption of a business process."
+  },
+  {
+   "kind": "pair",
+   "term": "Recovery Point Objective",
+   "def": "The maximum acceptable period of data loss measured backward from the moment a disaster occurs."
+  },
+  {
+   "kind": "pair",
+   "term": "Criticality Analysis",
+   "def": "The process of ranking organizational functions using metrics like MTD, RTO, RPO, downtime financial costs, and qualitative factors like reputation."
+  },
+  {
+   "kind": "pair",
+   "term": "Emergency Response",
+   "def": "Initial operational actions focused on personnel safety, evacuation, physical asset protection, damage assessment, and emergency alerts."
+  },
+  {
+   "kind": "pair",
+   "term": "Damage Assessment",
+   "def": "Inspections conducted by internal staff and external civil/structural engineers to evaluate damage to facilities, utilities, and equipment."
+  },
+  {
+   "kind": "pair",
+   "term": "Salvage",
+   "def": "The process of identifying working or repairable equipment and cannibalizing damaged assets for usable parts."
+  },
+  {
+   "kind": "pair",
+   "term": "Call Tree",
+   "def": "A structured emergency notification procedure using phone lists, websites, or media to communicate status updates to staff and stakeholders."
+  },
+  {
+   "kind": "pair",
+   "term": "Business Resumption Planning",
+   "def": "Establishing alternate work locations, backup personnel, and standby equipment to maintain essential business functions."
+  },
+  {
+   "kind": "pair",
+   "term": "Restoration",
+   "def": "The final recovery phase where primary facilities, utilities, and equipment are repaired to return normal operations to the main site."
+  },
+  {
+   "kind": "pair",
+   "term": "Cold Site",
+   "def": "An alternate facility with basic space, power and environmental controls, requiring 4-7 days to recover operations from backups."
+  },
+  {
+   "kind": "pair",
+   "term": "Warm Site",
+   "def": "An alternate site equipped with pre-installed hardware and network infrastructure, requiring 2-3 days to restore data."
+  },
+  {
+   "kind": "pair",
+   "term": "Hot Site",
+   "def": "An alternate facility fully provisioned with active hardware and data replication or high-speed backup media, enabling recovery within 1-12 hours."
+  },
+  {
+   "kind": "pair",
+   "term": "Data Replication",
+   "def": "Synchronizing data across multiple hardware, OS, or database servers in real-time or near real-time to prevent data loss."
+  },
+  {
+   "kind": "pair",
+   "term": "Server Clustering",
+   "def": "Linking servers to provide high availability and automated failover, achieving recovery times under 1 to 3 hours."
+  },
+  {
+   "kind": "pair",
+   "term": "Document Review",
+   "def": "An individual review of recovery documents and procedures to provide feedback to document owners; carries the lowest risk, lowest impact, least benefit."
+  },
+  {
+   "kind": "pair",
+   "term": "Walkthrough",
+   "def": "A structured team discussion of recovery plans to identify operational gaps and brainstorm improvements; low risk, low impact, moderate benefit."
+  },
+  {
+   "kind": "pair",
+   "term": "Simulation",
+   "def": "A team execution of recovery procedures based on a scripted scenario or case study; low risk, low impact, moderate benefit."
+  },
+  {
+   "kind": "pair",
+   "term": "Parallel Test",
+   "def": "A test where recovery systems run actual production workloads while primary production systems remain live; low risk, moderate impact, moderate benefit."
+  },
+  {
+   "kind": "pair",
+   "term": "Cutover Test",
+   "def": "A live test where primary production systems are shut down and recovery systems assume the full operational workload; high risk, high impact, high benefit."
+  },
+  {
+   "kind": "pair",
+   "term": "Cryptography",
+   "def": "The science of hiding information in plain sight to conceal it from unauthorized parties."
+  },
+  {
+   "kind": "pair",
+   "term": "Plaintext",
+   "def": "The original, unencrypted readable message."
+  },
+  {
+   "kind": "pair",
+   "term": "Ciphertext",
+   "def": "The encrypted, transformed message."
+  },
+  {
+   "kind": "pair",
+   "term": "Encryption (Encipher)",
+   "def": "The process of transforming plaintext into ciphertext."
+  },
+  {
+   "kind": "pair",
+   "term": "Decryption (Decipher)",
+   "def": "The process of transforming ciphertext into plaintext."
+  },
+  {
+   "kind": "pair",
+   "term": "Encryption Key",
+   "def": "A text value or numerical parameter required to encrypt and decrypt data."
+  },
+  {
+   "kind": "pair",
+   "term": "Substitution Cipher",
+   "def": "An encryption method where plaintext characters are replaced with other characters or symbols."
+  },
+  {
+   "kind": "pair",
+   "term": "Transposition Cipher",
+   "def": "An encryption method where plaintext characters are rearranged or transposed into a different order; vulnerable to frequency analysis."
+  },
+  {
+   "kind": "pair",
+   "term": "Monoalphabetic Cipher",
+   "def": "A cipher that uses a single fixed substitution alphabet throughout the entire message; highly susceptible to frequency analysis."
+  },
+  {
+   "kind": "pair",
+   "term": "Polyalphabetic Cipher",
+   "def": "A cipher that rotates through two or more substitution alphabets across a message, making it resistant to frequency analysis."
+  },
+  {
+   "kind": "pair",
+   "term": "Running-Key Cipher",
+   "def": "A cipher where plaintext letters are converted to numbers and added to the numeric values of a key text using modulo arithmetic (mod 26)."
+  },
+  {
+   "kind": "pair",
+   "term": "One-Time Pad",
+   "def": "A cipher operating like a running-key cipher where the key is completely random, equal in length to the plaintext, used only once, and mathematically unbreakable."
+  },
+  {
+   "kind": "pair",
+   "term": "Block Cipher",
+   "def": "An algorithm that encrypts and decrypts fixed-sized blocks of data at a time; commonly used for file, email, HTTPS, and VPN encryption."
+  },
+  {
+   "kind": "pair",
+   "term": "Stream Cipher",
+   "def": "An algorithm used to encrypt continuous streams of data using fast bitwise XOR operations."
+  },
+  {
+   "kind": "pair",
+   "term": "Electronic Codebook",
+   "def": "The simplest block cipher mode where each block is encrypted independently; identical plaintext blocks yield identical ciphertext blocks."
+  },
+  {
+   "kind": "pair",
+   "term": "Cipher Block Chaining",
+   "def": "A block cipher mode where each plaintext block is XOR'd with the previous block's ciphertext before being encrypted."
+  },
+  {
+   "kind": "pair",
+   "term": "Cipher Feedback",
+   "def": "A block cipher mode where plaintext for block N is XOR'd with the encrypted ciphertext of block N - 1."
+  },
+  {
+   "kind": "pair",
+   "term": "Output Feedback",
+   "def": "A block cipher mode where plaintext is XOR'd with the encrypted keystream output derived from the previous block."
+  },
+  {
+   "kind": "pair",
+   "term": "Counter",
+   "def": "A block cipher mode that concatenates a random nonce with an incrementing counter, encrypts the combined block, and XORs the result with the plaintext."
+  },
+  {
+   "kind": "pair",
+   "term": "Symmetric Key Cryptography",
+   "def": "An encryption system using the same secret key for both encryption and decryption; requires safe out-of-band key transmission."
+  },
+  {
+   "kind": "pair",
+   "term": "Symmetric Algorithms",
+   "def": "Encryption algorithms including DES, 3DES, AES, Blowfish, CAST, IDEA, RC5, and Serpent."
+  },
+  {
+   "kind": "pair",
+   "term": "Asymmetric Key Cryptography",
+   "def": "An encryption system using a pair of mathematically linked keys: a Public Key and a Private Key; solves symmetric key distribution challenges."
+  },
+  {
+   "kind": "pair",
+   "term": "Asymmetric Algorithms",
+   "def": "Cryptographic algorithms including RSA, ElGamal, and Elliptic Curve Cryptography."
+  },
+  {
+   "kind": "pair",
+   "term": "Diffie-Hellman Key Exchange",
+   "def": "A protocol allowing two parties to securely compute a shared secret key (k = g^ab mod p) over an insecure network without transmitting the secret itself."
+  },
+  {
+   "kind": "pair",
+   "term": "Message Digest",
+   "def": "A fixed-length result generated by a one-way cryptographic hash function over a file or message to verify integrity; impossible to derive the original message from the digest."
+  },
+  {
+   "kind": "pair",
+   "term": "Hashing Algorithms",
+   "def": "SHA-1, SHA-2, SHA-3, and HMAC"
+  },
+  {
+   "kind": "pair",
+   "term": "Digital Signature",
+   "def": "A message digest encrypted with the signer's private key; verifies both message integrity and signer identity."
+  },
+  {
+   "kind": "pair",
+   "term": "Non-Repudiation",
+   "def": "The inability of a sender to deny creating or sending a message due to cryptographic proof provided by digital signatures combined with multi-factor authentication."
+  },
+  {
+   "kind": "pair",
+   "term": "Digital Certificate",
+   "def": "An electronic document containing an individual's public key, identifying information, and a CA's digital signature; formatted according to the X.509 standard."
+  },
+  {
+   "kind": "pair",
+   "term": "Public Key Infrastructure",
+   "def": "An enterprise system or directory service used to store, query, distribute and manage digital certificates and public keys."
+  },
+  {
+   "kind": "pair",
+   "term": "Key Management Lifecycle",
+   "def": "Governance procedures covering key creation, protection/custody, rotation, destruction, and escrow."
+  },
+  {
+   "kind": "pair",
+   "term": "Split Custody",
+   "def": "A key hardening technique where a key value or passphrase is split between two or more individuals so no single person holds full control."
+  },
+  {
+   "kind": "pair",
+   "term": "Key-Encrypting Key",
+   "def": "A master key dedicated to encrypting and protecting other operational session or data keys."
+  },
+  {
+   "kind": "pair",
+   "term": "File Encryption Tools",
+   "def": "Software tools including PGP, GPG, WinZip/7ZiP, EFS, and Crypt."
+  },
+  {
+   "kind": "pair",
+   "term": "Volume & Disk Encryption Tools",
+   "def": "Full-disk encryption utilities including BitLocker, TrueCrypt, PGP Disk, and SafeBoot."
+  },
+  {
+   "kind": "pair",
+   "term": "Email Security Protocols",
+   "def": "S/MIME and PGP/GPG; legacy protocols PEM and MOSS failed to gain widespread adoption."
+  },
+  {
+   "kind": "pair",
+   "term": "Web & Network Protocols",
+   "def": "SSL/TLS, SSH, IPsec, and VPNs"
+  },
+  {
+   "kind": "pair",
+   "term": "Steganography",
+   "def": "The practice of hiding secret messages within another cover medium."
+  },
+  {
+   "kind": "pair",
+   "term": "Watermarking",
+   "def": "A visible or invisible mark embedded into media to declare ownership."
+  },
+  {
+   "kind": "pair",
+   "term": "Cryptanalysis Attacks",
+   "def": "Frequency Analysis; Birthday Attacks; Ciphertext-Only; Known Plaintext; Chosen Plaintext; Chosen Ciphertext; MITM; Replay Attacks"
+  },
+  {
+   "kind": "pair",
+   "term": "Need-to-Know",
+   "def": "The security principle requiring that individual personnel are granted access to only the specific information necessary to perform their assigned duties, regardless of their security clearance level."
+  },
+  {
+   "kind": "pair",
+   "term": "Least Privilege",
+   "def": "The principle asserting that users should be assigned the minimum or lowest number of access privileges required to perform their job duties."
+  },
+  {
+   "kind": "pair",
+   "term": "Monitoring of Special Privileges",
+   "def": "The administrative practice of auditing and recording the activities of privileged users to detect errors and deter misconduct."
+  },
+  {
+   "kind": "pair",
+   "term": "Records Management Controls",
+   "def": "Policies and mechanisms governing data classification, access management, retention schedules, backups, and destruction."
+  },
+  {
+   "kind": "pair",
+   "term": "Data Classification",
+   "def": "The practice of assigning sensitivity levels and handling rules to documents and databases."
+  },
+  {
+   "kind": "pair",
+   "term": "Access Management",
+   "def": "Policies, procedures, and technical controls regulating how and by whom information is accessed."
+  },
+  {
+   "kind": "pair",
+   "term": "Records Retention",
+   "def": "Policy guidelines specifying mandatory minimum and maximum retention timeframes for organizational business records."
+  },
+  {
+   "kind": "pair",
+   "term": "Backups",
+   "def": "Safeguards used to protect against data loss resulting from hardware malfunctions, human error, or site disasters."
+  },
+  {
+   "kind": "pair",
+   "term": "Data Restoration",
+   "def": "Periodic testing performed to verify that backed-up data can be successfully restored to primary or secondary systems."
+  },
+  {
+   "kind": "pair",
+   "term": "Off-Site Storage",
+   "def": "Maintaining backup media at a geographically separate facility to prevent media destruction during a localized site disaster."
+  },
+  {
+   "kind": "pair",
+   "term": "Data Destruction",
+   "def": "Processes used to ensure obsolete data is rendered permanently unsalvageable."
+  },
+  {
+   "kind": "pair",
+   "term": "Degaussing",
+   "def": "Erasing data stored on magnetic media by applying a powerful magnetic field."
+  },
+  {
+   "kind": "pair",
+   "term": "Shredding & Wiping",
+   "def": "Methods involving physical destruction or software overwriting to destroy stored data."
+  },
+  {
+   "kind": "pair",
+   "term": "Anti-Virus",
+   "def": "Technical security controls designed to prevent, detect, and isolate malicious code that could compromise business information or disrupt processing."
+  },
+  {
+   "kind": "pair",
+   "term": "Remote Access",
+   "def": "Technical connectivity allowing workers to securely access organizational networks and file resources from off-premises locations using encryption, firewalls, and strong authentication."
+  },
+  {
+   "kind": "pair",
+   "term": "Resource Protection",
+   "def": "Safeguards ensuring physical facilities, hardware, software, and intellectual property are protected against harm or loss."
+  },
+  {
+   "kind": "pair",
+   "term": "Security Incident",
+   "def": "An event in which an aspect of an organization's security policy has been violated."
+  },
+  {
+   "kind": "pair",
+   "term": "High-Availability Architecture",
+   "def": "A system architecture incorporating fault tolerance, clustering, failover, and replication to prevent service interruptions."
+  },
+  {
+   "kind": "pair",
+   "term": "Fault Tolerance",
+   "def": "The capability of a system to continue operating without interruption despite component failures, typically using redundant hardware like power supplies or RAID."
+  },
+  {
+   "kind": "pair",
+   "term": "RAID (Redundant Array of Independent Disks)",
+   "def": "A storage technology combining multiple physical disk drives into a single logical unit to provide redundancy and fault tolerance."
+  },
+  {
+   "kind": "pair",
+   "term": "Clustering",
+   "def": "Linking two or more servers to operate functionally as a single logical server."
+  },
+  {
+   "kind": "pair",
+   "term": "Active-Active Mode",
+   "def": "A clustering configuration where all nodes concurrently process active network workloads."
+  },
+  {
+   "kind": "pair",
+   "term": "Active-Passive Mode",
+   "def": "A clustering configuration where primary nodes handle active workloads while passive nodes remain on standby."
+  },
+  {
+   "kind": "pair",
+   "term": "Failover",
+   "def": "An event in a cluster where operational responsibilities transition automatically from a failed active server to a standby server."
+  },
+  {
+   "kind": "pair",
+   "term": "Replication",
+   "def": "Transmitting data changes to a counterpart storage system across local or geo-clustered distances to maintain data availability."
+  },
+  {
+   "kind": "pair",
+   "term": "Geo-Cluster",
+   "def": "A server cluster distributed over large geographical distances to withstand site-wide or regional disasters."
+  },
+  {
+   "kind": "pair",
+   "term": "Virtualization",
+   "def": "Technology permitting multiple guest operating system instances to run concurrently on a single physical server platform."
+  },
+  {
+   "kind": "pair",
+   "term": "Vulnerability Management",
+   "def": "A comprehensive suite of operational practices focused on identifying, assessing, and remediating security weaknesses in an environment."
+  },
+  {
+   "kind": "pair",
+   "term": "Vulnerability Scanning",
+   "def": "Automated probing of target systems to identify active TCP/IP ports and exploitable network services."
+  },
+  {
+   "kind": "pair",
+   "term": "Application Scanning",
+   "def": "Testing applications to detect security flaws in application code."
+  },
+  {
+   "kind": "pair",
+   "term": "Source Code Review",
+   "def": "Inspection of software source code to detect unsafe coding practices, security flaws, or unauthorized modifications."
+  },
+  {
+   "kind": "pair",
+   "term": "Threat Modeling",
+   "def": "Analyzing system design to uncover potential threat vectors and vulnerabilities before system deployment."
+  },
+  {
+   "kind": "pair",
+   "term": "Patch Management",
+   "def": "The administrative and technical process of identifying, testing, and deploying software security patches across systems."
+  },
+  {
+   "kind": "pair",
+   "term": "Change Management",
+   "def": "An operational process ensuring proposed system changes undergo peer review, risk analysis, and documentation prior to execution."
+  },
+  {
+   "kind": "pair",
+   "term": "Configuration Management",
+   "def": "The process of controlling and recording component configurations using automated tools and a Configuration Management Database."
+  },
+  {
+   "kind": "pair",
+   "term": "Operations Attack",
+   "def": "Threats targeting business operations, including social engineering, sabotage, theft, extortion, protocol bypass, and Denial of Service."
+  },
+  {
+   "kind": "pair",
+   "term": "Security Model",
+   "def": "A formal, simplified representation of a real-world system used to explain and enforce security policy."
+  },
+  {
+   "kind": "pair",
+   "term": "Bell-LaPadula Model",
+   "def": "A formal state machine security model focused strictly on confidentiality."
+  },
+  {
+   "kind": "pair",
+   "term": "Simple Security Property",
+   "def": "No Read Up, a subject cannot read objects at a higher security level."
+  },
+  {
+   "kind": "pair",
+   "term": "Star Property",
+   "def": "No Write Down, a subject cannot write data to a lower security level."
+  },
+  {
+   "kind": "pair",
+   "term": "Biba Model",
+   "def": "A formal state machine security model focused strictly on integrity."
+  },
+  {
+   "kind": "pair",
+   "term": "Simple Integrity Property",
+   "def": "No Read Down, a subject cannot read objects at a lower integrity level."
+  },
+  {
+   "kind": "pair",
+   "term": "Star Integrity Property",
+   "def": "No Write Up, a subject cannot write data to a higher integrity level."
+  },
+  {
+   "kind": "pair",
+   "term": "Clark-Wilson Model",
+   "def": "An integrity model based on transactions using rules to govern relationships between users, programs, and data items."
+  },
+  {
+   "kind": "pair",
+   "term": "Constrained Data Item (CDI)",
+   "def": "Data subject to integrity control procedures."
+  },
+  {
+   "kind": "pair",
+   "term": "Unconstrained Data Item (UDI)",
+   "def": "Data outside integrity control procedures."
+  },
+  {
+   "kind": "pair",
+   "term": "Transformation Procedures (TP)",
+   "def": "Program that modifies data and transforms UDIs into valid CDIs."
+  },
+  {
+   "kind": "pair",
+   "term": "Integrity Verification Procedure (IVP)",
+   "def": "Procedure verifying that CDIs maintain a valid state."
+  },
+  {
+   "kind": "pair",
+   "term": "Access Control Matrix",
+   "def": "A two-dimensional table defining the specific permissions granted to subjects for each object in a system."
+  },
+  {
+   "kind": "pair",
+   "term": "Multilevel Security",
+   "def": "A system capable of enforcing access controls across multiple sensitivity levels for users possessing different security clearances."
+  },
+  {
+   "kind": "pair",
+   "term": "Mandatory Access Control (MAC)",
+   "def": "System-enforced access control where permissions are strictly determined by central policy based on subject clearances."
+  },
+  {
+   "kind": "pair",
+   "term": "Discretionary Access Control (DAC)",
+   "def": "Access control model where the owner of an object determines who is granted access privileges at their own discretion."
+  },
+  {
+   "kind": "pair",
+   "term": "Non-Interference Model",
+   "def": "A security model ensuring that actions performed at a higher security level do not alter or reveal information to lower security levels."
+  },
+  {
+   "kind": "pair",
+   "term": "Information Flow Model",
+   "def": "A security framework regulating data movements based on pre-assigned security classes rather than direct access controls."
+  },
+  {
+   "kind": "pair",
+   "term": "Common Criteria (ISO 15408)",
+   "def": "An international standard for evaluating IT security functionality, replacing TCSEC and ITSEC."
+  },
+  {
+   "kind": "pair",
+   "term": "Evaluation Assurance Levels",
+   "def": "Standardized rating scale ranging from EAL1 (Functionally Tested) up to EAL7 (Formally Verified Design and Tested)."
+  },
+  {
+   "kind": "pair",
+   "term": "TCSEC (Orange Book)",
+   "def": "A legacy U.S. DoD evaluation framework focusing exclusively on confidentiality across Divisions A, B, C, and D."
+  },
+  {
+   "kind": "pair",
+   "term": "TNI (Red Book)",
+   "def": "A legacy DoD framework evaluating confidentiality and integrity within communications networks."
+  },
+  {
+   "kind": "pair",
+   "term": "ITSEC",
+   "def": "A legacy European security evaluation standard assessing confidentiality, integrity, and availability."
+  },
+  {
+   "kind": "pair",
+   "term": "SEI-CMMI",
+   "def": "Software Engineering Institute maturity model assessing engineering processes across Levels 0-5."
+  },
+  {
+   "kind": "pair",
+   "term": "SSE-CMM",
+   "def": "Capability maturity model specifically assessing systems security engineering maturity across Capability Levels 1-5."
+  },
+  {
+   "kind": "pair",
+   "term": "CPU",
+   "def": "The primary hardware component executing software program instructions."
+  },
+  {
+   "kind": "pair",
+   "term": "Arithmetic Logic Unit",
+   "def": "Sub-component performing arithmetic and logical calculations."
+  },
+  {
+   "kind": "pair",
+   "term": "Registers",
+   "def": "High-speed, temporary internal storage locations within the CPU."
+  },
+  {
+   "kind": "pair",
+   "term": "Program Counter",
+   "def": "Register tracking the memory address of the instruction being processed."
+  },
+  {
+   "kind": "pair",
+   "term": "Memory Interface",
+   "def": "Circuitry permitting the CPU to read and write to main memory."
+  },
+  {
+   "kind": "pair",
+   "term": "CPU Instruction Execution",
+   "def": "The four-step machine cycle: Fetch (Retrieve Instruction); Decode (Break into Opcode and Operands); Execute (Perform Task); Writeback (Store Result)"
+  },
+  {
+   "kind": "pair",
+   "term": "Opcode",
+   "def": "The operation code directing the CPU task to be performed."
+  },
+  {
+   "kind": "pair",
+   "term": "Operands",
+   "def": "The data values processed by the opcode."
+  },
+  {
+   "kind": "pair",
+   "term": "Instruction Architectures",
+   "def": "CISC, RISC, and EPIC"
+  },
+  {
+   "kind": "pair",
+   "term": "CISC",
+   "def": "Complex Instruction Set Computer"
+  },
+  {
+   "kind": "pair",
+   "term": "RISC",
+   "def": "Reduced Instruction Set Computer"
+  },
+  {
+   "kind": "pair",
+   "term": "EPIC",
+   "def": "Explicitly Parallel Instruction Computing"
+  },
+  {
+   "kind": "pair",
+   "term": "Symmetric Multiprocessing",
+   "def": "System where two or more CPUs connect directly to shared main memory."
+  },
+  {
+   "kind": "pair",
+   "term": "Asymmetric Multiprocessing",
+   "def": "System where multiple CPUs operate in a master-slave operational relationship."
+  },
+  {
+   "kind": "pair",
+   "term": "Protected Mode",
+   "def": "Hardware feature preventing a process from accessing memory allocated to another process."
+  },
+  {
+   "kind": "pair",
+   "term": "Executable Space Protection",
+   "def": "Security feature preventing instruction execution from designated data memory regions."
+  },
+  {
+   "kind": "pair",
+   "term": "Bus",
+   "def": "A high-speed internal communication subsystem transferring data between CPU, memory, and expansion peripherals."
+  },
+  {
+   "kind": "pair",
+   "term": "Main Storage",
+   "def": "High-speed volatile memory holding instructions and data currently in use."
+  },
+  {
+   "kind": "pair",
+   "term": "Secondary Storage",
+   "def": "Non-volatile, high-capacity storage structured into file systems and partitions."
+  },
+  {
+   "kind": "pair",
+   "term": "Virtual Memory",
+   "def": "A technique using secondary storage space to extend primary memory capabilities."
+  },
+  {
+   "kind": "pair",
+   "term": "Swapping",
+   "def": "Transferring a process' entire memory image between primary and secondary storage."
+  },
+  {
+   "kind": "pair",
+   "term": "Paging",
+   "def": "Moving individual fixed-size pages of a process' memory between primary and secondary storage."
+  },
+  {
+   "kind": "pair",
+   "term": "Firmware",
+   "def": "Software permanently stored on non-volatile chips containing startup instructions like the system BIOS."
+  },
+  {
+   "kind": "pair",
+   "term": "Trusted Computing Base",
+   "def": "The totality of hardware, firmware, and software protection mechanisms responsible for enforcing a security policy."
+  },
+  {
+   "kind": "pair",
+   "term": "Reference Monitor",
+   "def": "An abstract hardware/software mechanism that mediates all access between subjects and objects based on security clearance, requiring it to be tamperproof, always invoked and auditable."
+  },
+  {
+   "kind": "pair",
+   "term": "Hypervisor",
+   "def": "Software managing virtual machines."
+  },
+  {
+   "kind": "pair",
+   "term": "Type 1 Hypervisor",
+   "def": "Runs directly on a physical bare-metal hardware."
+  },
+  {
+   "kind": "pair",
+   "term": "Type 2 Hypervisor",
+   "def": "Operates atop a host operating system."
+  },
+  {
+   "kind": "pair",
+   "term": "Trusted Platform Module",
+   "def": "A dedicated hardware cryptoprocessor chip used to generate/store cryptographic keys, support hardware authentication, and enable full disk encryption."
+  },
+  {
+   "kind": "pair",
+   "term": "Protection Rings",
+   "def": "Hierarchical hardware-enforced isolation boundaries separating kernel functions (Ring 0), device drivers (Ring 1), and user applications (Ring 2)."
+  },
+  {
+   "kind": "pair",
+   "term": "Side-Channel Attack",
+   "def": "An attack based on observing physical system characteristics to deduce operational secrets."
+  },
+  {
+   "kind": "pair",
+   "term": "Inference Attack",
+   "def": "Analyzing non-sensitive data points to deduce sensitive information."
+  },
+  {
+   "kind": "pair",
+   "term": "Aggregation Attack",
+   "def": "Combining multiple non-sensitive data elements gathered from public sources to construct sensitive data."
+  },
+  {
+   "kind": "pair",
+   "term": "State Attack/Race Condition",
+   "def": "A Time-of-Check to Time-of-Use flaw where an attacker alters a system state between its security verification and execution steps."
+  },
+  {
+   "kind": "pair",
+   "term": "Emanations",
+   "def": "Unintended radio frequency signals emitted by monitors, cabling, or hardware that can be intercepted."
+  },
+  {
+   "kind": "pair",
+   "term": "Maintenance Hooks",
+   "def": "Undocumented access mechanisms deliberately created during development that bypass standard security authentication."
+  },
+  {
+   "kind": "pair",
+   "term": "Supply Chain Attack",
+   "def": "An attack compromising a system by tampering with one of its manufactured hardware or software components prior to deployment."
+  },
+  {
+   "kind": "pair",
+   "term": "Multitenancy & Logical Separation",
+   "def": "Sharing underlying physical cloud infrastructure among multiple clients while ensuring strict logical separation of client data."
+  },
+  {
+   "kind": "pair",
+   "term": "Data Sovereignty",
+   "def": "The principle that data is subject to the legal controls and laws of the country in which it is collected or processed."
+  },
+  {
+   "kind": "pair",
+   "term": "Data Jurisdiction",
+   "def": "The legal and regulatory framework governing data based on the geographical location where it is stored or transmitted."
+  },
+  {
+   "kind": "pair",
+   "term": "Key Card Access System",
+   "def": "Centralized system using card readers, electronic latches, and logged databases."
+  },
+  {
+   "kind": "pair",
+   "term": "Mantrap",
+   "def": "Double interlocking doors where only one opens at a time."
+  },
+  {
+   "kind": "pair",
+   "term": "Fence Heights: 3-4 Feet",
+   "def": "Deters casual trespassers."
+  },
+  {
+   "kind": "pair",
+   "term": "Fence Heights: 6-7 Feet",
+   "def": "Prevents easy climbing."
+  },
+  {
+   "kind": "pair",
+   "term": "Fence Heights: 8 Feet Razor Wire",
+   "def": "Deters determined trespassers."
+  },
+  {
+   "kind": "pair",
+   "term": "Bollards",
+   "def": "Sturdy vertical posts designed to stop vehicle ramming attacks."
+  },
+  {
+   "kind": "pair",
+   "term": "Crash Gates",
+   "def": "Heavy retractable barriers built to stop forced vehicle entry."
+  },
+  {
+   "kind": "pair",
+   "term": "Exterior Lighting Standard",
+   "def": "NIST standard requiring 2 foot-candles of light up to 8 feet high."
+  },
+  {
+   "kind": "pair",
+   "term": "Security Guards",
+   "def": "Flexible human controls serving as preventive, detective, and deterrent controls simultaneously."
+  },
+  {
+   "kind": "pair",
+   "term": "Access Logs",
+   "def": "Records documenting the entry and exit of people, vehicles, and equipment."
+  },
+  {
+   "kind": "pair",
+   "term": "Video Surveillance",
+   "def": "CCTV/IP camera systems providing continuous or motion-activated monitoring."
+  },
+  {
+   "kind": "pair",
+   "term": "Secure Siting",
+   "def": "Choosing a building location safe from natural disasters and man-made hazards."
+  },
+  {
+   "kind": "pair",
+   "term": "Shared-Tenant Facilities",
+   "def": "Buildings shared by multiple companies, increasing physical access and utility risks."
+  },
+  {
+   "kind": "pair",
+   "term": "Anti-Theft Cables",
+   "def": "Physical cable locks securing laptops to immovable fixtures."
+  },
+  {
+   "kind": "pair",
+   "term": "Clean Desk Policy",
+   "def": "Rule requiring sensitive documents and media to be locked away when leaving a desk."
+  },
+  {
+   "kind": "pair",
+   "term": "Earthquake Bracing",
+   "def": "Hardware anchoring server racks and cabinets to floors or walls."
+  },
+  {
+   "kind": "pair",
+   "term": "Inert Gas Suppression",
+   "def": "Fire suppression using inert gas to extinguish fires without damaging electronics."
+  },
+  {
+   "kind": "pair",
+   "term": "Cabling Conduits",
+   "def": "Protective metal or PVC pipes enclosing network cables against tapping and damage."
+  },
+  {
+   "kind": "pair",
+   "term": "HVAC Humidity Target",
+   "def": "Climate control regulating moisture; optimal ambient humidity is 30%-50%."
+  },
+  {
+   "kind": "pair",
+   "term": "N+1 Redundancy",
+   "def": "Maintaining at least one extra backup unit beyond operational baseline needs."
+  },
+  {
+   "kind": "pair",
+   "term": "Blackout",
+   "def": "Total loss of power."
+  },
+  {
+   "kind": "pair",
+   "term": "Brownout",
+   "def": "Prolonged drop in voltage."
+  },
+  {
+   "kind": "pair",
+   "term": "Dropout",
+   "def": "Instantaneous, split-second power loss."
+  },
+  {
+   "kind": "pair",
+   "term": "Inrush",
+   "def": "Initial current spike when a device powers on."
+  },
+  {
+   "kind": "pair",
+   "term": "Noise",
+   "def": "EMI/RFI voltage fluctuations."
+  },
+  {
+   "kind": "pair",
+   "term": "Sag",
+   "def": "Short-duration drop in voltage."
+  },
+  {
+   "kind": "pair",
+   "term": "Surge",
+   "def": "Prolonged increase in voltage."
+  },
+  {
+   "kind": "pair",
+   "term": "Transient",
+   "def": "Brief-rapid voltage fluctuation."
+  },
+  {
+   "kind": "pair",
+   "term": "Line Conditioner",
+   "def": "Filters power to smooth out noise and minor fluctuations."
+  },
+  {
+   "kind": "pair",
+   "term": "UPS",
+   "def": "Battery system providing instant, short-term emergency power."
+  },
+  {
+   "kind": "pair",
+   "term": "Generator",
+   "def": "Fuel-powered engine providing long-term backup power."
+  },
+  {
+   "kind": "pair",
+   "term": "Computer as Target",
+   "def": "Hardware or data is the object of the attack."
+  },
+  {
+   "kind": "pair",
+   "term": "Computer as Instrument",
+   "def": "Computer is used as the tool to commit a crime."
+  },
+  {
+   "kind": "pair",
+   "term": "Computer as Support",
+   "def": "Computer aids criminal activity via recordkeeping, conspiracy, or aiding and abetting."
+  },
+  {
+   "kind": "pair",
+   "term": "Trespass",
+   "def": "Logically entering a computer or system without authorization."
+  },
+  {
+   "kind": "pair",
+   "term": "Political Espionage & Cyber-Warfare",
+   "def": "Cyberspace operations to gather military/political intelligence or harm government, military and civilian targets."
+  },
+  {
+   "kind": "pair",
+   "term": "Terrorism",
+   "def": "Unlawful force or violence against persons or property to intimidate or coerce a government or civilian population for political or social objectives."
+  },
+  {
+   "kind": "pair",
+   "term": "Theft and Fraud",
+   "def": "Direct attacks to illegally obtain funds or information."
+  },
+  {
+   "kind": "pair",
+   "term": "Commercial Espionage",
+   "def": "Seeking competitive intelligence, financial gain, or causing denial of service against a rival."
+  },
+  {
+   "kind": "pair",
+   "term": "Hacktivism",
+   "def": "Cyber actions against governments or organizations driven by sociopolitical motivation."
+  },
+  {
+   "kind": "pair",
+   "term": "Cybervandalism",
+   "def": "Defacement, malware compromise, or denial of service."
+  },
+  {
+   "kind": "pair",
+   "term": "Criminal Law",
+   "def": "Laws of public order enforced by law enforcement and published in the U.S. Code."
+  },
+  {
+   "kind": "pair",
+   "term": "Civil Law",
+   "def": "Laws settling grievances between two parties, published in the U.S.C."
+  },
+  {
+   "kind": "pair",
+   "term": "Administrative Law",
+   "def": "Framework governing U.S. government agencies, published in the Code of Federal Regulations."
+  },
+  {
+   "kind": "pair",
+   "term": "Copyright",
+   "def": "Exclusive rights for literary works, movies, musical compositions, audio recordings, and dances."
+  },
+  {
+   "kind": "pair",
+   "term": "Patent",
+   "def": "Exclusive rights protecting designs of machinery, processes, and software."
+  },
+  {
+   "kind": "pair",
+   "term": "Trademark & Service Mark",
+   "def": "Names, slogans, and logos identifying products and services."
+  },
+  {
+   "kind": "pair",
+   "term": "Economic Espionage Act (1996)",
+   "def": "U.S. intellectual property law protecting proprietary economic information."
+  },
+  {
+   "kind": "pair",
+   "term": "DMCA (1998) & NET Act",
+   "def": "U.S. intellectual property laws addressing digital copyright protection and non-profit electronic theft."
+  },
+  {
+   "kind": "pair",
+   "term": "ECPA (1986) & CALEA (1994)",
+   "def": "U.S. laws governing electronic communications privacy and law enforcement surveillance assistance."
+  },
+  {
+   "kind": "pair",
+   "term": "COPPA (1998)",
+   "def": "U.S. law protecting children's online privacy."
+  },
+  {
+   "kind": "pair",
+   "term": "GLBA (1999)",
+   "def": "U.S. financial privacy law."
+  },
+  {
+   "kind": "pair",
+   "term": "USA PATRIOT Act (2001)",
+   "def": "U.S. law providing tools to intercept and obstruct terrorism."
+  },
+  {
+   "kind": "pair",
+   "term": "CFAA (Computer Fraud and Abuse Act of 1984)",
+   "def": "Foundational U.S. computer crime law."
+  },
+  {
+   "kind": "pair",
+   "term": "SOX (2002) & FISMA (2002)",
+   "def": "U.S. laws governing corporate financial accountability and federal information security management."
+  },
+  {
+   "kind": "pair",
+   "term": "CAN-SPAM Act (2003)",
+   "def": "U.S. law regulating unsolicited commercial email."
+  },
+  {
+   "kind": "pair",
+   "term": "PIPEDA",
+   "def": "Canadian privacy law governing personal information and electronic documents."
+  },
+  {
+   "kind": "pair",
+   "term": "CMA (1990) & DPA (1998)",
+   "def": "European/UK laws addressing unauthorized computer misuse and personal data protection."
+  },
+  {
+   "kind": "pair",
+   "term": "COBIT (Control Objectives for Information and Related Technology)",
+   "def": "A control framework for managing compliance and security."
+  },
+  {
+   "kind": "pair",
+   "term": "COSO (Committee of Sponsoring Organizations of the Treadway Commission)",
+   "def": "A framework of controls for compliance."
+  },
+  {
+   "kind": "pair",
+   "term": "ISO 27002",
+   "def": "Code of practice for information security management."
+  },
+  {
+   "kind": "pair",
+   "term": "Plan-Do-Check-Act (PDCA)",
+   "def": "Process-based controls life cycle: Establish; Implement/Operate; Audit/Verify; Improve"
+  },
+  {
+   "kind": "pair",
+   "term": "Incident Declaration",
+   "def": "Triggered by outages, alerts, media, customers, or staff to launch response operations."
+  },
+  {
+   "kind": "pair",
+   "term": "Triage, Investigation & Analysis",
+   "def": "Assigning experts to find root cause, determine scope, and plan containment."
+  },
+  {
+   "kind": "pair",
+   "term": "Containment",
+   "def": "Halting the incident and preventing further spread or damage."
+  },
+  {
+   "kind": "pair",
+   "term": "Recovery",
+   "def": "Restoring systems to pre-incident condition with measures to prevent recurrence."
+  },
+  {
+   "kind": "pair",
+   "term": "Debriefing",
+   "def": "Post-incident reflection to propose technical, procedural, and response improvements."
+  },
+  {
+   "kind": "pair",
+   "term": "Incident Response Test Types",
+   "def": "Procedure review, formal training, incident walkthrough, and incident simulation."
+  },
+  {
+   "kind": "pair",
+   "term": "CERT/CC (CERT Coordination Center)",
+   "def": "Formed in 1988 after the Morris Worm Incident."
+  },
+  {
+   "kind": "pair",
+   "term": "FIRST",
+   "def": "Forum of Incident Response and Security Teams"
+  },
+  {
+   "kind": "pair",
+   "term": "NIST SP 800-61",
+   "def": "Computer Security Incident Handling Guide"
+  },
+  {
+   "kind": "pair",
+   "term": "Forensic Primary Activities",
+   "def": "Identify and gather evidence, preserve evidence, establish a chain of custody, and present findings."
+  },
+  {
+   "kind": "pair",
+   "term": "Evidence Collection Techniques",
+   "def": "Examination of surroundings, live system forensics, static system forensics, physical examination, and storage examination."
+  },
+  {
+   "kind": "pair",
+   "term": "Chain of Custody",
+   "def": "Documented record tracking evidence handling and safekeeping to preserve its integrity."
+  },
+  {
+   "kind": "pair",
+   "term": "Formal Forensic Report",
+   "def": "States the investigation's reason, chain of evidence, and factual findings with no speculation or motives."
+  },
+  {
+   "kind": "pair",
+   "term": "NIST SP 800-86",
+   "def": "Guide to Integrating Forensic Techniques into Incident Response"
+  },
+  {
+   "kind": "pair",
+   "term": "Code of Conduct",
+   "def": "Formal corporate statement defining acceptable and unacceptable behavior."
+  },
+  {
+   "kind": "pair",
+   "term": "RFC 1087 (Ethics and the Internet)",
+   "def": "IAB statement defining unethical Internet actions: unauthorized access, disrupting use, wasting resources, destroying integrity, and compromising privacy."
+  },
+  {
+   "kind": "pair",
+   "term": "Code of Ethics Canons",
+   "def": "Four canons for CISSP/SCCP holders: 1. Protect society, the commonwealth, and the infrastructure; 2. Act honorably, honestly, justly, responsibly, and legally; 3. Provide diligent and competent service to principals; 4. Advance and protect the profession."
+  },
+  {
+   "kind": "pair",
+   "term": "Ethernet",
+   "def": "Frame-based protocol with a 14-byte header, 46-1500 byte payload, checksum, and inter-frame gap."
+  },
+  {
+   "kind": "pair",
+   "term": "CSMA/CD (Carrier Sense Multiple Access with Collision Detection)",
+   "def": "Error detection method used by Ethernet."
+  },
+  {
+   "kind": "pair",
+   "term": "MAC Address",
+   "def": "6-byte hardware address, where the first 3 bytes are assigned to the manufacturer."
+  },
+  {
+   "kind": "pair",
+   "term": "Hub",
+   "def": "Ethernet device that connects local stations together and broadcasts traffic."
+  },
+  {
+   "kind": "pair",
+   "term": "Repeater",
+   "def": "Device that extends a signal over distances."
+  },
+  {
+   "kind": "pair",
+   "term": "Switch",
+   "def": "Connects local stations like a hub, but does not broadcast."
+  },
+  {
+   "kind": "pair",
+   "term": "Router",
+   "def": "Connects networks to each other."
+  },
+  {
+   "kind": "pair",
+   "term": "Gateway",
+   "def": "Translates various types of communications."
+  },
+  {
+   "kind": "pair",
+   "term": "Token Ring",
+   "def": "Logical ring operating at 4 Mbit/s or 16 Mbit/s, mostly replaced by Ethernet."
+  },
+  {
+   "kind": "pair",
+   "term": "USB (Universal Serial Bus)",
+   "def": "Hot-pluggable successor to RS-232 for peripheral and human interface devices."
+  },
+  {
+   "kind": "pair",
+   "term": "RS-232",
+   "def": "Serial communications standard for modems and mice, largely replaced by USB."
+  },
+  {
+   "kind": "pair",
+   "term": "HSSI (High Speed Serial Interface)",
+   "def": "52 Mbit/s interface with a 50-foot cable limit used to connect WAN devices."
+  },
+  {
+   "kind": "pair",
+   "term": "Fibre Channel",
+   "def": "Gigabit protocol used in Storage Area Networks."
+  },
+  {
+   "kind": "pair",
+   "term": "FDDI (Fiber Distributed Data Interface)",
+   "def": "Token technology over fiber replaced by gigabit Ethernet and SONET."
+  },
+  {
+   "kind": "pair",
+   "term": "Optical Cabling",
+   "def": "Carries signals as light instead of electricity, enabling greater speeds and distances at a higher cost."
+  },
+  {
+   "kind": "pair",
+   "term": "Wi-Fi",
+   "def": "Wireless Data Link layer protocol supporting bandwidth up to 248 Mbit/s and distances to 100m."
+  },
+  {
+   "kind": "pair",
+   "term": "Wi-Fi Security",
+   "def": "Uses a non-default SSID, disabled SSID broadcast, MAC access control, authentication, and encryption."
+  },
+  {
+   "kind": "pair",
+   "term": "Bluetooth",
+   "def": "Personal Area Network technology using \"pairing\" to exchange a secret key for authentication and encryption."
+  },
+  {
+   "kind": "pair",
+   "term": "IrDA",
+   "def": "Infrared light standard requiring line-of-sight, now replaced by Bluetooth."
+  },
+  {
+   "kind": "pair",
+   "term": "Wireless USB",
+   "def": "Wireless peripheral protocol delivering 110 Mbit/s at 10m up to 480 Mbit/s at 3m."
+  },
+  {
+   "kind": "pair",
+   "term": "Near Field Communication",
+   "def": "Ultra-short range protocol with active and passive modes."
+  },
+  {
+   "kind": "mcq",
+   "q": "An asset is worth $200,000 and a flood would damage 25% of it. What is the single loss expectancy?",
+   "choices": [
+    "$500,000",
+    "$25,000",
+    "$50,000",
+    "$200,000"
+   ],
+   "answer": 2,
+   "explain": "SLE = asset value x exposure factor = $200,000 x 0.25 = $50,000."
+  },
+  {
+   "kind": "mcq",
+   "q": "A risk has an SLE of $40,000 and is expected to happen once every 4 years. What is the annual loss expectancy?",
+   "choices": [
+    "$40,000",
+    "$160,000",
+    "$4,000",
+    "$10,000"
+   ],
+   "answer": 3,
+   "explain": "ARO = 1/4 = 0.25, so ALE = SLE x ARO = $40,000 x 0.25 = $10,000."
+  },
+  {
+   "kind": "mcq",
+   "q": "A laptop costs $2,000 and theft destroys its full value. Thefts happen 3 times a year. What is the ALE?",
+   "choices": [
+    "$2,000",
+    "$6,000",
+    "$3,000",
+    "$666"
+   ],
+   "answer": 1,
+   "explain": "EF is 100%, so SLE = $2,000. ALE = $2,000 x 3 = $6,000."
+  },
+  {
+   "kind": "mcq",
+   "q": "In the formula ALE = SLE x ARO, what does the ARO express?",
+   "choices": [
+    "The cost of the control that treats the risk",
+    "The total value of the asset in dollars",
+    "How many times per year the loss is expected",
+    "The share of the asset damaged in one event"
+   ],
+   "answer": 2,
+   "explain": "ARO is the annualized rate of occurrence: the estimated frequency of the loss in one year."
+  },
+  {
+   "kind": "mcq",
+   "q": "A company buys cyber insurance so a breach's costs fall on the insurer. Which risk treatment is this?",
+   "choices": [
+    "Risk acceptance",
+    "Risk transfer",
+    "Risk avoidance",
+    "Risk mitigation"
+   ],
+   "answer": 1,
+   "explain": "Moving the financial impact to another party, such as an insurer, is risk transfer."
+  },
+  {
+   "kind": "mcq",
+   "q": "A company stops offering an online feature because it is too risky to run safely. Which risk treatment is this?",
+   "choices": [
+    "Risk acceptance",
+    "Residual risk",
+    "Risk avoidance",
+    "Risk transfer"
+   ],
+   "answer": 2,
+   "explain": "Discontinuing the risky activity entirely is avoidance."
+  },
+  {
+   "kind": "mcq",
+   "q": "After adding a firewall and training, some chance of a breach still remains. What is that leftover chance called?",
+   "choices": [
+    "Exposure factor",
+    "Inherent control",
+    "Single loss expectancy",
+    "Residual risk"
+   ],
+   "answer": 3,
+   "explain": "Risk that remains after treatment is residual risk."
+  },
+  {
+   "kind": "mcq",
+   "q": "Management reviews a low-impact risk and decides fixing it would cost more than the loss. They do nothing further. This is:",
+   "choices": [
+    "Defense in depth",
+    "Risk acceptance",
+    "Risk transfer",
+    "Risk avoidance"
+   ],
+   "answer": 1,
+   "explain": "Choosing to live with a risk without more mitigation is acceptance."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which sequence goes from broadest to most specific?",
+   "choices": [
+    "Goals, objectives, mission",
+    "Objectives, mission, goals",
+    "Mission, objectives, goals",
+    "Mission, goals, objectives"
+   ],
+   "answer": 2,
+   "explain": "The mission is the ongoing purpose, objectives support it, and goals are specific accomplishments that meet objectives."
+  },
+  {
+   "kind": "mcq",
+   "q": "An attacker changes the amount on a wire transfer in transit. Which security goal was violated?",
+   "choices": [
+    "Confidentiality",
+    "Non-repudiation",
+    "Availability",
+    "Integrity"
+   ],
+   "answer": 3,
+   "explain": "Unauthorized alteration of data is an integrity violation."
+  },
+  {
+   "kind": "mcq",
+   "q": "A DDoS attack keeps customers from reaching a website for six hours. Which goal is affected?",
+   "choices": [
+    "Accountability",
+    "Availability",
+    "Integrity",
+    "Confidentiality"
+   ],
+   "answer": 1,
+   "explain": "Systems not being usable on demand is an availability failure."
+  },
+  {
+   "kind": "mcq",
+   "q": "An employee reads salary files they are not authorized to see but changes nothing. Which goal was violated?",
+   "choices": [
+    "Authentication",
+    "Integrity",
+    "Availability",
+    "Confidentiality"
+   ],
+   "answer": 3,
+   "explain": "Unauthorized disclosure without alteration is a confidentiality breach."
+  },
+  {
+   "kind": "mcq",
+   "q": "A badge reader loses power and every door unlocks so people can evacuate. How did it fail?",
+   "choices": [
+    "Failover",
+    "Fail secure",
+    "Fail open",
+    "Fail closed"
+   ],
+   "answer": 2,
+   "explain": "Permitting all activity when a mechanism fails is fail open; it favors safety over security."
+  },
+  {
+   "kind": "mcq",
+   "q": "A firewall crashes and all traffic stops passing through it. How did it fail?",
+   "choices": [
+    "Fail open",
+    "Fault tolerance",
+    "Fail closed",
+    "Failover"
+   ],
+   "answer": 2,
+   "explain": "Blocking everything on failure is fail closed."
+  },
+  {
+   "kind": "mcq",
+   "q": "A company protects its network with a firewall, an IDS, endpoint antivirus and encryption. Which strategy is this?",
+   "choices": [
+    "Single sign-on",
+    "Entire protection",
+    "Separation of duties",
+    "Defense in depth"
+   ],
+   "answer": 3,
+   "explain": "Layering two or more controls to protect an asset is defense in depth."
+  },
+  {
+   "kind": "mcq",
+   "q": "Every server sits behind one router with no backup, so if it dies everything goes down. That router is a:",
+   "choices": [
+    "Single point of failure",
+    "Covert channel",
+    "Compensating control",
+    "Hot site"
+   ],
+   "answer": 0,
+   "explain": "One component whose failure takes down the whole system is a single point of failure."
+  },
+  {
+   "kind": "mcq",
+   "q": "Why would a team use firewalls from two different vendors at two layers?",
+   "choices": [
+    "So one flaw can't defeat both layers",
+    "Because that is required for SSO",
+    "To get a cheaper licensing deal",
+    "To satisfy separation of duties"
+   ],
+   "answer": 0,
+   "explain": "Heterogeneity: different types of controls resist attacks better, since a single exploit is less likely to work on all of them."
+  },
+  {
+   "kind": "mcq",
+   "q": "A document says \"All laptops must use full-disk encryption\" but not which product. What is it?",
+   "choices": [
+    "A guideline",
+    "A policy",
+    "A procedure",
+    "A standard"
+   ],
+   "answer": 1,
+   "explain": "Policies define what must be done, not how."
+  },
+  {
+   "kind": "mcq",
+   "q": "A document says the company uses BitLocker with AES-256 on every laptop. What is it?",
+   "choices": [
+    "A requirement",
+    "A standard",
+    "A guideline",
+    "A policy"
+   ],
+   "answer": 1,
+   "explain": "Standards name the specific products, specs and methods that support a policy."
+  },
+  {
+   "kind": "mcq",
+   "q": "A numbered list explains exactly how to enroll a new laptop into BitLocker, click by click. What is it?",
+   "choices": [
+    "A standard",
+    "A guideline",
+    "A policy",
+    "A procedure"
+   ],
+   "answer": 3,
+   "explain": "Procedures are step-by-step instructions for performing tasks."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which document offers recommended (not mandatory) advice on how to support a policy?",
+   "choices": [
+    "A guideline",
+    "A procedure",
+    "A standard",
+    "A service level agreement"
+   ],
+   "answer": 0,
+   "explain": "Guidelines describe how to support a policy and are advisory."
+  },
+  {
+   "kind": "mcq",
+   "q": "A system is evaluated against formal standards, then management formally approves it to run for three years. Which two steps happened, in order?",
+   "choices": [
+    "Accreditation, then certification",
+    "Certification, then accreditation",
+    "Authorization, then accreditation",
+    "Internal audit, then certification"
+   ],
+   "answer": 1,
+   "explain": "Certification is the technical evaluation; accreditation is management's formal approval to operate."
+  },
+  {
+   "kind": "mcq",
+   "q": "Two employees must both sign off before any payment over $10,000 is sent. Which control is this?",
+   "choices": [
+    "Mandatory vacation",
+    "Job rotation",
+    "Least privilege",
+    "Separation of duties"
+   ],
+   "answer": 3,
+   "explain": "Requiring two or more people to complete a sensitive process is separation of duties."
+  },
+  {
+   "kind": "mcq",
+   "q": "A bank requires every teller to take two consecutive weeks off each year, partly so hidden fraud surfaces. Which control?",
+   "choices": [
+    "Need to know",
+    "Mandatory vacations",
+    "Separation of duties",
+    "Job rotation"
+   ],
+   "answer": 1,
+   "explain": "Mandatory vacations help detect irregularities because someone else covers the work."
+  },
+  {
+   "kind": "mcq",
+   "q": "Staff move between roles every six months, which cross-trains them and makes long-running collusion harder. Which control?",
+   "choices": [
+    "Separation of duties",
+    "Job rotation",
+    "Mandatory vacations",
+    "Clean desk policy"
+   ],
+   "answer": 1,
+   "explain": "Rotating roles cross-trains staff and reduces the chance of collusion."
+  },
+  {
+   "kind": "mcq",
+   "q": "A user with Top Secret clearance is still denied a Top Secret file unrelated to their project. Which principle?",
+   "choices": [
+    "Separation of duties",
+    "Least privilege",
+    "Star property",
+    "Need to know"
+   ],
+   "answer": 3,
+   "explain": "Need to know limits access to what your duties require, regardless of clearance level."
+  },
+  {
+   "kind": "mcq",
+   "q": "A help desk account is given only password-reset rights, not full admin. Which principle is applied?",
+   "choices": [
+    "Least privilege",
+    "Need to know",
+    "Fail closed",
+    "Job rotation"
+   ],
+   "answer": 0,
+   "explain": "Least privilege grants the minimum access needed to do the job."
+  },
+  {
+   "kind": "mcq",
+   "q": "A user types their username at a login prompt. Which step is that?",
+   "choices": [
+    "Identification",
+    "Authentication",
+    "Authorization",
+    "Accounting"
+   ],
+   "answer": 0,
+   "explain": "Stating who you are, without proof yet, is identification."
+  },
+  {
+   "kind": "mcq",
+   "q": "A login requires a password and a code from a hardware token. Which factors are used?",
+   "choices": [
+    "Something you have and something you are",
+    "Two things you know",
+    "Something you are and something you know",
+    "Something you know and something you have"
+   ],
+   "answer": 3,
+   "explain": "A password is knowledge; a token is possession."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which pair is true two-factor authentication?",
+   "choices": [
+    "Password plus security question",
+    "PIN plus fingerprint",
+    "Smart card plus badge",
+    "Two different passwords"
+   ],
+   "answer": 1,
+   "explain": "Two-factor needs two different factor types; a PIN (know) and fingerprint (are) qualify."
+  },
+  {
+   "kind": "mcq",
+   "q": "A fingerprint reader keeps rejecting employees who are enrolled. Which rate is too high?",
+   "choices": [
+    "Exposure factor",
+    "False accept rate",
+    "Crossover error rate",
+    "False reject rate"
+   ],
+   "answer": 3,
+   "explain": "Valid users being denied is the false reject rate (FRR)."
+  },
+  {
+   "kind": "mcq",
+   "q": "A biometric door lets in people who are not enrolled. Which rate is the security problem?",
+   "choices": [
+    "False accept rate",
+    "Annual rate of occurrence",
+    "False reject rate",
+    "Exposure factor"
+   ],
+   "answer": 0,
+   "explain": "Unauthorized users being accepted is the false accept rate (FAR), the more dangerous error."
+  },
+  {
+   "kind": "mcq",
+   "q": "A user logs in once in the morning and reaches email, HR and the file share without logging in again. This is:",
+   "choices": [
+    "Federated authorization",
+    "Reduced sign-on",
+    "Single sign-on",
+    "Kerberos mutual audit"
+   ],
+   "answer": 2,
+   "explain": "SSO lets one login give access to multiple systems with shared session management."
+  },
+  {
+   "kind": "mcq",
+   "q": "Users have one set of credentials but still must type them into each system separately. This is:",
+   "choices": [
+    "Single sign-on",
+    "Mutual authentication",
+    "Reduced sign-on",
+    "Multi-factor authentication"
+   ],
+   "answer": 2,
+   "explain": "Same credentials, but no shared sessions, so each system needs its own login."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which protocol uses tickets to provide mutual authentication over an untrusted network?",
+   "choices": [
+    "RADIUS",
+    "SNMP",
+    "Kerberos",
+    "S/MIME"
+   ],
+   "answer": 2,
+   "explain": "Kerberos is the standard ticket-based network authentication protocol with mutual authentication."
+  },
+  {
+   "kind": "mcq",
+   "q": "An attacker types ' OR 1=1 -- into a login form and the database returns every user. Which attack?",
+   "choices": [
+    "Cross-site scripting",
+    "CSRF",
+    "SQL injection",
+    "Buffer overflow"
+   ],
+   "answer": 2,
+   "explain": "Injecting characters that change a database query is SQL injection, a server-side attack."
+  },
+  {
+   "kind": "mcq",
+   "q": "A forum post contains a script that runs in every visitor's browser and steals their cookies. Which attack?",
+   "choices": [
+    "Cross-site scripting",
+    "CSRF",
+    "SQL injection",
+    "Privilege escalation"
+   ],
+   "answer": 0,
+   "explain": "Malicious script running in other users' browsers is XSS, a client-side attack."
+  },
+  {
+   "kind": "mcq",
+   "q": "While logged in to their bank, a user visits a malicious page that silently submits a transfer on their behalf. Which attack?",
+   "choices": [
+    "Session replay",
+    "Cross-site scripting",
+    "SQL injection",
+    "Cross-site request forgery"
+   ],
+   "answer": 3,
+   "explain": "CSRF makes the browser send commands as the trusted, logged-in user."
+  },
+  {
+   "kind": "mcq",
+   "q": "A program copies a 500-character name into a 64-byte buffer and the attacker gains code execution. Which attack?",
+   "choices": [
+    "Buffer overflow",
+    "Race condition",
+    "Logic bomb",
+    "Covert channel"
+   ],
+   "answer": 0,
+   "explain": "Sending more data than a buffer was designed to hold corrupts memory and can allow code execution."
+  },
+  {
+   "kind": "mcq",
+   "q": "A normal user exploits a bug in a service and ends up with administrator rights. This is:",
+   "choices": [
+    "Privilege escalation",
+    "Spoofing",
+    "Object reuse",
+    "Authentication bypass"
+   ],
+   "answer": 0,
+   "explain": "Gaining higher privileges than intended is privilege escalation."
+  },
+  {
+   "kind": "mcq",
+   "q": "A program checks that a file is safe, but the attacker swaps the file before the program opens it. This is a:",
+   "choices": [
+    "Race condition (TOCTOU)",
+    "Inference attack",
+    "Covert channel",
+    "Replay attack"
+   ],
+   "answer": 0,
+   "explain": "Changing state between the time of check and the time of use is a TOCTOU race condition."
+  },
+  {
+   "kind": "mcq",
+   "q": "A developer left an undocumented login that skips authentication to make testing easier. What is it?",
+   "choices": [
+    "A covert channel",
+    "A rootkit",
+    "A back door / maintenance hook",
+    "A logic bomb"
+   ],
+   "answer": 2,
+   "explain": "Undocumented entry points planted by developers are back doors, also called maintenance hooks."
+  },
+  {
+   "kind": "mcq",
+   "q": "A fired programmer's code deletes the payroll database on the first day after his account is removed. This is a:",
+   "choices": [
+    "Back door",
+    "Trojan horse",
+    "Logic bomb",
+    "Worm"
+   ],
+   "answer": 2,
+   "explain": "Code that triggers a malicious payload on a specific event or date is a logic bomb."
+  },
+  {
+   "kind": "mcq",
+   "q": "Malware spreads across a network by itself, scanning for and infecting vulnerable machines with no user action. What is it?",
+   "choices": [
+    "A Trojan horse",
+    "A logic bomb",
+    "A worm",
+    "A virus"
+   ],
+   "answer": 2,
+   "explain": "Worms self-replicate and spread independently; viruses need a host file or human help."
+  },
+  {
+   "kind": "mcq",
+   "q": "A user downloads a free \"PDF converter\" that works but also installs a keylogger. What is it?",
+   "choices": [
+    "A Trojan horse",
+    "A rootkit",
+    "A virus",
+    "A worm"
+   ],
+   "answer": 0,
+   "explain": "A Trojan appears useful while secretly delivering a malicious payload."
+  },
+  {
+   "kind": "mcq",
+   "q": "Malware hides beneath the operating system so antivirus can't see it while the attacker keeps admin access. What is it?",
+   "choices": [
+    "Adware",
+    "A Trojan horse",
+    "A worm",
+    "A rootkit"
+   ],
+   "answer": 3,
+   "explain": "Rootkits hide deep in or under the OS to evade detection and keep privileged access."
+  },
+  {
+   "kind": "mcq",
+   "q": "Thousands of infected home PCs take orders from one controller to flood a website. Each infected PC is a:",
+   "choices": [
+    "Bot (zombie)",
+    "Worm host",
+    "Logic bomb",
+    "Honeypot"
+   ],
+   "answer": 0,
+   "explain": "Bots or RATs let attackers control machines remotely as zombies in a botnet."
+  },
+  {
+   "kind": "mcq",
+   "q": "Malware attaches to a document and only spreads when someone opens and shares the file. What is it?",
+   "choices": [
+    "A bot",
+    "A virus",
+    "A rootkit",
+    "A worm"
+   ],
+   "answer": 1,
+   "explain": "A virus needs a host file or human help to replicate."
+  },
+  {
+   "kind": "mcq",
+   "q": "An attacker emails staff a fake \"IT password reset\" link that leads to a look-alike login page. Which attack?",
+   "choices": [
+    "Phishing",
+    "Pretexting by phone",
+    "Spoofing",
+    "Dumpster diving"
+   ],
+   "answer": 0,
+   "explain": "Fraudulent emails mimicking a trusted institution to steal data are phishing."
+  },
+  {
+   "kind": "mcq",
+   "q": "An attacker digs through a company's trash and finds printed network diagrams. Which attack?",
+   "choices": [
+    "Dumpster diving",
+    "Shoulder surfing",
+    "Social engineering by phone",
+    "Data remanence"
+   ],
+   "answer": 0,
+   "explain": "Searching discarded trash for sensitive material is dumpster diving."
+  },
+  {
+   "kind": "mcq",
+   "q": "An attacker steals a file of password hashes and runs a tool on his own computer to recover them. This is:",
+   "choices": [
+    "Brute-force login",
+    "Replay attack",
+    "Password guessing",
+    "Password cracking"
+   ],
+   "answer": 3,
+   "explain": "Cracking works offline on stolen hashes; guessing tries passwords against the live login."
+  },
+  {
+   "kind": "mcq",
+   "q": "An attacker keeps trying the user's dog's name and birthday at the real login screen. This is:",
+   "choices": [
+    "Password cracking",
+    "A rainbow table attack",
+    "A birthday attack",
+    "Password guessing"
+   ],
+   "answer": 3,
+   "explain": "Trying likely words against the live account is password guessing."
+  },
+  {
+   "kind": "mcq",
+   "q": "Packets arrive with a forged source IP address so they appear to come from a trusted server. This is:",
+   "choices": [
+    "Replay",
+    "Spoofing",
+    "Dumpster diving",
+    "Phishing"
+   ],
+   "answer": 1,
+   "explain": "Forging the origin address to disguise identity is spoofing or masquerading."
+  },
+  {
+   "kind": "mcq",
+   "q": "A company \"deletes\" files on old drives before selling them, but a buyer recovers the data. The leftover data is called:",
+   "choices": [
+    "Steganography",
+    "Residual risk",
+    "Object reuse",
+    "Data remanence"
+   ],
+   "answer": 3,
+   "explain": "Data that remains on media after deletion or formatting is data remanence."
+  },
+  {
+   "kind": "mcq",
+   "q": "An attacker measures a smart card's power use while it encrypts, and works out the key. Which attack?",
+   "choices": [
+    "Covert channel",
+    "Inference attack",
+    "Known plaintext",
+    "Side-channel attack"
+   ],
+   "answer": 3,
+   "explain": "Using physical emissions like power or EM signals to deduce secrets is a side-channel attack."
+  },
+  {
+   "kind": "mcq",
+   "q": "A process secretly leaks data by varying how much CPU it uses, which another process measures. This is a:",
+   "choices": [
+    "Back door",
+    "Mobile code",
+    "Side-channel attack",
+    "Covert channel"
+   ],
+   "answer": 3,
+   "explain": "An unauthorized, unintended path used to move information against policy is a covert channel."
+  },
+  {
+   "kind": "mcq",
+   "q": "An analyst combines public posts about deliveries and parking-lot traffic to work out a secret product launch date. This is:",
+   "choices": [
+    "A side-channel attack",
+    "A covert channel",
+    "A supply chain attack",
+    "An inference or aggregation attack"
+   ],
+   "answer": 3,
+   "explain": "Deducing sensitive facts from non-sensitive data is inference; combining pieces into something sensitive is aggregation."
+  },
+  {
+   "kind": "mcq",
+   "q": "Attackers plant malicious code in a software vendor's update, which customers then install. This is a:",
+   "choices": [
+    "Supply chain attack",
+    "Replay attack",
+    "Watering hole",
+    "Logic bomb"
+   ],
+   "answer": 0,
+   "explain": "Tampering with a component before it reaches the target is a supply chain attack."
+  },
+  {
+   "kind": "mcq",
+   "q": "A company posts \"Premises monitored by CCTV\" signs to discourage intruders. The signs are mainly which control type?",
+   "choices": [
+    "Deterrent",
+    "Detective",
+    "Preventive",
+    "Corrective"
+   ],
+   "answer": 0,
+   "explain": "Signs influence an attacker's decision, which is deterrence."
+  },
+  {
+   "kind": "mcq",
+   "q": "Audit logs record every login attempt but block nothing. Which control type?",
+   "choices": [
+    "Preventive",
+    "Deterrent",
+    "Detective",
+    "Recovery"
+   ],
+   "answer": 2,
+   "explain": "Monitoring and recording without stopping events is detective."
+  },
+  {
+   "kind": "mcq",
+   "q": "A locked door with a key card reader stops unauthorized people from entering. Which category and type?",
+   "choices": [
+    "Physical, preventive",
+    "Administrative, deterrent",
+    "Technical, detective",
+    "Physical, corrective"
+   ],
+   "answer": 0,
+   "explain": "It's a physical safeguard that proactively blocks access."
+  },
+  {
+   "kind": "mcq",
+   "q": "After a malware outbreak, the team restores servers from last night's backup. Which control type is the restore?",
+   "choices": [
+    "Deterrent",
+    "Recovery",
+    "Detective",
+    "Compensating"
+   ],
+   "answer": 1,
+   "explain": "Restoring systems and data to normal operation is a recovery control."
+  },
+  {
+   "kind": "mcq",
+   "q": "An old system can't support MFA, so the team isolates it on its own VLAN and monitors it closely. Which control type?",
+   "choices": [
+    "Deterrent",
+    "Preventive",
+    "Compensating",
+    "Corrective"
+   ],
+   "answer": 2,
+   "explain": "An alternative control used because the primary one is missing is a compensating control."
+  },
+  {
+   "kind": "mcq",
+   "q": "An acceptable use policy that staff must sign is which category of control?",
+   "choices": [
+    "Detective",
+    "Administrative",
+    "Technical",
+    "Physical"
+   ],
+   "answer": 1,
+   "explain": "Policies, procedures and standards that govern conduct are administrative controls."
+  },
+  {
+   "kind": "mcq",
+   "q": "Antivirus and encryption are examples of which control category?",
+   "choices": [
+    "Physical",
+    "Administrative",
+    "Deterrent",
+    "Technical"
+   ],
+   "answer": 3,
+   "explain": "Safeguards implemented in hardware or software are technical controls."
+  },
+  {
+   "kind": "mcq",
+   "q": "Security guards are notable because they act as which control types at once?",
+   "choices": [
+    "Corrective and recovery",
+    "Preventive, detective and deterrent",
+    "Only detective",
+    "Only deterrent"
+   ],
+   "answer": 1,
+   "explain": "A guard can stop entry, notice problems and discourage attempts."
+  },
+  {
+   "kind": "mcq",
+   "q": "A consultant runs a tool that finds open ports and missing patches but does not try to break in. This is:",
+   "choices": [
+    "Penetration testing",
+    "Vulnerability scanning",
+    "Audit log analysis",
+    "Code review"
+   ],
+   "answer": 1,
+   "explain": "Automated discovery of ports, services and missing patches is scanning."
+  },
+  {
+   "kind": "mcq",
+   "q": "A tester actually exploits a found flaw to get into the database. This is:",
+   "choices": [
+    "Penetration testing",
+    "Vulnerability scanning",
+    "Configuration management",
+    "Threat modeling"
+   ],
+   "answer": 0,
+   "explain": "Actively exploiting vulnerabilities to gain access is penetration testing."
+  },
+  {
+   "kind": "mcq",
+   "q": "During design, before any code is written, the team lists how attackers might abuse each feature. This is:",
+   "choices": [
+    "Code review",
+    "Threat modeling",
+    "Change management",
+    "Penetration testing"
+   ],
+   "answer": 1,
+   "explain": "Identifying threats at the design stage, before coding, is threat (risk) modeling."
+  },
+  {
+   "kind": "mcq",
+   "q": "A proposed firewall rule change goes through peer review, risk analysis and documentation before it's made. Which process?",
+   "choices": [
+    "Configuration management",
+    "Change management",
+    "Incident response",
+    "Patch management"
+   ],
+   "answer": 1,
+   "explain": "Reviewing and documenting changes before execution is change management."
+  },
+  {
+   "kind": "mcq",
+   "q": "Payroll can be down for at most 72 hours before the company suffers serious harm. That 72 hours is the:",
+   "choices": [
+    "Recovery point objective",
+    "Annual loss expectancy",
+    "Maximum tolerable downtime",
+    "Recovery time objective"
+   ],
+   "answer": 2,
+   "explain": "MTD is the longest a process can be down before threatening the organization."
+  },
+  {
+   "kind": "mcq",
+   "q": "The team aims to have email running again within 8 hours of a disaster. That 8 hours is the:",
+   "choices": [
+    "Maximum tolerable downtime",
+    "Mean time between failures",
+    "Recovery time objective",
+    "Recovery point objective"
+   ],
+   "answer": 2,
+   "explain": "RTO is the target time from disaster to resuming the process."
+  },
+  {
+   "kind": "mcq",
+   "q": "Backups run every 4 hours, so at most 4 hours of data could be lost. That 4 hours reflects the:",
+   "choices": [
+    "Recovery time objective",
+    "Recovery point objective",
+    "Exposure factor",
+    "Maximum tolerable downtime"
+   ],
+   "answer": 1,
+   "explain": "RPO is the maximum acceptable data loss, measured back from the disaster."
+  },
+  {
+   "kind": "mcq",
+   "q": "How should RTO relate to MTD?",
+   "choices": [
+    "RTO measures data, MTD measures cost",
+    "They must be equal",
+    "RTO should be longer than MTD",
+    "RTO should be shorter than MTD"
+   ],
+   "answer": 3,
+   "explain": "You must recover before the maximum tolerable downtime runs out."
+  },
+  {
+   "kind": "mcq",
+   "q": "A company needs to be running again within a few hours of losing its data center, with data already replicated. Which site?",
+   "choices": [
+    "Mobile site",
+    "Warm site",
+    "Hot site",
+    "Cold site"
+   ],
+   "answer": 2,
+   "explain": "Hot sites have active hardware and replicated data for recovery within about 1-12 hours."
+  },
+  {
+   "kind": "mcq",
+   "q": "A budget-limited firm rents a backup facility with power and cooling but no equipment, accepting about a week to recover. Which site?",
+   "choices": [
+    "Cold site",
+    "Warm site",
+    "Hot site",
+    "Reciprocal site"
+   ],
+   "answer": 0,
+   "explain": "Cold sites have space, power and environmental controls only; recovery takes days."
+  },
+  {
+   "kind": "mcq",
+   "q": "A backup facility has hardware and network installed but needs 2-3 days to restore data. Which site?",
+   "choices": [
+    "Hot site",
+    "Geo-cluster",
+    "Warm site",
+    "Cold site"
+   ],
+   "answer": 2,
+   "explain": "Warm sites have equipment ready but data must be restored."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which DR test is highest risk because production is shut down and the recovery site takes the full load?",
+   "choices": [
+    "Simulation",
+    "Parallel test",
+    "Walkthrough",
+    "Cutover test"
+   ],
+   "answer": 3,
+   "explain": "A cutover (full interruption) test is high risk, high impact, high benefit."
+  },
+  {
+   "kind": "mcq",
+   "q": "Recovery systems process real workloads while production keeps running normally. Which test?",
+   "choices": [
+    "Document review",
+    "Parallel test",
+    "Walkthrough",
+    "Cutover test"
+   ],
+   "answer": 1,
+   "explain": "Parallel tests run recovery systems alongside live production."
+  },
+  {
+   "kind": "mcq",
+   "q": "The team gathers around a table and talks through the DR plan step by step to find gaps. Which test?",
+   "choices": [
+    "Simulation",
+    "Walkthrough",
+    "Parallel test",
+    "Cutover test"
+   ],
+   "answer": 1,
+   "explain": "A structured team discussion of the plan is a walkthrough (tabletop)."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which is lowest risk and least benefit: an individual reading the DR documents and sending feedback?",
+   "choices": [
+    "Document review",
+    "Walkthrough",
+    "Simulation",
+    "Parallel test"
+   ],
+   "answer": 0,
+   "explain": "Document review has the lowest risk, impact and benefit."
+  },
+  {
+   "kind": "mcq",
+   "q": "After a fire, which phase focuses first on personnel safety and evacuation?",
+   "choices": [
+    "Salvage",
+    "Business resumption",
+    "Restoration",
+    "Emergency response"
+   ],
+   "answer": 3,
+   "explain": "Emergency response handles safety, evacuation and initial alerts."
+  },
+  {
+   "kind": "mcq",
+   "q": "Workers are moved to a temporary office with spare laptops while the main site is repaired. This is:",
+   "choices": [
+    "Restoration",
+    "Business resumption planning",
+    "Salvage",
+    "Damage assessment"
+   ],
+   "answer": 1,
+   "explain": "Setting up alternate locations, people and equipment keeps essential functions going."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which phase returns operations to the repaired primary facility?",
+   "choices": [
+    "Emergency response",
+    "Salvage",
+    "Restoration",
+    "Business resumption"
+   ],
+   "answer": 2,
+   "explain": "Restoration is the final phase, repairing and returning to the main site."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which BCP phase surveys critical processes and ranks them by MTD, RTO and RPO?",
+   "choices": [
+    "Threat modeling",
+    "Damage assessment",
+    "Business impact assessment",
+    "Change management"
+   ],
+   "answer": 2,
+   "explain": "The BIA identifies critical processes and defines recovery metrics."
+  },
+  {
+   "kind": "mcq",
+   "q": "Alice wants to send Bob a key safely over the internet without ever transmitting the key itself. Which method fits?",
+   "choices": [
+    "Electronic codebook",
+    "Diffie-Hellman key exchange",
+    "One-time pad",
+    "SHA-2 hashing"
+   ],
+   "answer": 1,
+   "explain": "Diffie-Hellman lets two parties compute a shared secret over an insecure network."
+  },
+  {
+   "kind": "mcq",
+   "q": "Bob wants to prove a message came from him and wasn't changed. What does he use?",
+   "choices": [
+    "A symmetric session key",
+    "A one-time pad",
+    "A digital signature made with his private key",
+    "Encryption with Alice's public key"
+   ],
+   "answer": 2,
+   "explain": "Signing a digest with your private key proves identity and integrity."
+  },
+  {
+   "kind": "mcq",
+   "q": "Alice wants a message only Bob can read. With asymmetric crypto, which key does she encrypt with?",
+   "choices": [
+    "Alice's private key",
+    "Bob's private key",
+    "Alice's public key",
+    "Bob's public key"
+   ],
+   "answer": 3,
+   "explain": "Encrypt with the recipient's public key; only their private key can decrypt."
+  },
+  {
+   "kind": "mcq",
+   "q": "An encrypted image still shows the outline of the original picture because identical blocks encrypt identically. Which mode?",
+   "choices": [
+    "Electronic codebook (ECB)",
+    "Output feedback (OFB)",
+    "Counter (CTR)",
+    "Cipher block chaining (CBC)"
+   ],
+   "answer": 0,
+   "explain": "ECB encrypts each block independently, so patterns leak."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which block cipher mode XORs each plaintext block with the previous ciphertext block before encrypting?",
+   "choices": [
+    "Electronic codebook",
+    "Stream mode",
+    "Cipher block chaining",
+    "Counter"
+   ],
+   "answer": 2,
+   "explain": "CBC chains blocks so identical plaintext blocks don't produce identical output."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which mode combines a nonce with an incrementing number, encrypts it, and XORs it with the plaintext?",
+   "choices": [
+    "Cipher feedback",
+    "Electronic codebook",
+    "Cipher block chaining",
+    "Counter (CTR)"
+   ],
+   "answer": 3,
+   "explain": "Counter mode encrypts nonce+counter values to make a keystream."
+  },
+  {
+   "kind": "mcq",
+   "q": "A cipher replaces each letter with the one three places later in the alphabet. What type is it?",
+   "choices": [
+    "Polyalphabetic",
+    "Substitution (monoalphabetic)",
+    "One-time pad",
+    "Transposition"
+   ],
+   "answer": 1,
+   "explain": "Replacing letters with others using one fixed alphabet is a monoalphabetic substitution cipher."
+  },
+  {
+   "kind": "mcq",
+   "q": "A cipher keeps the same letters but scrambles their order. What type is it?",
+   "choices": [
+    "Polyalphabetic",
+    "Running-key",
+    "Transposition",
+    "Substitution"
+   ],
+   "answer": 2,
+   "explain": "Rearranging characters without changing them is transposition."
+  },
+  {
+   "kind": "mcq",
+   "q": "Why is a one-time pad considered unbreakable?",
+   "choices": [
+    "It changes alphabets every letter",
+    "Its key is truly random, as long as the message and never reused",
+    "It hashes the message first",
+    "It uses 256-bit AES"
+   ],
+   "answer": 1,
+   "explain": "Those three conditions make the one-time pad mathematically unbreakable."
+  },
+  {
+   "kind": "mcq",
+   "q": "What is the main problem asymmetric cryptography solves for symmetric systems?",
+   "choices": [
+    "Securely distributing the shared key",
+    "Eliminating the need for hashing",
+    "Making encryption faster",
+    "Shrinking ciphertext size"
+   ],
+   "answer": 0,
+   "explain": "Symmetric keys need safe out-of-band exchange; asymmetric keys solve key distribution."
+  },
+  {
+   "kind": "mcq",
+   "q": "A team must verify a 4 GB download wasn't altered. What do they compare?",
+   "choices": [
+    "Digital certificates",
+    "Session keys",
+    "Message digests (hashes)",
+    "Private keys"
+   ],
+   "answer": 2,
+   "explain": "A one-way hash of the file verifies integrity."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which can't be used to recover the original data?",
+   "choices": [
+    "A message digest",
+    "Ciphertext with the right key",
+    "A symmetric session key",
+    "A private key"
+   ],
+   "answer": 0,
+   "explain": "Hashes are one-way; you can't derive the message from the digest."
+  },
+  {
+   "kind": "mcq",
+   "q": "A user sends a signed email and later claims they never sent it, but the signature proves otherwise. Which property applies?",
+   "choices": [
+    "Perfect forward secrecy",
+    "Non-repudiation",
+    "Availability",
+    "Confidentiality"
+   ],
+   "answer": 1,
+   "explain": "Cryptographic proof that prevents denying you sent a message is non-repudiation."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which document binds a person's public key to their identity and carries a CA's signature?",
+   "choices": [
+    "A key-encrypting key",
+    "A service level agreement",
+    "A message digest",
+    "A digital certificate (X.509)"
+   ],
+   "answer": 3,
+   "explain": "X.509 certificates bind identity to a public key, signed by a certificate authority."
+  },
+  {
+   "kind": "mcq",
+   "q": "A master key's passphrase is split between two officers so neither can use it alone. This is:",
+   "choices": [
+    "Key escrow",
+    "Key rotation",
+    "Separation of keys",
+    "Split custody"
+   ],
+   "answer": 3,
+   "explain": "Splitting a key between people so no one has full control is split custody."
+  },
+  {
+   "kind": "mcq",
+   "q": "A key whose only job is to encrypt other keys is a:",
+   "choices": [
+    "Public key",
+    "Key-encrypting key",
+    "Nonce",
+    "Session key"
+   ],
+   "answer": 1,
+   "explain": "Master keys that protect other keys are key-encrypting keys."
+  },
+  {
+   "kind": "mcq",
+   "q": "A secret message is hidden inside the pixels of a holiday photo. This is:",
+   "choices": [
+    "Hashing",
+    "Transposition",
+    "Watermarking",
+    "Steganography"
+   ],
+   "answer": 3,
+   "explain": "Hiding a message within another cover medium is steganography."
+  },
+  {
+   "kind": "mcq",
+   "q": "An attacker records a valid login exchange and sends it again later to get in. Which attack?",
+   "choices": [
+    "Birthday attack",
+    "Man-in-the-middle attack",
+    "Known plaintext attack",
+    "Replay attack"
+   ],
+   "answer": 3,
+   "explain": "Resending captured valid traffic is a replay attack."
+  },
+  {
+   "kind": "mcq",
+   "q": "An attacker tries to find two different inputs that produce the same hash. Which attack?",
+   "choices": [
+    "Frequency analysis",
+    "Chosen ciphertext",
+    "Birthday attack",
+    "Replay attack"
+   ],
+   "answer": 2,
+   "explain": "Searching for hash collisions exploits the birthday paradox."
+  },
+  {
+   "kind": "mcq",
+   "q": "An attacker counts which ciphertext letters appear most often to break a simple cipher. Which technique?",
+   "choices": [
+    "Side-channel attack",
+    "Birthday attack",
+    "Chosen plaintext",
+    "Frequency analysis"
+   ],
+   "answer": 3,
+   "explain": "Comparing letter frequencies breaks monoalphabetic ciphers."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which pair are both asymmetric algorithms?",
+   "choices": [
+    "DES and ElGamal",
+    "AES and RSA",
+    "Blowfish and ECC",
+    "RSA and Elliptic Curve"
+   ],
+   "answer": 3,
+   "explain": "RSA, ElGamal and ECC are asymmetric; AES, DES and Blowfish are symmetric."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which pair are both symmetric algorithms?",
+   "choices": [
+    "RSA and AES",
+    "AES and 3DES",
+    "ElGamal and Serpent",
+    "ECC and DES"
+   ],
+   "answer": 1,
+   "explain": "DES, 3DES, AES, Blowfish, IDEA, RC5 and Serpent are symmetric."
+  },
+  {
+   "kind": "mcq",
+   "q": "In Bell-LaPadula, a Secret-cleared user tries to open a Top Secret file. Which rule stops them?",
+   "choices": [
+    "Simple security property (no read up)",
+    "Star integrity (no write up)",
+    "Star property (no write down)",
+    "Simple integrity (no read down)"
+   ],
+   "answer": 0,
+   "explain": "Bell-LaPadula's simple security property forbids reading above your level."
+  },
+  {
+   "kind": "mcq",
+   "q": "In Bell-LaPadula, a Top Secret user tries to paste data into an Unclassified document. Which rule stops them?",
+   "choices": [
+    "Star property (no write down)",
+    "Clark-Wilson TP",
+    "Star integrity (no write up)",
+    "Simple security property (no read up)"
+   ],
+   "answer": 0,
+   "explain": "The * property blocks writing down, which would leak secrets."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which model protects integrity by forbidding reading less trustworthy data and writing to more trustworthy data?",
+   "choices": [
+    "Clark-Wilson",
+    "Biba",
+    "Non-interference",
+    "Bell-LaPadula"
+   ],
+   "answer": 1,
+   "explain": "Biba is integrity-focused: no read down, no write up, the reverse of Bell-LaPadula."
+  },
+  {
+   "kind": "mcq",
+   "q": "A bank only lets tellers change account balances through approved programs that check every transaction. Which model?",
+   "choices": [
+    "Biba",
+    "Bell-LaPadula",
+    "Clark-Wilson",
+    "Information flow"
+   ],
+   "answer": 2,
+   "explain": "Clark-Wilson enforces integrity through well-formed transactions (TPs) on controlled data (CDIs)."
+  },
+  {
+   "kind": "mcq",
+   "q": "In Clark-Wilson, which component checks that constrained data items are still in a valid state?",
+   "choices": [
+    "Unconstrained data item",
+    "Integrity verification procedure",
+    "Transformation procedure",
+    "Reference monitor"
+   ],
+   "answer": 1,
+   "explain": "IVPs verify that CDIs remain valid."
+  },
+  {
+   "kind": "mcq",
+   "q": "A file's owner decides which coworkers can open it. Which access control model?",
+   "choices": [
+    "Role-based access control",
+    "Discretionary access control",
+    "Rule-based access control",
+    "Mandatory access control"
+   ],
+   "answer": 1,
+   "explain": "In DAC, the owner grants access at their discretion."
+  },
+  {
+   "kind": "mcq",
+   "q": "A military system decides access only by comparing clearances to labels; users can't share files themselves. Which model?",
+   "choices": [
+    "Mandatory access control",
+    "Attribute sharing",
+    "Role-based access control",
+    "Discretionary access control"
+   ],
+   "answer": 0,
+   "explain": "MAC is enforced by central policy based on labels and clearances."
+  },
+  {
+   "kind": "mcq",
+   "q": "New nurses automatically get the \"Nurse\" permissions when HR assigns them that job title. Which model?",
+   "choices": [
+    "Mandatory access control",
+    "Discretionary access control",
+    "Need-to-know",
+    "Role-based access control"
+   ],
+   "answer": 3,
+   "explain": "Permissions attach to roles, and users get them by being assigned the role."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which abstract mechanism mediates every access between subjects and objects and must be tamperproof and always invoked?",
+   "choices": [
+    "Trusted Platform Module",
+    "Reference monitor",
+    "Access control matrix",
+    "Hypervisor"
+   ],
+   "answer": 1,
+   "explain": "The reference monitor enforces access decisions and must be tamperproof, always invoked and verifiable."
+  },
+  {
+   "kind": "mcq",
+   "q": "A product is evaluated and rated EAL4 under which standard?",
+   "choices": [
+    "TCSEC (Orange Book)",
+    "ISO 22301",
+    "Common Criteria (ISO 15408)",
+    "COBIT"
+   ],
+   "answer": 2,
+   "explain": "Evaluation Assurance Levels come from Common Criteria."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which legacy framework evaluated confidentiality only?",
+   "choices": [
+    "Common Criteria",
+    "TCSEC (Orange Book)",
+    "ITSEC",
+    "SSE-CMM"
+   ],
+   "answer": 1,
+   "explain": "The Orange Book focused only on confidentiality; ITSEC added integrity and availability."
+  },
+  {
+   "kind": "mcq",
+   "q": "A hypervisor runs directly on the server hardware with no host operating system. What type is it?",
+   "choices": [
+    "Paravirtual",
+    "Container runtime",
+    "Type 1",
+    "Type 2"
+   ],
+   "answer": 2,
+   "explain": "Type 1 (bare-metal) hypervisors run directly on hardware."
+  },
+  {
+   "kind": "mcq",
+   "q": "VirtualBox runs on top of a Windows laptop's operating system. What type of hypervisor is that?",
+   "choices": [
+    "Type 2",
+    "Bare-metal",
+    "Type 1",
+    "Microkernel"
+   ],
+   "answer": 0,
+   "explain": "Type 2 hypervisors run on top of a host OS."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which chip stores keys in hardware and supports full-disk encryption like BitLocker?",
+   "choices": [
+    "Trusted Platform Module",
+    "Program counter",
+    "Memory interface",
+    "Arithmetic logic unit"
+   ],
+   "answer": 0,
+   "explain": "The TPM is a hardware cryptoprocessor for keys and disk encryption."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which register holds the address of the instruction being processed?",
+   "choices": [
+    "Bus",
+    "Arithmetic logic unit",
+    "Opcode register",
+    "Program counter"
+   ],
+   "answer": 3,
+   "explain": "The program counter tracks where the CPU is in the program."
+  },
+  {
+   "kind": "mcq",
+   "q": "Put the CPU machine cycle in order.",
+   "choices": [
+    "Execute, fetch, decode, write back",
+    "Fetch, execute, decode, write back",
+    "Decode, fetch, execute, write back",
+    "Fetch, decode, execute, write back"
+   ],
+   "answer": 3,
+   "explain": "The CPU fetches the instruction, decodes it into opcode and operands, executes it, then writes back the result."
+  },
+  {
+   "kind": "mcq",
+   "q": "A system moves individual fixed-size chunks of a process's memory to disk rather than the whole process. This is:",
+   "choices": [
+    "Swapping",
+    "Paging",
+    "Caching",
+    "Object reuse"
+   ],
+   "answer": 1,
+   "explain": "Paging moves fixed-size pages; swapping moves the whole memory image."
+  },
+  {
+   "kind": "mcq",
+   "q": "A feature stops code from running in memory regions marked for data, blocking many buffer overflow exploits. This is:",
+   "choices": [
+    "Executable space protection",
+    "Virtual memory",
+    "Protected mode",
+    "Paging"
+   ],
+   "answer": 0,
+   "explain": "Preventing execution from data regions is executable space protection."
+  },
+  {
+   "kind": "mcq",
+   "q": "Customer data must stay in Germany because German law applies to it. Which concept?",
+   "choices": [
+    "Multitenancy",
+    "Data remanence",
+    "Object reuse",
+    "Data sovereignty"
+   ],
+   "answer": 3,
+   "explain": "Data is subject to the laws of the country where it is collected or processed."
+  },
+  {
+   "kind": "mcq",
+   "q": "A RAID array keeps a server running after one disk fails. This shows:",
+   "choices": [
+    "Data remanence",
+    "Failover to a geo-cluster",
+    "Off-site storage",
+    "Fault tolerance"
+   ],
+   "answer": 3,
+   "explain": "Continuing to operate despite a component failure is fault tolerance."
+  },
+  {
+   "kind": "mcq",
+   "q": "In a cluster, both servers handle live traffic at the same time. Which mode?",
+   "choices": [
+    "Active-passive",
+    "Parallel test",
+    "Active-active",
+    "Cold standby"
+   ],
+   "answer": 2,
+   "explain": "All nodes processing workloads concurrently is active-active."
+  },
+  {
+   "kind": "mcq",
+   "q": "The primary server fails and a standby automatically takes over its work. What is this event called?",
+   "choices": [
+    "Restoration",
+    "Fail open",
+    "Failover",
+    "Cutover"
+   ],
+   "answer": 2,
+   "explain": "Automatic transition to a standby server is failover."
+  },
+  {
+   "kind": "mcq",
+   "q": "Backup tapes are stored 200 miles away so a local flood can't destroy both the servers and the backups. This is:",
+   "choices": [
+    "Shredding",
+    "Off-site storage",
+    "Data replication",
+    "Geo-clustering"
+   ],
+   "answer": 1,
+   "explain": "Keeping media at a geographically separate facility is off-site storage."
+  },
+  {
+   "kind": "mcq",
+   "q": "Old magnetic hard drives are erased by exposing them to a powerful magnetic field. This is:",
+   "choices": [
+    "Degaussing",
+    "Wiping",
+    "Shredding",
+    "Overwriting"
+   ],
+   "answer": 0,
+   "explain": "Degaussing erases magnetic media with a strong magnetic field."
+  },
+  {
+   "kind": "mcq",
+   "q": "A team tests each quarter that last month's backup can actually be restored. This is:",
+   "choices": [
+    "Configuration management",
+    "Data classification",
+    "Records retention",
+    "Data restoration testing"
+   ],
+   "answer": 3,
+   "explain": "Periodically verifying backups restore successfully is restoration testing."
+  },
+  {
+   "kind": "mcq",
+   "q": "Server and router settings are tracked in a CMDB and controlled with automated tools. Which process?",
+   "choices": [
+    "Patch management",
+    "Configuration management",
+    "Incident response",
+    "Change management"
+   ],
+   "answer": 1,
+   "explain": "Controlling and recording component configurations is configuration management."
+  },
+  {
+   "kind": "mcq",
+   "q": "Malware is found on one server, and the team pulls its network cable so it can't spread. Which phase?",
+   "choices": [
+    "Triage",
+    "Debriefing",
+    "Containment",
+    "Recovery"
+   ],
+   "answer": 2,
+   "explain": "Stopping the spread and further damage is containment."
+  },
+  {
+   "kind": "mcq",
+   "q": "After an incident, the team meets to discuss what went well and what to improve. Which phase?",
+   "choices": [
+    "Containment",
+    "Declaration",
+    "Debriefing",
+    "Triage"
+   ],
+   "answer": 2,
+   "explain": "Post-incident reflection and improvement is the debrief (lessons learned)."
+  },
+  {
+   "kind": "mcq",
+   "q": "Experts are assigned to find the root cause and scope of an incident and plan containment. Which phase?",
+   "choices": [
+    "Debriefing",
+    "Incident declaration",
+    "Recovery",
+    "Triage, investigation and analysis"
+   ],
+   "answer": 3,
+   "explain": "Triage and analysis determine root cause, scope and the containment plan."
+  },
+  {
+   "kind": "mcq",
+   "q": "Every person who handled a seized hard drive signs a log with dates and times. What does this preserve?",
+   "choices": [
+    "Data sovereignty",
+    "Non-repudiation",
+    "Chain of custody",
+    "Separation of duties"
+   ],
+   "answer": 2,
+   "explain": "Documenting evidence handling preserves its integrity for court."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which should a formal forensic report avoid?",
+   "choices": [
+    "The reason for the investigation",
+    "Speculation about motives",
+    "The chain of evidence",
+    "Factual findings"
+   ],
+   "answer": 1,
+   "explain": "Forensic reports state facts and evidence only, with no speculation."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which organization was formed in 1988 after the Morris Worm?",
+   "choices": [
+    "FIRST",
+    "ISC2",
+    "NIST",
+    "CERT/CC"
+   ],
+   "answer": 3,
+   "explain": "The CERT Coordination Center was founded after the Morris Worm."
+  },
+  {
+   "kind": "mcq",
+   "q": "An employee's laptop is used to run phishing campaigns against others. How is the computer involved?",
+   "choices": [
+    "As support only",
+    "As the target",
+    "As evidence of trespass",
+    "As the instrument"
+   ],
+   "answer": 3,
+   "explain": "When the computer is the tool used to commit the crime, it's the instrument."
+  },
+  {
+   "kind": "mcq",
+   "q": "Attackers break into a hospital's database to steal records. How is the computer involved?",
+   "choices": [
+    "As the instrument",
+    "As support",
+    "As a covert channel",
+    "As the target"
+   ],
+   "answer": 3,
+   "explain": "When the hardware or data is the object of the attack, the computer is the target."
+  },
+  {
+   "kind": "mcq",
+   "q": "A company wants to protect a new data-processing method it invented. Which protection fits?",
+   "choices": [
+    "Patent",
+    "Copyright",
+    "Trade dress",
+    "Trademark"
+   ],
+   "answer": 0,
+   "explain": "Patents protect designs of machinery, processes and software."
+  },
+  {
+   "kind": "mcq",
+   "q": "A company's logo and slogan identify its products. Which protection fits?",
+   "choices": [
+    "Trademark",
+    "Copyright",
+    "Trade secret",
+    "Patent"
+   ],
+   "answer": 0,
+   "explain": "Trademarks protect names, slogans and logos."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which U.S. law protects health information privacy?",
+   "choices": [
+    "HIPAA",
+    "COPPA",
+    "SOX",
+    "GLBA"
+   ],
+   "answer": 0,
+   "explain": "HIPAA (with HITECH) protects health information."
+  },
+  {
+   "kind": "mcq",
+   "q": "A bank must protect customers' financial data under which U.S. law?",
+   "choices": [
+    "FISMA",
+    "CAN-SPAM",
+    "HIPAA",
+    "GLBA"
+   ],
+   "answer": 3,
+   "explain": "The Gramm-Leach-Bliley Act covers financial privacy."
+  },
+  {
+   "kind": "mcq",
+   "q": "A website for kids under 13 collects names and emails. Which U.S. law applies?",
+   "choices": [
+    "CFAA",
+    "GLBA",
+    "ECPA",
+    "COPPA"
+   ],
+   "answer": 3,
+   "explain": "COPPA protects children's online privacy."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which is the foundational U.S. computer crime law?",
+   "choices": [
+    "SOX",
+    "DMCA",
+    "CFAA",
+    "PIPEDA"
+   ],
+   "answer": 2,
+   "explain": "The Computer Fraud and Abuse Act is the foundational U.S. computer crime law."
+  },
+  {
+   "kind": "mcq",
+   "q": "A dispute between two companies over a broken contract falls under which kind of law?",
+   "choices": [
+    "Regulatory law",
+    "Criminal law",
+    "Administrative law",
+    "Civil law"
+   ],
+   "answer": 3,
+   "explain": "Grievances between two parties are settled under civil law."
+  },
+  {
+   "kind": "mcq",
+   "q": "A secure entrance has two interlocking doors, and only one can open at a time. What is it?",
+   "choices": [
+    "A mantrap",
+    "A crash gate",
+    "A bollard",
+    "A turnstile"
+   ],
+   "answer": 0,
+   "explain": "Double interlocking doors are a mantrap."
+  },
+  {
+   "kind": "mcq",
+   "q": "Sturdy posts are installed in front of a lobby to stop a car being driven through the glass. What are they?",
+   "choices": [
+    "Crash gates",
+    "Bollards",
+    "Earthquake braces",
+    "Mantraps"
+   ],
+   "answer": 1,
+   "explain": "Bollards stop vehicle ramming attacks."
+  },
+  {
+   "kind": "mcq",
+   "q": "A fence is meant to stop determined intruders. Which height fits?",
+   "choices": [
+    "6-7 feet",
+    "8 feet with razor wire",
+    "5 feet with no topping",
+    "3-4 feet"
+   ],
+   "answer": 1,
+   "explain": "3-4 ft deters casual trespassers, 6-7 ft prevents easy climbing, and 8 ft with razor wire deters determined ones."
+  },
+  {
+   "kind": "mcq",
+   "q": "The data center's humidity drops to 15%. Why is that a problem?",
+   "choices": [
+    "Static electricity can damage equipment",
+    "Fire suppression will trigger",
+    "The UPS will switch on",
+    "Water will condense on servers"
+   ],
+   "answer": 0,
+   "explain": "The target is 30-50%; low humidity raises static risk, high humidity raises condensation and corrosion."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which fire suppression is best for a server room?",
+   "choices": [
+    "Water sprinklers",
+    "Dry powder",
+    "Foam",
+    "Inert gas"
+   ],
+   "answer": 3,
+   "explain": "Inert gas puts out fires without damaging electronics."
+  },
+  {
+   "kind": "mcq",
+   "q": "Power drops to zero for a split second, then returns. What is this called?",
+   "choices": [
+    "Sag",
+    "Blackout",
+    "Brownout",
+    "Dropout"
+   ],
+   "answer": 3,
+   "explain": "A momentary, instantaneous power loss is a dropout."
+  },
+  {
+   "kind": "mcq",
+   "q": "Voltage stays low for a long period, dimming the lights. What is this called?",
+   "choices": [
+    "Sag",
+    "Blackout",
+    "Brownout",
+    "Surge"
+   ],
+   "answer": 2,
+   "explain": "A prolonged drop in voltage is a brownout; a short drop is a sag."
+  },
+  {
+   "kind": "mcq",
+   "q": "A short drop in voltage lasting a moment is called a:",
+   "choices": [
+    "Inrush",
+    "Brownout",
+    "Surge",
+    "Sag"
+   ],
+   "answer": 3,
+   "explain": "Short-duration low voltage is a sag."
+  },
+  {
+   "kind": "mcq",
+   "q": "Voltage stays above normal for an extended time. What is this?",
+   "choices": [
+    "Transient",
+    "Surge",
+    "Noise",
+    "Inrush"
+   ],
+   "answer": 1,
+   "explain": "A prolonged increase in voltage is a surge."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which gives instant battery power during an outage but only for a short time?",
+   "choices": [
+    "N+1 cooling",
+    "Generator",
+    "UPS",
+    "Line conditioner"
+   ],
+   "answer": 2,
+   "explain": "A UPS bridges the gap; a generator provides long-term backup."
+  },
+  {
+   "kind": "mcq",
+   "q": "A data center has 4 cooling units but needs only 3 to run. This design is called:",
+   "choices": [
+    "Active-active clustering",
+    "Geo-clustering",
+    "N+1 redundancy",
+    "Fail open"
+   ],
+   "answer": 2,
+   "explain": "Keeping at least one extra unit beyond the baseline is N+1."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which device connects stations like a hub but does not broadcast every frame to every port?",
+   "choices": [
+    "Router",
+    "Repeater",
+    "Switch",
+    "Gateway"
+   ],
+   "answer": 2,
+   "explain": "Switches forward frames only where they need to go; hubs broadcast."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which device connects different networks to each other?",
+   "choices": [
+    "Router",
+    "Repeater",
+    "Switch",
+    "Hub"
+   ],
+   "answer": 0,
+   "explain": "Routers connect networks."
+  },
+  {
+   "kind": "mcq",
+   "q": "How many bytes is a MAC address, and what do the first three identify?",
+   "choices": [
+    "6 bytes; the subnet",
+    "8 bytes; the device model",
+    "6 bytes; the manufacturer",
+    "4 bytes; the network"
+   ],
+   "answer": 2,
+   "explain": "MAC addresses are 6 bytes, with the first 3 assigned to the manufacturer."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which technology uses pairing to exchange a secret key between devices?",
+   "choices": [
+    "Wi-Fi",
+    "Bluetooth",
+    "NFC",
+    "IrDA"
+   ],
+   "answer": 1,
+   "explain": "Bluetooth pairing exchanges a secret key for authentication and encryption."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which wireless standard needs line of sight, uses infrared, and was replaced by Bluetooth?",
+   "choices": [
+    "Wi-Fi",
+    "Wireless USB",
+    "NFC",
+    "IrDA"
+   ],
+   "answer": 3,
+   "explain": "IrDA used infrared and needed line of sight."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which protocol is used in storage area networks?",
+   "choices": [
+    "RS-232",
+    "Token Ring",
+    "FDDI",
+    "Fibre Channel"
+   ],
+   "answer": 3,
+   "explain": "Fibre Channel is the gigabit protocol for SANs."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which is the first of the four ISC2 Code of Ethics canons?",
+   "choices": [
+    "Act honorably, honestly, justly, responsibly and legally",
+    "Advance and protect the profession",
+    "Protect society, the commonwealth and the infrastructure",
+    "Provide diligent and competent service to principals"
+   ],
+   "answer": 2,
+   "explain": "Canon order: protect society; act honorably; serve principals; advance the profession."
+  },
+  {
+   "kind": "mcq",
+   "q": "A security professional's client asks them to hide a breach that endangers the public. Which canon comes first?",
+   "choices": [
+    "Advance and protect the profession",
+    "Follow the client's written contract",
+    "Provide diligent and competent service to principals",
+    "Protect society, the commonwealth and the infrastructure"
+   ],
+   "answer": 3,
+   "explain": "The canons are in priority order, and protecting society outranks serving a principal."
+  },
+  {
+   "kind": "mcq",
+   "q": "In the PDCA controls life cycle, which step audits and verifies that controls work?",
+   "choices": [
+    "Do",
+    "Check",
+    "Act",
+    "Plan"
+   ],
+   "answer": 1,
+   "explain": "Plan establishes, Do implements and operates, Check audits and verifies, Act improves."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which instruction architecture uses a small set of simple, fast instructions?",
+   "choices": [
+    "EPIC",
+    "CISC",
+    "RISC",
+    "SMP"
+   ],
+   "answer": 2,
+   "explain": "Reduced Instruction Set Computer; CISC uses many complex instructions, EPIC uses explicit parallelism."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which instruction architecture relies on the compiler to mark instructions that can run in parallel?",
+   "choices": [
+    "RISC",
+    "EPIC",
+    "Asymmetric multiprocessing",
+    "CISC"
+   ],
+   "answer": 1,
+   "explain": "Explicitly Parallel Instruction Computing."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which is not one of the listed incident response test types?",
+   "choices": [
+    "Procedure review",
+    "Incident simulation",
+    "Incident walkthrough",
+    "Cutover test"
+   ],
+   "answer": 3,
+   "explain": "IR tests are procedure review, formal training, walkthrough and simulation; cutover tests are for disaster recovery."
+  },
+  {
+   "kind": "mcq",
+   "q": "A server's power supply draws a big burst of current the moment it switches on. What is this called?",
+   "choices": [
+    "Inrush",
+    "Transient",
+    "Surge",
+    "Noise"
+   ],
+   "answer": 0,
+   "explain": "The initial current spike at power-on is inrush."
+  },
+  {
+   "kind": "mcq",
+   "q": "A band wants to protect its recorded album from being copied. Which protection applies?",
+   "choices": [
+    "Trademark",
+    "Copyright",
+    "Service mark",
+    "Patent"
+   ],
+   "answer": 1,
+   "explain": "Copyright covers literary works, movies, music, recordings and dances."
+  },
+  {
+   "kind": "mcq",
+   "q": "An employee steals a competitor's proprietary formulas for a foreign rival. Which U.S. law most directly applies?",
+   "choices": [
+    "GLBA",
+    "COPPA",
+    "CAN-SPAM Act",
+    "Economic Espionage Act"
+   ],
+   "answer": 3,
+   "explain": "The Economic Espionage Act (1996) protects proprietary economic information."
+  },
+  {
+   "kind": "mcq",
+   "q": "A site distributes cracked copies of copyrighted software. Which U.S. law addresses digital copyright?",
+   "choices": [
+    "HIPAA",
+    "DMCA",
+    "FISMA",
+    "ECPA"
+   ],
+   "answer": 1,
+   "explain": "The DMCA (1998) and NET Act address digital copyright and electronic theft."
+  },
+  {
+   "kind": "mcq",
+   "q": "Which group brings incident response teams from around the world together?",
+   "choices": [
+    "IETF",
+    "NIST",
+    "FIRST",
+    "CERT/CC"
+   ],
+   "answer": 2,
+   "explain": "FIRST is the Forum of Incident Response and Security Teams."
+  },
+  {
+   "kind": "mcq",
+   "q": "A cloud provider promises 99.9% uptime in a signed contract. That promise is part of a:",
+   "choices": [
+    "Chain of custody",
+    "Security policy",
+    "Code of conduct",
+    "Service level agreement"
+   ],
+   "answer": 3,
+   "explain": "SLAs formally define expected levels of service."
+  },
+  {
+   "kind": "mcq",
+   "q": "A policy says invoices are kept for at least 7 years and then destroyed. Which control?",
+   "choices": [
+    "Access management",
+    "Off-site storage",
+    "Data classification",
+    "Records retention"
+   ],
+   "answer": 3,
+   "explain": "Retention policies set minimum and maximum keep times for records."
+  },
+  {
+   "kind": "mcq",
+   "q": "A tool tests a web app for flaws like injection and broken session handling. This is:",
+   "choices": [
+    "Network vulnerability scanning",
+    "Configuration management",
+    "Audit log analysis",
+    "Application vulnerability testing"
+   ],
+   "answer": 3,
+   "explain": "Testing the application itself for software flaws is application vulnerability testing."
+  }
+ ]
+}

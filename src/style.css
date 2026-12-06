@@ -580,3 +580,6 @@ body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices 
 .opt.pic { display: grid; justify-items: center; gap: 4px; padding: 8px 4px 6px; height: auto; }
 .opt.pic img { width: 48px; height: 48px; image-rendering: pixelated; }
 .opt.pic small { font-size: 11px; line-height: 1.1; }
+.pack-list { display: grid; gap: 8px; }
+.pack { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
+.pack small { display: block; opacity: .75; font-size: 12px; margin-top: 2px; }

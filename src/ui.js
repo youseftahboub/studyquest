@@ -9,6 +9,7 @@ import {
   listSlots, newSave, saveSlot, deleteSlot, exportSave, canDownload, importSaveInto, loadSlot,
   derivedStats, xpToNext, deckMastery, saveSettings, SLOT_COUNT, WEAPONS, ARMORS, activeItems, areaCaps,
 } from './state.js';
+import { cleanDeck } from './sanitize.js';
 import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, mergeItems } from './decks.js';
 import { aiGenerate, aiMode, testApiKey, testGeminiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
 import { weakSpots, pickWeighted, asSentence, isGuessedDeck, playablePoolSize } from './quiz.js';
@@ -1138,7 +1139,12 @@ export function showAddMaterial(app, back, initialFiles = null) {
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide">
       <h2>＋ Add study material</h2>
-      <div class="tabs"><button data-tab="file" class="on">Files (PowerPoint, PDF…)</button><button data-tab="paste">Quizlet / paste</button><button data-tab="notes" class="ai-on" hidden>Notes → Claude</button></div>
+      <div class="tabs"><button data-tab="file" class="on">Files (PowerPoint, PDF…)</button><button data-tab="paste">Quizlet / paste</button><button data-tab="notes" class="ai-on" hidden>Notes → Claude</button><button data-tab="packs">Ready-made</button></div>
+
+      <div class="tab" data-tab="packs" hidden>
+        <p class="hint">Decks that are already written for you: flashcards plus scenario questions that make you apply what you learned. No AI or files needed.</p>
+        <div class="pack-list">${PACKS.map((pk) => `<div class="pack panel"><div><b>${esc(pk.name)}</b><small>${esc(pk.desc)}</small></div><button data-pack="${pk.id}">Add</button></div>`).join('')}</div>
+      </div>
 
       <div class="tab" data-tab="file">
         <p class="hint ai-on" hidden>Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files, or a ready-made StudyQuest deck (<b>.json</b>). The AI reads the text, speaker notes and pictures (diagrams, charts, screenshots) and writes short exam-style questions.</p>
@@ -1368,8 +1374,24 @@ export function showAddMaterial(app, back, initialFiles = null) {
     });
   });
 
+  node.querySelectorAll('[data-pack]').forEach((btn) => btn.addEventListener('click', async () => {
+    const pk = PACKS.find((p) => p.id === btn.dataset.pack);
+    btn.disabled = true; btn.textContent = 'Loading…';
+    try {
+      const deck = cleanDeck((await pk.load()).default);
+      deck.items.forEach((it) => (it.id = uid('i')));
+      showPreview([{ name: pk.name, source: 'Ready-made deck', items: deck.items }]);
+    } catch (err) { toast('Could not load that deck: ' + err.message); }
+    btn.disabled = false; btn.textContent = 'Add';
+  }));
+
   $('[data-act=back]').addEventListener('click', back);
 }
+
+// Decks that ship with the game (loaded only when picked).
+const PACKS = [
+  { id: 'sec-essentials', name: 'Security Essentials', desc: '372 flashcards + 179 scenario questions: risk, governance, crypto, models, BCP/DR, law, physical, networking', load: () => import('./packs/security-essentials.json') },
+];
 
 // --------------------------------------------------------------- buildings
 
