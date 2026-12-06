@@ -550,7 +550,7 @@ export default class WorldScene extends Phaser.Scene {
       this.time.delayedCall(140, () => cam.flash(120, 255, 255, 255));
       wipe('in').then(() => {
         this.scene.sleep();
-        cam.setZoom(this.baseZoom).setRotation(0);
+        this.resetCamera();
         this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss, rematch: info.rematch, practice: info.practice, duo: info.duo, vault: info.vault });
       });
     });
@@ -586,8 +586,18 @@ export default class WorldScene extends Phaser.Scene {
     this.tweens.add({ targets: this.player, alpha: 0.35, duration: 160, yoyo: true, repeat: 14, onComplete: () => this.player.setAlpha(1) });
   }
 
+  /** Stops the battle-intro lunge (zoom + twist) wherever it got to, and puts the camera back to normal. */
+  resetCamera() {
+    const cam = this.cameras.main;
+    cam.zoomEffect?.reset();
+    cam.rotateToEffect?.reset();
+    cam.flashEffect?.reset();
+    cam.setZoom(this.baseZoom).setRotation(0);
+  }
+
   afterBattle(result = {}) {
     this.busy = false;
+    this.resetCamera(); // also catches a window resize during the battle
     this.player.setVelocity(0);
     this.graceAfterBattle();
     const ref = this.pendingRef;
