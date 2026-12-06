@@ -927,9 +927,9 @@ export const T = {
   // Act II
   BEACH: 42, SHELLS: 43, SEAGRASS: 44, CORAL: 45, SNOW: 46, SNOWDRIFT: 47, SNOWPINE: 48, SNOWROCK: 49, ICE: 50,
   ASH: 51, EMBERS: 52, LAVAROCK: 53, LAVA: 54, OBSIDIAN: 55, STARFLOOR: 56, STARDUST: 57, BOOKSHELF: 58, CRYSTAL: 59,
-  STARWALL: 60, STARCARPET: 61, LAVA2: 62,
+  STARWALL: 60, STARCARPET: 61, LAVA2: 62, PORTAL: 63,
 };
-export const TILE_COUNT = 63;
+export const TILE_COUNT = 64;
 export const BLOCKING = [T.WATER, T.WATER2, T.TREE, T.ROCK, T.CACTUS, T.WALL, T.GATE, T.ROOF, T.HOUSE, T.DOOR, T.PINE, T.PILLAR, T.ROCK_SAND,
   T.BUSH, T.FENCE, T.LAMP, T.WELL, T.CRATE, T.BARREL, T.LOG, T.PALM, T.BANNER, T.TORCH, T.FRUITTREE, T.SIGNPOST,
   T.CORAL, T.SNOWPINE, T.SNOWROCK, T.ICE, T.LAVAROCK, T.LAVA, T.LAVA2, T.OBSIDIAN, T.BOOKSHELF, T.CRYSTAL, T.STARWALL];
@@ -1237,6 +1237,13 @@ function drawTile(id) {
       break;
     case T.STARCARPET:
       p(0, 0, '#2a2470', 16, 16); p(0, 0, '#c9a227', 16, 1); p(0, 15, '#c9a227', 16, 1); p(7, 0, '#3a33a0', 2, 16); p(4, 6, '#fff6b0'); p(11, 11, '#fff6b0');
+      break;
+    case T.PORTAL:
+      // a swirling rune circle set into the floor
+      p(0, 0, '#1b1640', 16, 16);
+      for (let a = 0; a < 24; a++) { const r = 6.4, x = 7.5 + Math.cos((a / 24) * Math.PI * 2) * r, y = 7.5 + Math.sin((a / 24) * Math.PI * 2) * r; p(Math.round(x), Math.round(y), a % 3 ? '#9b7bff' : '#e9e2ff'); }
+      for (let a = 0; a < 14; a++) { const r = 3.6, x = 7.5 + Math.cos((a / 14) * Math.PI * 2 + 0.4) * r, y = 7.5 + Math.sin((a / 14) * Math.PI * 2 + 0.4) * r; p(Math.round(x), Math.round(y), '#5ad1ff'); }
+      p(7, 7, '#ffffff', 2, 2);
       break;
     case T.PILLAR:
       floor();

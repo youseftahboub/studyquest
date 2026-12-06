@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { T, BLOCKING, FLYING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf, TILE_MARGIN, TILE_SPACING, drawBuilding } from '../art.js';
 import { audio } from '../audio.js';
-import { buildWorld, ZONES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H, REGIONS, regionZones, regionGates, regionUnlocked } from '../world.js';
+import { buildWorld, ZONES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H, REGIONS, regionZones, regionGates, regionUnlocked, PORTALS } from '../world.js';
 import { buildStaticTextures, buildPlayerTexture, buildCharTexture, dropPlayerTexture } from '../textures.js';
 import { activeItems, derivedStats } from '../state.js';
 import { needsFixMessage } from '../quiz.js';
@@ -178,6 +178,13 @@ export default class WorldScene extends Phaser.Scene {
       this.time.delayedCall(300, () => this.openPendingFiles());
     }
 
+    // the rune circle linking the two acts: glows when it can take you across
+    {
+      const pt = PORTALS[this.region], open = regionUnlocked(save, 1);
+      const glow = this.add.circle(pt.at[0] * TS + 8, pt.at[1] * TS + 8, 9, open ? 0x9b7bff : 0x555566, open ? 0.45 : 0.2).setDepth(2);
+      if (open) this.tweens.add({ targets: glow, scale: 1.5, alpha: 0.1, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.portalAt = this.game.loop.time + 1500; // don't bounce straight back after arriving
+    }
     // each building gets its own outside (drawn over the plain roof/wall tiles that handle collisions)
     for (const b of BUILDINGS) {
       const key = `bld-${b.id}`;
@@ -206,6 +213,22 @@ export default class WorldScene extends Phaser.Scene {
 
   tileAt(x, y) {
     return [Math.floor(x / TS), Math.floor(y / TS)];
+  }
+
+  /** Through the rune circle to the other act, arriving beside its twin. */
+  async travel(region) {
+    this.busy = true;
+    this.player.setVelocity(0);
+    releaseDpad(this.app);
+    audio.sfxPlay('levelup');
+    const save = this.app.save, dest = PORTALS[region].arrive;
+    save.region = region;
+    save.pos = { x: dest[0] * TS + 8, y: dest[1] * TS + 8 };
+    this.app.persist();
+    this.cameras.main.flash(250, 200, 180, 255);
+    await wipe('in');
+    this.scene.restart();
+    wipe('out');
   }
 
   persistPos() {
@@ -716,6 +739,12 @@ export default class WorldScene extends Phaser.Scene {
 
     // enemies wander, and chase when close
     const [ptx, pty] = this.tileAt(this.player.x, this.player.y);
+    const portal = PORTALS[this.region];
+    if (!this.busy && ptx === portal.at[0] && pty === portal.at[1] && time > (this.portalAt || 0)) {
+      this.portalAt = time + 2500;
+      if (regionUnlocked(this.app.save, 1)) this.travel(1 - this.region);
+      else toast('The rune circle is dark. Defeat the Lich King to awaken it.');
+    }
     const pz = zoneAt(ptx, pty, this.region);
     const safe = inTown(ptx, pty);
     this.enemies.children.iterate((e) => {

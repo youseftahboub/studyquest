@@ -32,6 +32,12 @@ export const REGION_GATES = [
   [{ id: 'frost', level: 25, to: 'Frostpeak' }, { id: 'ember', level: 30, to: 'Ember Caldera' }, { id: 'astral', level: 35, to: 'Astral Archive' }],
 ].map((list) => list.map((g, i) => ({ ...g, tiles: GATE_TILES[i] })));
 export const GATES = REGION_GATES[0];
+
+/** Rune circles linking the acts: one behind the Lich King, one on the Coral Coast. Each sends you to the other. */
+export const PORTALS = [
+  { region: 0, at: [47, 45], arrive: [46, 45] },
+  { region: 1, at: [18, 44], arrive: [17, 44] },
+];
 export const regionGates = (r = 0) => REGION_GATES[r];
 
 export const TOWN = { x0: 3, y0: 26, x1: 24, y1: 35 };
@@ -171,7 +177,9 @@ export function buildWorld(region = 0) {
 
   // Scatter obstacles
   const nearKey = (x, y, pts, r) => pts.some(([px, py]) => Math.abs(px - x) <= r && Math.abs(py - y) <= r);
-  const keep = [SPAWN, ...regionZones(region).map((z) => z.bossPos), ...GATES.flatMap((g) => g.tiles), ...NPCS.map((n) => [n.x, n.y])];
+  fix(PORTALS[region].at[0], PORTALS[region].at[1], T.PORTAL);
+  fix(PORTALS[region].arrive[0], PORTALS[region].arrive[1], BASE[region * 4 + (region ? 0 : 3)]);
+  const keep = [SPAWN, PORTALS[region].at, ...regionZones(region).map((z) => z.bossPos), ...GATES.flatMap((g) => g.tiles), ...NPCS.map((n) => [n.x, n.y])];
   for (let y = 1; y < H - 1; y++)
     for (let x = 1; x < W - 1; x++) {
       if (isFixed.has(y * W + x) || map[y][x] === T.PATH || map[y][x] === T.CARPET || map[y][x] === T.STARCARPET || inTown(x, y)) continue;
