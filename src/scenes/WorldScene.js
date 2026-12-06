@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { T, BLOCKING, FLYING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf, TILE_MARGIN, TILE_SPACING, drawBuilding } from '../art.js';
 import { audio } from '../audio.js';
+import { vaultFloor } from '../vault.js';
 import { buildWorld, ZONES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H, REGIONS, regionZones, regionGates, regionUnlocked, PORTALS } from '../world.js';
 import { buildStaticTextures, buildPlayerTexture, buildCharTexture, dropPlayerTexture } from '../textures.js';
 import { activeItems, derivedStats } from '../state.js';
@@ -402,6 +403,7 @@ export default class WorldScene extends Phaser.Scene {
       add: () => showAddMaterial(this.app, again),
       library: () => showLibrary(this.app, again),
       practice: () => leave(() => this.time.delayedCall(250, () => this.startPractice())),
+      vault: () => leave(() => this.time.delayedCall(250, () => this.startVault())),
     };
     this.cameras.main.fadeOut(200, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => {
@@ -409,6 +411,11 @@ export default class WorldScene extends Phaser.Scene {
       this.cameras.main.resetFX();
       again();
     });
+  }
+
+  startVault() {
+    if (!activeItems(this.app.save).length) return toast('Check a deck in the library first!');
+    this.startBattle({ ...vaultFloor(this.app.save, 1, 0), ref: null });
   }
 
   startPractice() {
@@ -544,7 +551,7 @@ export default class WorldScene extends Phaser.Scene {
       wipe('in').then(() => {
         this.scene.sleep();
         cam.setZoom(this.baseZoom).setRotation(0);
-        this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss, rematch: info.rematch, practice: info.practice, duo: info.duo });
+        this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss, rematch: info.rematch, practice: info.practice, duo: info.duo, vault: info.vault });
       });
     });
   }

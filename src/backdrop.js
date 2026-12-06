@@ -247,7 +247,41 @@ function astral(g, rng) {
   for (let i = 0; i < 90; i++) g.rect(X0 + rng() * SW, 90 + rng() * 170, 2, 2, ['#fff6b0', '#2a2560', '#c9b8ff'][i % 3]);
 }
 
-const PAINTERS = [meadow, forest, desert, castle, coast, frost, ember, astral];
+
+/** The Vault: a torch-lit crypt under the town, with a glowing rune seal and treasure in the dark. */
+function vault(g, rng) {
+  g.bands(-300, 88, ['#07060d', '#0b0914', '#100d1c', '#151124', '#1a152c', '#201a34']);
+  // rough stone back wall
+  for (let y = -300; y < 88; y += 16) for (let x = X0 + ((y / 16) % 2) * 14; x < X0 + SW; x += 28) {
+    const c = rng() < 0.5 ? '#1d1830' : '#231d38';
+    g.rect(x, y, 26, 14, c); g.rect(x, y, 26, 2, '#2c2545');
+  }
+  // the rune seal on the far wall
+  g.disc(200, 20, 46, '#2a1f4d'); g.disc(200, 20, 40, '#1a1430'); g.disc(200, 20, 34, '#3d2c7a'); g.disc(200, 20, 30, '#150f28');
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.rect(200 + Math.cos(a) * 32 - 2, 20 + Math.sin(a) * 32 - 2, 4, 4, '#b48cff'); }
+  g.tri(200, -2, 34, 18, '#7d5cff'); g.tri(200, 4, 30, 11, '#150f28'); g.rect(196, 14, 8, 8, '#d9c8ff');
+  // pillars with chains and torches
+  for (const x of [-180, 20, 360, 560]) {
+    g.rect(x, -120, 34, 210, '#2a2340'); g.rect(x + 4, -120, 4, 210, '#3a3156'); g.rect(x - 4, 80, 42, 10, '#352d4d');
+    for (let y = -110; y < 80; y += 22) g.rect(x, y, 34, 2, '#1d1830');
+    g.rect(x + 13, 10, 8, 14, '#5d4037'); g.disc(x + 17, 2, 7, '#ff9f43'); g.disc(x + 17, 0, 4, '#ffe08a');
+  }
+  for (const x of [80, 300]) for (let y = -60; y < 40; y += 6) g.rect(x + (y % 12 ? 0 : 2), y, 4, 4, '#4a4458');
+  // gold piles glinting in the dark
+  for (const [cx, w] of [[-60, 40], [470, 52]]) { g.tri(cx, 62, 88, w / 2, '#b8860b'); g.tri(cx, 70, 88, w / 2 - 6, '#f1c40f'); for (let i = 0; i < 5; i++) g.rect(cx - w / 3 + rng() * w * 0.6, 68 + rng() * 16, 2, 2, '#fff6c4'); }
+  // flagstone floor
+  g.bands(88, 260, ['#2e2840', '#2a243b', '#262036', '#221c31', '#1e192c', '#1a1627']);
+  for (let y = 92; y < 260; y += 16) {
+    g.rect(X0, y, SW, 2, '#15111f');
+    for (let x = X0 + ((y / 16) % 2) * 22; x < X0 + SW; x += 44) g.rect(x, y, 2, 16, '#15111f');
+  }
+  g.rect(X0, 88, SW, 4, '#3d3554');
+  // stalactites
+  for (let i = 0; i < 30; i++) { const x = X0 + rng() * SW; g.tri(x, -300, -200 + rng() * 120, 6 + rng() * 6, '#0f0c18'); }
+}
+
+const PAINTERS = [meadow, forest, desert, castle, coast, frost, ember, astral, vault];
+export const VAULT_BACKDROP = 8;
 
 export function drawBackdrop(zone) {
   const c = document.createElement('canvas');
@@ -331,6 +365,17 @@ export function addAmbience(scene, zone) {
     for (let i = 0; i < 40; i++) {
       const f = scene.add.rectangle(rnd(-200, 600), rnd(-200, 200), 2, 2, 0xffffff, 0.9).setDepth(-2);
       scene.tweens.add({ targets: f, y: f.y + 260, x: f.x + rnd(-30, 30), duration: rnd(5000, 9000), repeat: -1, delay: rnd(0, 4000), onRepeat: () => (f.y = -200) });
+    }
+  }
+  if (zone === 8) {
+    // motes drifting up from the rune seal, and flickering torchlight
+    for (let i = 0; i < 26; i++) {
+      const f = scene.add.rectangle(rnd(-100, 500), rnd(40, 200), 2, 2, i % 3 ? 0xb48cff : 0xffd27a).setDepth(-2);
+      scene.tweens.add({ targets: f, y: f.y - rnd(60, 160), alpha: 0, duration: rnd(3000, 5500), repeat: -1, delay: rnd(0, 3000) });
+    }
+    for (const x of [-163, 37, 377, 577]) {
+      const glow = scene.add.circle(x, 2, 22, 0xff9f43, 0.18).setDepth(-4);
+      scene.tweens.add({ targets: glow, scale: 1.25, alpha: 0.08, duration: rnd(180, 320), yoyo: true, repeat: -1 });
     }
   }
   if (zone === 6) {

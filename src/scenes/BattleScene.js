@@ -2,9 +2,10 @@ import Phaser from 'phaser';
 import { FLYING, ENEMY_TYPES, BOSS_TYPES, enemyKind, drawPortrait, moodFor, WEAPON_KINDS, weaponColors, HERO_W, HERO_H } from '../art.js';
 import { audio } from '../audio.js';
 import { ZONES } from '../world.js';
-import { drawBackdrop, addAmbience, BACKDROP } from '../backdrop.js';
+import { drawBackdrop, addAmbience, BACKDROP, VAULT_BACKDROP } from '../backdrop.js';
 import { derivedStats, gainXp, STAT_POINTS_PER_LEVEL, areaCaps } from '../state.js';
 import { makeQuestion, recordAnswer, checkTyped, needsFixMessage } from '../quiz.js';
+import { vaultScale, vaultFloor, VAULT_FLOORS } from '../vault.js';
 import { known, learnedBetween, MAX_FOCUS } from '../abilities.js';
 import { ENEMY_DROPS, BOSS_DROPS, MATERIALS, TRINKETS, addMaterial, hasBuff } from '../items.js';
 import { updateHud, toast, wipe } from '../ui.js';
@@ -96,6 +97,7 @@ export default class BattleScene extends Phaser.Scene {
     this.info = data;
     this.zone = ZONES[data.zone];
     this.practice = !!data.practice;
+    this.vault = data.vault || null;
     // Sometimes two monsters team up (never for guardians or practice). Each is a bit weaker, and both attack.
     const duo = !data.boss && !data.practice && (data.duo ?? Math.random() < DUO_CHANCE[data.zone]);
     // Guardians bring two minions from their area.
@@ -110,12 +112,17 @@ export default class BattleScene extends Phaser.Scene {
       const name = data.practice ? 'Training Slime' : isBoss ? BOSS_TYPES[type].name : ENEMY_TYPES[type].name;
       return { i, type, stats, name, isBoss, idleTweens: [], idleTimers: [], idleOn: false };
     });
+    if (this.vault) {
+      const k = vaultScale(this.vault.floor);
+      for (const f of this.foes) { f.stats.maxHp = f.stats.hp = Math.round(f.stats.maxHp * k.hp); f.stats.atk = Math.round(f.stats.atk * k.atk); f.stats.gold = Math.round(f.stats.gold * k.gold); }
+    }
     // a guardian's minions are half as tough and half as strong as the guardian itself
     if (data.boss) for (const m of this.foes.slice(1)) {
       const g = this.foes[0].stats;
       m.stats.maxHp = m.stats.hp = Math.round(g.maxHp * 0.5);
       m.stats.atk = Math.max(1, Math.round(g.atk * 0.5));
       m.stats.def = g.def;
+      if (this.vault) m.stats.gold = Math.round(m.stats.gold * vaultScale(this.vault.floor).gold);
     }
     const seenNames = {};
     for (const f of this.foes) if (this.foes.filter((g) => g.name === f.name).length > 1) { seenNames[f.name] = (seenNames[f.name] || 0) + 1; f.name += ' ' + 'ABC'[seenNames[f.name] - 1]; }
@@ -156,12 +163,12 @@ export default class BattleScene extends Phaser.Scene {
 
   drawStage() {
     // The landscape of the region you're fighting in
-    const zid = this.info.zone;
+    const zid = this.vault ? VAULT_BACKDROP : this.info.zone;
     const bgKey = `backdrop-${zid}`;
     if (!this.textures.exists(bgKey)) this.textures.addCanvas(bgKey, drawBackdrop(zid));
     this.add.image(BACKDROP.x, BACKDROP.y, bgKey).setOrigin(0).setScale(2).setDepth(-10);
     addAmbience(this, zid);
-    const pad = [[0x7fd06a, 0x4e9a3c], [0x3f8a4a, 0x24552c], [0xf3d08c, 0xc99a55], [0x6b6b7b, 0x3d3d4a], [0xf6e7b8, 0xc9b27a], [0xf2f8ff, 0xa9c6e3], [0x5a4646, 0x2e2222], [0x3a3380, 0x1f1a50]][zid];
+    const pad = [[0x7fd06a, 0x4e9a3c], [0x3f8a4a, 0x24552c], [0xf3d08c, 0xc99a55], [0x6b6b7b, 0x3d3d4a], [0xf6e7b8, 0xc9b27a], [0xf2f8ff, 0xa9c6e3], [0x5a4646, 0x2e2222], [0x3a3380, 0x1f1a50], [0x4a4266, 0x2a2440]][zid];
     const platform = (cx, cy, w, h) => {
       const g = this.add.graphics();
       g.fillStyle(0x000000, 0.22).fillEllipse(cx, cy + 5, w - 6, h - 4);
@@ -758,6 +765,7 @@ export default class BattleScene extends Phaser.Scene {
     this.lastQ = q;
     const st = derivedStats(this.save);
     let total = (q.mode === 'type' ? 30 : 20) + 1.5 * st.wis + (this.info.boss ? -3 : 0) + (hasBuff(this.save, 'amulet') ? 3 : 0) + (hasBuff(this.save, 'starcharm') ? 4 : 0);
+    if (this.vault) total *= 0.75; // the Vault rushes you
     const useTimer = this.app.settings.timer && !this.practice;
     return new Promise((resolve) => {
       const start = performance.now();
@@ -846,7 +854,8 @@ export default class BattleScene extends Phaser.Scene {
   // ------------------------------------------------------------- flow
 
   async run() {
-    const intro = this.practice
+    const floorTag = this.vault ? `<b>Vault floor ${this.vault.floor}/${VAULT_FLOORS}</b> · bag 🪙 ${this.vault.bag}<br>` : '';
+    const intro0 = this.practice
       ? `A <b>Training Slime</b> wobbles forward. This is practice: you can't lose anything here.`
       : this.info.boss
       ? `<b>${esc(this.foes[0].name)}</b> rises with two minions! Every miss lets all of them attack. Tap a monster to aim at it.`
@@ -855,11 +864,12 @@ export default class BattleScene extends Phaser.Scene {
       : this.info.boss
       ? `<b>${esc(this.enemyName)}</b> rises! Every answer counts — its questions hit hard.`
       : `A wild <b>${esc(this.enemyName)}</b> appears! It attacks with questions.`;
+    const intro = floorTag + intro0;
     await this.entrance();
     await this.say(intro);
 
     while (!this.ended) {
-      const q = makeQuestion(this.save, this.recent);
+      const q = makeQuestion(this.save, this.recent, { boost: this.vault ? 1 : 0 });
       if (!q) {
         await this.say(needsFixMessage(this.save) || 'You have no study material checked! Fleeing to add some…');
         return this.end('fled');
@@ -925,8 +935,10 @@ export default class BattleScene extends Phaser.Scene {
         html: `${a.icon} ${esc(a.name)}${a.cost ? ` <small>${a.cost}◆</small>` : ''}`,
         disabled: this.focus < a.cost,
       })),
-      { id: 'potion', html: `🧪 Potion ×${this.save.potions}`, disabled: this.save.potions <= 0 },
-      { id: 'run', html: 'Run', cls: 'ghost' },
+      ...(this.vault ? [] : [
+        { id: 'potion', html: `🧪 Potion ×${this.save.potions}`, disabled: this.save.potions <= 0 },
+        { id: 'run', html: 'Run', cls: 'ghost' },
+      ]),
     ];
     const choice = await new Promise((resolve) => {
       const btns = this.setPanel('Your turn', `<p>${header}</p>`, opts);
@@ -1063,9 +1075,9 @@ export default class BattleScene extends Phaser.Scene {
     const xp = this.foes.reduce((a, f) => a + f.stats.xp, 0), gold = this.foes.reduce((a, f) => a + f.stats.gold, 0);
     const { gained, levels, capNews } = gainXp(this.save, xp);
     if (capNews) this.capToast();
-    this.save.gold += gold;
+    if (this.vault) this.vault.bag += gold; else this.save.gold += gold;
     if (!this.practice) this.save.totals.battlesWon++;
-    if (this.info.boss) {
+    if (this.info.boss && !this.vault) {
       if (!this.save.bossesDefeated.includes(this.info.type)) this.save.bossesDefeated.push(this.info.type);
       (this.save.bossBeatenAt ||= {})[this.info.type] = Date.now(); // starts the rematch timer
     }
@@ -1075,6 +1087,12 @@ export default class BattleScene extends Phaser.Scene {
     let msg = `${this.info.boss ? `<b>${esc(this.foes[0].name)}</b> and its minions were` : this.duo ? `<b>${esc(this.foes[0].name)}</b> and <b>${esc(this.foes[1].name)}</b> were` : `<b>${esc(this.enemyName)}</b> was`} defeated!<br>+${gained} XP${gold ? ` · +${gold} gold` : ''}`;
     const drops = this.rollDrops();
     if (drops.length) msg += `<br>Dropped: ${drops.map(([m, n]) => `${MATERIALS[m].icon} ${esc(MATERIALS[m].name)}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`;
+    if (this.vault) {
+      if (levels) this.levelUpFx(levels, before);
+      this.refreshBars();
+      const drops = this.rollDrops();
+      return this.vaultCleared(gained, gold, drops);
+    }
     if (this.info.boss && this.info.rematch) {
       msg += `<br>Rematch won! It will be back again in 5 minutes.`;
     } else if (this.info.boss) {
@@ -1099,6 +1117,12 @@ export default class BattleScene extends Phaser.Scene {
     }
     audio.sfxPlay('defeat');
     await this.playerDownAnim();
+    if (this.vault) {
+      this.save.hp = derivedStats(this.save).maxHp;
+      this.save.pos = null;
+      await this.say(`You fell on floor ${this.vault.floor} of the Vault.${this.vault.bag ? ` The loot bag (🪙 ${this.vault.bag}) is lost in the dark.` : ''} Nurse Ada patched you up back in town.<br><small>Your XP and materials are safe. Leaving earlier keeps the gold.</small>`, { ask: 'Defeated' });
+      return this.end('lost');
+    }
     const lost = Math.floor(this.save.gold * 0.25);
     this.save.gold -= lost;
     this.save.hp = derivedStats(this.save).maxHp;
@@ -1107,12 +1131,48 @@ export default class BattleScene extends Phaser.Scene {
     this.end('lost');
   }
 
+  /** Between floors: go deeper for more, or leave with the bag. */
+  async vaultCleared(gained, gold, drops) {
+    const v = this.vault, s = this.save;
+    s.vaultBest = Math.max(s.vaultBest || 0, v.floor);
+    const dropTxt = drops.length ? `<br>Dropped: ${drops.map(([m, n]) => `${MATERIALS[m].icon} ${esc(MATERIALS[m].name)}${n > 1 ? ` ×${n}` : ''}`).join(', ')}` : '';
+    const st = derivedStats(s);
+    let html = `<p>Floor ${v.floor} cleared! +${gained} XP · <b>+${gold} gold</b> into the bag.${dropTxt}</p>
+      <p class="vault-bag">Loot bag: <b>🪙 ${v.bag}</b> · HP ${s.hp}/${st.maxHp}</p>`;
+    if (v.floor >= VAULT_FLOORS) {
+      const bonus = Math.round(v.bag * 0.5);
+      s.gold += v.bag + bonus;
+      s.vaultClears = (s.vaultClears || 0) + 1;
+      await this.say(`${html}<p><b>The Vault is conquered!</b> The treasure room adds a 50% bonus: you walk out with <b>🪙 ${v.bag + bonus}</b>.</p>`, { ask: 'Vault cleared!' });
+      return this.end('won');
+    }
+    const next = vaultScale(v.floor + 1);
+    html += `<p class="dim">Floor ${v.floor + 1}${(v.floor + 1) % 5 === 0 ? ' holds a guardian' : ''}: monsters ×${next.hp.toFixed(2)} HP, ×${next.atk.toFixed(2)} attack, ×${next.gold.toFixed(1)} gold. HP does not refill.</p>`;
+    const choice = await new Promise((resolve) => {
+      const btns = this.setPanel('Floor cleared', html, [{ label: `Go deeper ▼ (floor ${v.floor + 1})` }, { label: `Leave with 🪙 ${v.bag}`, cls: 'ghost' }]);
+      btns.forEach((b, i) => b.addEventListener('click', () => resolve(i)));
+    });
+    if (choice === 1) {
+      s.gold += v.bag;
+      audio.sfxPlay('coin');
+      toast(`You left the Vault with 🪙 ${v.bag}.`, 3000);
+      return this.end('won');
+    }
+    this.ended = true;
+    this.app.persist();
+    const data = { ...vaultFloor(s, v.floor + 1, v.bag) };
+    wipe('in').then(() => {
+      this.cleanup();
+      this.scene.restart(data);
+    });
+  }
+
   end(outcome) {
     this.ended = true;
     this.app.persist();
     wipe('in').then(() => {
       this.cleanup();
-      this.scene.wake('World', { outcome, boss: this.info.boss, practice: this.practice });
+      this.scene.wake('World', { outcome, boss: this.info.boss && !this.vault, practice: this.practice, vault: !!this.vault });
       this.scene.stop();
       wipe('out');
     });

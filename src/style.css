@@ -637,3 +637,8 @@ body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices 
 .chapter-row > div { flex: 1; min-width: 0; }
 .chapter-row input { width: 18px; height: 18px; flex: none; }
 .chapter-row .bar { margin-top: 4px; }
+
+.vault-rules { text-align: left; margin: 6px 0 10px; padding-left: 20px; font-size: 13px; line-height: 1.45; }
+.vault-rules li { margin: 2px 0; }
+.building .warn { color: #ffb4a2; font-size: 13px; }
+.vault-bag { font-size: 15px; }

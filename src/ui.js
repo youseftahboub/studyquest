@@ -14,6 +14,8 @@ import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, merg
 import { aiGenerate, aiMode, testApiKey, testGeminiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
 import { weakSpots, pickWeighted, recordSelfRating, asSentence, isGuessedDeck, playablePoolSize, usableItem } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
+import { VAULT_RULES, VAULT_FLOORS, vaultZone } from './vault.js';
+import { ZONES } from './world.js';
 import { drawBackdrop } from './backdrop.js';
 
 const $ui = () => document.getElementById('ui');
@@ -1439,6 +1441,7 @@ const INTERIOR = {
   shop: { icon: '', floor: '#d9b98b', wall: '#a0522d', who: 'Merchant Kip', greet: 'Potions and the forge! Bring me gold and monster materials, and I\u2019ll make you something sharp.' },
   library: { icon: '📚', floor: '#b39ddb', wall: '#5e35b1', who: 'Librarian Oz', greet: 'Every book here is one you brought me. Shall we add more?' },
   hall: { icon: '', floor: '#e0c097', wall: '#8d6e63', who: 'Sage Mira', greet: 'Sharpen your mind before you sharpen your sword.' },
+  vault: { icon: '🗝️', floor: '#2a2440', wall: '#4a4266', who: 'Warden Grim', greet: 'Gold down there, scholar. Lots of it. Most who go deep come back with nothing.' },
 };
 
 /** Inside a town building. `actions` = { practice(), library(), add() } supplied by the world scene. */
@@ -1497,6 +1500,13 @@ export function showBuilding(app, b, actions, onLeave) {
     } else if (b.id === 'library') {
       body = `<p>You have <b>${s.decks.length}</b> deck${s.decks.length === 1 ? '' : 's'} (${s.decks.reduce((n, d) => n + d.items.length, 0)} cards).</p>
         <div class="bld-actions"><button data-act="add">＋ Add study material</button><button class="ghost" data-act="decks">📚 Manage decks</button></div>`;
+    } else if (b.id === 'vault') {
+      const st = derivedStats(s), z = ZONES[vaultZone(s)];
+      body = `<ul class="vault-rules">${VAULT_RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+        <p>Monsters inside: <b>${esc(z.name)}</b> strength (your level band) · ${VAULT_FLOORS} floors, guardians on 5 and 10 · clear all 10 for a 50% bonus.</p>
+        <p>Deepest floor: <b>${s.vaultBest || 0}</b>${s.vaultClears ? ` · Cleared ${s.vaultClears}×` : ''}</p>
+        ${s.hp < st.maxHp ? `<p class="warn">You're at ${s.hp}/${st.maxHp} HP and can't heal inside. Rest at the Clinic first?</p>` : ''}
+        <div class="bld-actions"><button data-act="vault">Descend ▼</button></div>`;
     } else if (b.id === 'hall') {
       body = `<div class="bld-actions col">
           <button data-act="study">Study Hall <small>— flashcards, no monsters</small></button>
@@ -1514,7 +1524,7 @@ export function showBuilding(app, b, actions, onLeave) {
         <div class="row"><button class="ghost" data-act="leave">Leave</button></div>
       </div>
     </div>`));
-    const look = NPC_LOOKS[{ clinic: 'healer', shop: 'shop', library: 'librarian', hall: 'sage' }[b.id]];
+    const look = NPC_LOOKS[{ clinic: 'healer', shop: 'shop', library: 'librarian', hall: 'sage', vault: 'warden' }[b.id]];
     const cv = node.querySelector('.bld-scene canvas');
     node.querySelectorAll('canvas.furn-ico').forEach((cv2) => paintFurnIcon(cv2, cv2.dataset.kind));
     // boutique try-on: you, wearing that item
@@ -1568,6 +1578,7 @@ export function showBuilding(app, b, actions, onLeave) {
       if (act === 'add') actions.add();
       if (act === 'decks') actions.library();
       if (act === 'practice') actions.practice();
+      if (act === 'vault') actions.vault();
       if (act === 'study') showStudyHall(app, render);
       if (act === 'abilities') showAbilities(app, render);
       if (act === 'howto') showHowToPlay(render);

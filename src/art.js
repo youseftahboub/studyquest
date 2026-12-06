@@ -1282,6 +1282,7 @@ export const NPC_LOOKS = {
   shop: { skin: '#c68642', hairStyle: 'cap', hair: '#2b1d14', shirt: '#fa8231', pants: '#795548', accessory: 'none' },
   librarian: { skin: '#e0ac69', hairStyle: 'buzz', hair: '#d9d9d9', shirt: '#8854d0', pants: '#2c3e50', accessory: 'glasses' },
   sage: { skin: '#8d5524', hairStyle: 'ponytail', hair: '#d9d9d9', shirt: '#0fb9b1', pants: '#218c74', accessory: 'scarf' },
+  warden: { skin: '#c8a27a', hairStyle: 'buzz', hair: '#3d3d3d', shirt: '#4b4466', pants: '#2d2a3a', accessory: 'none' },
 };
 
 export const VILLAGER_LOOKS = [
@@ -1838,6 +1839,22 @@ export function drawBuilding(id) {
       r(17, 19, 14, 13, '#3b2a20'); r(18, 20, 6, 12, '#fdf6e3'); r(24, 20, 6, 12, '#fdf6e3'); r(18, 25, 12, 1, '#3b2a20'); r(23, 20, 2, 12, '#3b2a20');
       for (const x of [3, 36]) { r(x, 19, 9, 11, '#2d3436'); r(x + 1, 20, 7, 9, '#e74c3c'); P.line(x + 2, 21, x + 6, 27, '#ecf0f1'); P.line(x + 6, 21, x + 2, 27, '#ecf0f1'); }
       plaque('#5d1a1a');
+      break;
+    }
+    case 'vault': {
+      // a squat stone crypt, iron-banded door, rune glow and stairs leading down
+      r(0, 16, 48, 16, '#5b5670'); brick(0, 16, 48, 16, 0, '#46425a');
+      P.poly([[-1, 15], [4, 4], [44, 4], [49, 15], [49, 17], [-1, 17]], '#3a3550');
+      for (let x = 2; x < 47; x += 4) r(x, 5, 2, 10, '#2e2a42');
+      r(-1, 15, 50, 2, '#2a2640');
+      P.poly([[14, 4], [24, -8], [34, 4]], '#433d5c'); r(22, -4, 4, 4, '#b48cff'); r(23, -3, 2, 2, '#efe6ff'); // rune gable
+      // two torches either side of the arch
+      for (const x of [6, 38]) { r(x, 20, 4, 8, '#5d4037'); P.ell(x + 2, 18, 3, 3, '#ff9f43'); P.ell(x + 2, 18, 1.5, 2, '#ffe08a'); }
+      r(17, 18, 14, 14, '#2a2640'); P.ell(24, 19, 7, 4, '#2a2640');
+      r(19, 20, 10, 12, '#15111f'); for (let y = 23; y < 32; y += 3) r(19, y, 10, 1, '#3d3554'); // stairs going down into the dark
+      r(19, 20, 10, 2, '#7d5cff');
+      for (const x of [14, 31]) r(x, 17, 3, 15, '#6e6886');
+      plaque('#3d2c7a');
       break;
     }
     case 'home': {

@@ -57,6 +57,7 @@ export const BUILDINGS = [
   { id: 'library', name: 'Great Library', door: [18, 29], sign: 'LIBRARY' },
   { id: 'hall', name: 'Training Hall', door: [22, 29], sign: 'TRAINING' },
   { id: 'home', name: 'Your House', door: [22, 34], sign: 'HOME' },
+  { id: 'vault', name: 'The Vault', door: [6, 34], sign: 'VAULT' },
 ];
 
 export function zoneAt(tx, ty, region = 0) {
@@ -149,12 +150,13 @@ export function buildWorld(region = 0) {
   house(17, 28);
   house(21, 28);
   house(21, 33); // your house
+  house(5, 33); // the Vault: a dungeon under the town
 
   // Town details: fences, lamps, a well, crates and barrels by the shop, flower beds, a signpost
   for (let x = 4; x <= 9; x++) fix(x, 26, T.FENCE);
   for (let x = 16; x <= 23; x++) fix(x, 26, T.FENCE);
   for (const [x, y] of [[4, 33], [10, 33], [20, 33], [24, 30]]) fix(x, y, T.LAMP);
-  fix(7, 34, T.WELL);
+  fix(10, 35, T.WELL);
   fix(10, 30, T.CRATE); fix(10, 28, T.BARREL); fix(10, 29, T.BARREL);
   for (const [x, y] of [[4, 29], [16, 29], [20, 29], [24, 29]]) fix(x, y, T.FLOWERBED);
   fix(16, 33, T.SIGNPOST);

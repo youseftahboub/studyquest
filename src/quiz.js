@@ -347,12 +347,13 @@ const typeableAnswer = (a) => { const t = cleanLine(a); return t.length <= 28 &&
 
 const chapterTag = (item) => (item.topic ? ` · ${item.topic.split(' · ')[0]}` : '');
 
-export function makeQuestion(save, recent = []) {
+/** opts.boost asks each card that many steps further up its ladder (the Vault uses 1). */
+export function makeQuestion(save, recent = [], opts = {}) {
   const items = questionItems(save);
   if (!items.length) return null;
   const item = pickWeighted(save, items, recent);
   noteAsked(save, item.id, items.length);
-  const box = save.cardStats[item.id]?.box || 0;
+  const box = Math.min(6, (save.cardStats[item.id]?.box || 0) + (opts.boost || 0));
   const base = { itemId: item.id, topic: item.topic || '', stage: box };
 
   if (item.kind === 'mcq') {
