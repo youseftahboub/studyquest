@@ -796,7 +796,7 @@ export function showProfile(app, back, tab = 'stats') {
   const go = (t) => showProfile(app, back, t);
   if (tab === 'abilities') { app.save.seenAbilities = known(app.save.level).length; app.persist(); }
   if (tab === 'wardrobe' && app.save.newItems) { app.save.newItems = 0; app.persist(); }
-  if (tab === 'stats') showCharacter(app, back);
+  if (tab === 'stats') showCharacter(app, back, () => go('stats'));
   else if (tab === 'abilities') showAbilities(app, back);
   else showAvatarCreator(app, { existing: app.save, onDone: (look) => { if (look) { app.persist(); app.refreshPlayerLook(); toast('Look saved.'); go('wardrobe'); } else back(); } });
   const screen = [...$ui().querySelectorAll('.screen')].pop();
@@ -811,7 +811,7 @@ export function showProfile(app, back, tab = 'stats') {
   panel.classList.add('profile-panel');
 }
 
-export function showCharacter(app, back) {
+export function showCharacter(app, back, rerender = null) {
   const s = app.save;
   const render = () => {
     const st = derivedStats(s);
@@ -856,7 +856,9 @@ export function showCharacter(app, back) {
         s.statPoints--;
         if (b.dataset.a === 'vit') s.hp += derivedStats(s).maxHp - before;
         app.persist();
-        render();
+        const y = node.querySelector('.panel')?.scrollTop || 0;
+        (rerender || render)(); // inside Profile, redraw with its tabs
+        const p2 = [...$ui().querySelectorAll('.screen .panel')].pop(); if (p2) p2.scrollTop = y;
       })
     );
     node.querySelector('[data-act=back]').addEventListener('click', back);

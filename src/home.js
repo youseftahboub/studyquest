@@ -68,14 +68,58 @@ export function canPlace(home, item, x, y) {
   if (x < 0 || x + f.w > ROOM_W) return false;
   if (f.layer === 'wall') { if (y < 0 || y + f.h > WALL_ROWS) return false; }
   else if (y < WALL_ROWS || y + f.h > ROOM_H) return false;
-  if (f.layer !== 'wall' && y + f.h === ROOM_H && DOOR_COLS.some((c) => c >= x && c < x + f.w) && f.layer === 'item') return false;
   for (const o of home.items) {
     if (o.id === item.id) continue;
     const g = FURNITURE[o.kind];
     if ((g.layer === 'floor') !== (f.layer === 'floor') || (g.layer === 'wall') !== (f.layer === 'wall')) continue; // rugs sit under things
     if (x < o.x + g.w && o.x < x + f.w && y < o.y + g.h && o.y < y + f.h) return false;
   }
-  return true;
+  return !blocksDoor(home, item, x, y);
+}
+
+/** The area just inside the door that must stay empty (rugs are fine). */
+export const ENTRANCE = { x0: DOOR_COLS[0] - 1, x1: DOOR_COLS[DOOR_COLS.length - 1] + 1, y0: ROOM_H - 2, y1: ROOM_H - 1 };
+
+/**
+ * Whether putting a solid piece at (x, y) would crowd the doorway or wall off part of the room,
+ * so you can always walk in and reach every open tile.
+ */
+export function blocksDoor(home, item, x, y) {
+  const f = FURNITURE[item.kind];
+  if (f.layer !== 'item') return false;
+  const E = ENTRANCE;
+  if (x <= E.x1 && x + f.w - 1 >= E.x0 && y <= E.y1 && y + f.h - 1 >= E.y0) return true;
+  const solid = new Uint8Array(ROOM_W * ROOM_H);
+  const fill = (ox, oy, w, h) => { for (let yy = oy; yy < oy + h; yy++) for (let xx = ox; xx < ox + w; xx++) if (xx >= 0 && xx < ROOM_W && yy >= 0 && yy < ROOM_H) solid[yy * ROOM_W + xx] = 1; };
+  for (const o of home.items) { if (o.id === item.id) continue; const g = FURNITURE[o.kind]; if (g?.layer === 'item') fill(o.x, o.y, g.w, g.h); }
+  fill(x, y, f.w, f.h);
+  // flood fill from the doorway over open floor; every open floor tile must be reachable
+  const seen = new Uint8Array(ROOM_W * ROOM_H), q = [];
+  for (const c of DOOR_COLS) { const i = (ROOM_H - 1) * ROOM_W + c; if (!solid[i]) { seen[i] = 1; q.push(i); } }
+  while (q.length) {
+    const i = q.pop(), cx = i % ROOM_W, cy = (i / ROOM_W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || nx >= ROOM_W || ny < WALL_ROWS || ny >= ROOM_H) continue;
+      const j = ny * ROOM_W + nx;
+      if (!seen[j] && !solid[j]) { seen[j] = 1; q.push(j); }
+    }
+  }
+  for (let yy = WALL_ROWS; yy < ROOM_H; yy++) for (let xx = 0; xx < ROOM_W; xx++) { const i = yy * ROOM_W + xx; if (!solid[i] && !seen[i]) return true; }
+  return false;
+}
+
+/** Moves (or puts away) anything that blocks the doorway in an older layout. Returns true if it changed. */
+export function clearDoorway(home) {
+  let changed = false;
+  for (const it of [...home.items]) {
+    if (FURNITURE[it.kind]?.layer !== 'item' || !blocksDoor(home, it, it.x, it.y)) continue;
+    home.items = home.items.filter((o) => o !== it); // take it out, then look for a better spot
+    const spot = freeSpot(home, it.kind);
+    if (spot) { [it.x, it.y] = spot; home.items.push(it); }
+    changed = true;
+  }
+  return changed;
 }
 
 /** First free spot, searching outward from the middle of the room. */

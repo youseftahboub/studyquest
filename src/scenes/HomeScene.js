@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FURNITURE, ROOM_W, ROOM_H, WALL_ROWS, DOOR_COLS, drawFurniture, drawRoom, canPlace } from '../home.js';
+import { FURNITURE, ROOM_W, ROOM_H, WALL_ROWS, DOOR_COLS, drawFurniture, drawRoom, canPlace, blocksDoor, clearDoorway } from '../home.js';
 import { showHomePanel, toast } from '../ui.js';
 import { audio } from '../audio.js';
 
@@ -20,6 +20,7 @@ export class HomeScene extends Phaser.Scene {
     this.leaving = false;
     this.drag = null;
     this.home = this.app.save.home;
+    if (clearDoorway(this.home)) { this.app.persist(); toast('Moved some furniture so the door isn\u2019t blocked.'); }
     this.decorating = false;
     this.selected = null;
     this.version = 0;
@@ -218,7 +219,7 @@ export class HomeScene extends Phaser.Scene {
     if (!this.drag) return;
     const { it, from } = this.drag;
     this.drag = null;
-    if (!canPlace(this.home, it, it.x, it.y)) { [it.x, it.y] = from; toast('It doesn’t fit there.'); }
+    if (!canPlace(this.home, it, it.x, it.y)) { const door = blocksDoor(this.home, it, it.x, it.y); [it.x, it.y] = from; toast(door ? 'Keep the doorway clear and leave a path to every part of the room.' : 'It doesn’t fit there.'); }
     this.afterChange();
   }
   keyMove(e) {
