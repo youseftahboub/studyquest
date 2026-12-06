@@ -1141,8 +1141,8 @@ export function showAddMaterial(app, back, initialFiles = null) {
       <div class="tabs"><button data-tab="file" class="on">Files (PowerPoint, PDF…)</button><button data-tab="paste">Quizlet / paste</button><button data-tab="notes" class="ai-on" hidden>Notes → Claude</button></div>
 
       <div class="tab" data-tab="file">
-        <p class="hint ai-on" hidden>Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. The AI reads the text, speaker notes and pictures (diagrams, charts, screenshots) and writes short exam-style questions.</p>
-        <p class="hint ai-off">Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files. Terms are pulled from lines like “Term: definition”.</p>
+        <p class="hint ai-on" hidden>Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files, or a ready-made StudyQuest deck (<b>.json</b>). The AI reads the text, speaker notes and pictures (diagrams, charts, screenshots) and writes short exam-style questions.</p>
+        <p class="hint ai-off">Pick one or more <b>.pptx</b>, <b>.pdf</b>, .txt or .csv files, or a ready-made StudyQuest deck (<b>.json</b>). Terms are pulled from lines like “Term: definition”.</p>
         <label class="filebtn">Choose files<input type="file" multiple></label>
         <ul class="file-list"></ul>
         <label class="field check merge-opt" hidden><input type="checkbox" checked class="merge"> Merge into one deck (e.g. everything for one exam)</label>
@@ -1311,7 +1311,7 @@ export function showAddMaterial(app, back, initialFiles = null) {
     if ($('.merge').checked && ok.length > 1) {
       return [{ name: groupName(ok), source: `${ok.map((f) => f.file.name).join(', ')}${label}`, items: mergeItems(results), guessed: !label && ok.some((f) => f.res.kind !== 'text') }];
     }
-    return ok.map((f, i) => ({ name: f.base, source: f.file.name + label, items: results[i], guessed: !label && f.res.kind !== 'text' }));
+    return ok.map((f, i) => ({ name: f.res.kind === 'deck' && f.res.name && f.res.name !== 'Deck' ? f.res.name : f.base, source: f.file.name + (f.res.kind === 'deck' ? '' : label), items: results[i], guessed: !label && !['text', 'deck'].includes(f.res.kind) }));
   };
 
   node.querySelectorAll('[data-act=offline]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -1327,6 +1327,7 @@ export function showAddMaterial(app, back, initialFiles = null) {
   $('[data-act=ai]').addEventListener('click', (e) =>
     withBusy(e.target, async (say) => {
       const decks = await buildDecks(async (f, i, n) => {
+        if (f.res.kind === 'deck') return f.res.items; // already questions, nothing to write
         // Text files that already are term/definition lists don't need the AI.
         if (f.res.kind === 'text') { const direct = parsePairsText(f.res.text); if (direct.length) return direct; }
         say(`Reading ${n > 1 ? `file ${i + 1}/${n}` : 'file'}…`);

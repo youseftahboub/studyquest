@@ -74,7 +74,7 @@ function cleanItem(it) {
   if (typeof it.guessed === 'boolean') out.guessed = it.guessed;
   return out;
 }
-function cleanDeck(d) {
+export function cleanDeck(d) {
   if (!isObj(d)) return null;
   return {
     id: id(d.id, `d_${Math.random().toString(36).slice(2, 10)}`), name: str(d.name, 'Deck', 120), source: str(d.source, '', 200),

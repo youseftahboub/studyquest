@@ -4,6 +4,7 @@
 //   { id, kind: 'mcq', q, choices: [..4], answer: index, explain }
 import JSZip from 'jszip';
 import { uid } from './util.js';
+import { cleanDeck } from './sanitize.js';
 
 // ------------------------------------------------------------ pasted text
 
@@ -351,11 +352,20 @@ export async function readStudyFile(file) {
     return { kind: 'pdf', slides: pages, doc, count: pageCount, unit: 'page', scanned };
   }
   if (name.endsWith('.ppt')) throw new Error('Old .ppt files are not supported. In PowerPoint, use File → Save As → .pptx.');
+  if (name.endsWith('.json') || name.endsWith('.sqdeck')) {
+    // a ready-made StudyQuest deck: definitions and written questions, checked like any save
+    let raw;
+    try { raw = JSON.parse(await file.text()); } catch { throw new Error('That .json file isn\u2019t a StudyQuest deck.'); }
+    const deck = cleanDeck(Array.isArray(raw) ? { items: raw } : raw?.deck || raw);
+    if (!deck?.items.length) throw new Error('That deck file has no cards in it.');
+    for (const it of deck.items) it.id = uid('i');
+    return { kind: 'deck', items: deck.items, name: deck.name, count: deck.items.length, unit: 'card' };
+  }
   if (/\.(txt|csv|tsv|md)$/.test(name)) {
     const text = await file.text();
     return { kind: 'text', text, count: text.split('\n').filter((l) => l.trim()).length, unit: 'line' };
   }
-  throw new Error('Not a supported file. Use PowerPoint (.pptx), PDF, or a .txt/.csv list.');
+  throw new Error('Not a supported file. Use PowerPoint (.pptx), PDF, a .txt/.csv list, or a StudyQuest deck (.json).');
 }
 
 /** Sections (text + images) to send to the AI for one file. */
@@ -373,6 +383,7 @@ export async function fileToSections(res, withImages) {
 
 /** Offline extraction for one file. */
 export function fileToItemsOffline(res) {
+  if (res.kind === 'deck') return res.items;
   if (res.kind === 'text') return parsePairsText(res.text);
   if (res.scanned) throw new Error('This PDF is a scan, so there’s no text to pull out offline. Use AI, which can read the page images.');
   return slidesToPairsOffline(res.slides);
