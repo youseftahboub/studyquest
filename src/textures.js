@@ -35,7 +35,10 @@ export function buildStaticTextures(scene) {
     shroom: { seq: [0, 1, 2, 1, 0, 3, 0, 4, 5, 4, 0, 3], fps: 6 },
     wraith: { seq: [0, 1, 2, 3, 4, 5], fps: 7 },
     skeleton: { seq: [0, 1, 2, 1, 0, 3, 4, 5, 4, 3], fps: 7 },
+    crab: { seq: [0, 1, 0, 1, 2, 3, 2, 4, 5, 4], fps: 7 },
+    golem: { seq: [0, 1, 2, 3, 4, 0, 0, 5, 0], fps: 4 },
   };
+  IDLE.jelly = IDLE.wraith; IDLE.imp = IDLE.bat; IDLE.owl = { seq: [0, 1, 2, 3, 4, 3, 2, 1], fps: 9 };
   const idleAnim = (tex, kind, slow) => {
     const a = IDLE[kind] || { seq: [0, 1], fps: 3 };
     scene.anims.create({ key: `${tex}-idle`, frames: a.seq.map((f) => ({ key: tex, frame: f })), frameRate: Math.round(a.fps * (slow ? 0.8 : 1)), repeat: -1 });

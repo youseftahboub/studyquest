@@ -1,6 +1,6 @@
 // Minimap in the HUD and a full-screen map. Areas you haven't unlocked are greyed out.
 import { T } from './art.js';
-import { ZONES, GATES, BUILDINGS, W, H, zoneAt } from './world.js';
+import { BUILDINGS, W, H, zoneAt, regionZones, regionGates } from './world.js';
 
 const TILE_COL = {
   [T.GRASS]: '#5fbf4a', [T.FLOWERS]: '#6cc455', [T.TALLGRASS]: '#4ea83c', [T.PATH]: '#d8bd8f', [T.WATER]: '#3b8bd9',
@@ -11,6 +11,10 @@ const TILE_COL = {
   [T.FENCE]: '#8d6e63', [T.LAMP]: '#455a64', [T.WELL]: '#90a4ae', [T.CRATE]: '#a1887f', [T.BARREL]: '#8d6e63', [T.FLOWERBED]: '#e91e63',
   [T.SIGNPOST]: '#a1887f', [T.FRUITTREE]: '#388e3c', [T.MUSHROOMS]: '#3f8f3a', [T.LOG]: '#6d4c41', [T.FERN]: '#3f8f3a', [T.BONES]: '#e8cf8f',
   [T.DUNE]: '#e3c886', [T.PALM]: '#2e8b57', [T.BANNER]: '#8e2430', [T.TORCH]: '#ff9800', [T.WATER2]: '#3b8bd9',
+  [T.BEACH]: '#f2e2b0', [T.SHELLS]: '#f2d8c0', [T.SEAGRASS]: '#cfdca0', [T.CORAL]: '#ff6f91', [T.SNOW]: '#eef6ff', [T.SNOWDRIFT]: '#dbe9f7',
+  [T.SNOWPINE]: '#2e6b5a', [T.SNOWROCK]: '#8fa3b8', [T.ICE]: '#9fd3f0', [T.ASH]: '#4a3a3a', [T.EMBERS]: '#6b3a2a', [T.LAVAROCK]: '#2e2222',
+  [T.LAVA]: '#e2491b', [T.LAVA2]: '#e2491b', [T.OBSIDIAN]: '#1d1530', [T.STARFLOOR]: '#221d4f', [T.STARDUST]: '#2a2560', [T.BOOKSHELF]: '#5b3a29',
+  [T.CRYSTAL]: '#a9e4ff', [T.STARWALL]: '#120e30', [T.STARCARPET]: '#3a33a0',
 };
 
 function grey(hex) {
@@ -19,17 +23,18 @@ function grey(hex) {
   return `rgb(${g},${g},${g + 6})`;
 }
 
-/** Which of the 4 zones you can walk into. */
-export function unlockedZones(save) {
+/** Which of the 4 zones of a region you can walk into (by quadrant). */
+export function unlockedZones(save, region = 0) {
   const open = save.gatesOpened || [];
-  return [true, open.includes('forest'), open.includes('desert'), open.includes('castle')];
+  return [true, ...regionGates(region).map((g) => open.includes(g.id))];
 }
 
 let cache = { key: '', canvas: null };
 /** The map painted at `px` pixels per tile, with locked zones greyed. */
 export function baseMap(scene, px) {
-  const unlocked = unlockedZones(scene.app.save);
-  const key = `${px}:${unlocked.join()}`;
+  const r = scene.region || 0;
+  const unlocked = unlockedZones(scene.app.save, r);
+  const key = `${r}:${px}:${unlocked.join()}`;
   if (cache.key === key) return cache.canvas;
   const c = document.createElement('canvas');
   c.width = W * px;
@@ -39,7 +44,7 @@ export function baseMap(scene, px) {
     for (let x = 0; x < W; x++) {
       const t = scene.layer.getTileAt(x, y)?.index ?? T.GRASS;
       const col = TILE_COL[t] || '#000';
-      ctx.fillStyle = unlocked[zoneAt(x, y)] ? col : grey(col);
+      ctx.fillStyle = unlocked[zoneAt(x, y) % 4] ? col : grey(col);
       ctx.fillRect(x * px, y * px, px, px);
     }
   cache = { key, canvas: c };
@@ -52,10 +57,10 @@ export function drawMinimap(scene, canvas) {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(baseMap(scene, px), 0, 0);
-  const unlocked = unlockedZones(scene.app.save);
+  const unlocked = unlockedZones(scene.app.save, scene.region || 0);
   // guardians still standing in areas you can reach
-  for (const z of ZONES) {
-    if (!unlocked[z.id] || scene.app.save.bossesDefeated.includes(z.boss)) continue;
+  for (const z of regionZones(scene.region || 0)) {
+    if (!unlocked[z.id % 4] || scene.app.save.bossesDefeated.includes(z.boss)) continue;
     ctx.fillStyle = '#f1c40f';
     ctx.fillRect(z.bossPos[0] * px - 1, z.bossPos[1] * px - 1, 4, 4);
   }
@@ -75,7 +80,8 @@ export function drawFullMap(scene, canvas) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(baseMap(scene, px), 0, 0);
   const save = scene.app.save;
-  const unlocked = unlockedZones(save);
+  const r = scene.region || 0, ZONES = regionZones(r), GATES = regionGates(r);
+  const unlocked = unlockedZones(save, r);
   const label = (text, x, y, size = 18, color = '#fff') => {
     ctx.font = `700 ${size}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
@@ -103,7 +109,7 @@ export function drawFullMap(scene, canvas) {
   for (const b of BUILDINGS) label({ clinic: '', shop: '', library: '📚', hall: '' }[b.id], (b.door[0] + 0.5) * px, (b.door[1] - 0.8) * px, 15);
   // guardians
   for (const z of ZONES) {
-    if (!unlocked[z.id]) continue;
+    if (!unlocked[z.id % 4]) continue;
     const beaten = save.bossesDefeated.includes(z.boss);
     label(beaten ? '✔' : '', (z.bossPos[0] + 0.5) * px, (z.bossPos[1] + 0.5) * px, 16, beaten ? '#7dffb0' : '#fff');
   }

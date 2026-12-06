@@ -633,6 +633,96 @@ const ENEMY_MAPS = {
     '....bb....bb....',
     '................',
   ],
+  crab: [
+    '................',
+    '................',
+    '................',
+    '................',
+    '.bb..........bb.',
+    'baab..e..e..baab',
+    'baab..p..p..baab',
+    '.bb.b.a..a.b.bb.',
+    '....baaaaaab....',
+    '...baaaaaaaab...',
+    '..baacaaaacaab..',
+    '..baaaammaaaab..',
+    '...baaaaaaaab...',
+    '..b.b.b..b.b.b..',
+    '.b..b......b..b.',
+    '................',
+  ],
+  jelly: [
+    '................',
+    '.....aaaaaa.....',
+    '...aaccaaaaaa...',
+    '..aacaaaaaaaaa..',
+    '..aaaaaaaaaaaa..',
+    '..aaepaaaaepaa..',
+    '..aaaaammaaaaa..',
+    '..bbbbbbbbbbbb..',
+    '...b.b.bb.b.b...',
+    '...b.b.b..b.b...',
+    '..b..b.b..b..b..',
+    '..b.b..b.b..b...',
+    '...b.b..b..b.b..',
+    '...b..b.b.b..b..',
+    '....b...b...b...',
+    '................',
+  ],
+  golem: [
+    '................',
+    '.....bbbbbb.....',
+    '....baaaaaab....',
+    '....aepaaepa....',
+    '....aaaaaaaa....',
+    '....baammaab....',
+    '..bbbaaaaaabbb..',
+    '.baaacaaaaacaab.',
+    '.baaaaaaaaaaaab.',
+    '.bab.baaaab.bab.',
+    '.aab.baaaab.baa.',
+    '.bb..baaaab..bb.',
+    '.....baabaab....',
+    '.....baa.baa....',
+    '....bbbb.bbbb...',
+    '................',
+  ],
+  imp: [
+    '................',
+    '....a......a....',
+    '....aa....aa....',
+    '.....aaaaaa.....',
+    'b...aepaaepa...b',
+    'bb..aaaaaaaa..bb',
+    'bbb.aaatataa.bbb',
+    'bbbbbaaaaaabbbbb',
+    '.bbbbaaccaabbbb.',
+    '..bb.aaaaaa.bb..',
+    '.....aaaaaa.....',
+    '......a..a......',
+    '.....aa..aa.....',
+    '................',
+    '................',
+    '................',
+  ],
+  owl: [
+    '................',
+    '...b........b...',
+    '...bb......bb...',
+    '...baaaaaaaab...',
+    '..baeeaaaaeeab..',
+    '..baepaaaaepab..',
+    '..baaaammaaaab..',
+    '.bbbaccccccabbb.',
+    'bbbbaccccccabbbb',
+    '.bbbaccccccabbb.',
+    '..bbaaaaaaaabb..',
+    '....aaaaaaaa....',
+    '.....mm..mm.....',
+    '................',
+    '................',
+    '................',
+  ],
 };
 
 const CROWN = [
@@ -655,6 +745,18 @@ export const ENEMY_TYPES = {
   // zone 3 - Castle
   skeleton: { map: 'skeleton', name: 'Skeleton', pal: { a: '#ecf0f1', b: '#95a5a6', c: '#bdc3c7', p: '#1b1b2a', t: '#7f8c8d' } },
   phantom: { map: 'wraith', name: 'Phantom', pal: { a: '#74b9ff', b: '#0984e3', c: '#dff9fb', p: '#2d3436', m: '#2d3436' } },
+  // zone 4 - Coral Coast
+  crab: { map: 'crab', name: 'Quiz Crab', pal: { a: '#e8574a', b: '#9c2b22', c: '#ffa08a', e: '#ffffff', p: '#1b1b2a', m: '#5a1a14' } },
+  jelly: { map: 'jelly', name: 'Brain Jelly', pal: { a: '#b28dff', b: '#7a54d6', c: '#efe2ff', e: '#ffffff', p: '#1b1b2a', m: '#5b3a9a' } },
+  // zone 5 - Frostpeak
+  snowling: { map: 'slime', name: 'Snowling', pal: { a: '#e6f4ff', b: '#8fb8de', c: '#ffffff', e: '#ffffff', p: '#1b1b2a', m: '#1b1b2a', t: '#fff' } },
+  icegolem: { map: 'golem', name: 'Ice Golem', pal: { a: '#9fd3f0', b: '#4a7fa8', c: '#e0f4ff', e: '#e0ffff', p: '#1b3a5c', m: '#1b3a5c' } },
+  // zone 6 - Ember Caldera
+  imp: { map: 'imp', name: 'Ember Imp', pal: { a: '#d63c2f', b: '#5a1a1a', c: '#ff9b6a', e: '#ffe27a', p: '#1b1b2a', t: '#ffffff' } },
+  magmablob: { map: 'slime', name: 'Magma Blob', pal: { a: '#ff7a1a', b: '#8a2a0a', c: '#ffd36a', e: '#ffffff', p: '#1b1b2a', m: '#3a0a00', t: '#fff' } },
+  // zone 7 - Astral Archive
+  owl: { map: 'owl', name: 'Archive Owl', pal: { a: '#7d6bd6', b: '#3c2f85', c: '#e9e2ff', e: '#fff6b0', p: '#1b1b2a', m: '#f1c40f' } },
+  starwisp: { map: 'wraith', name: 'Star Wisp', pal: { a: '#b9c7ff', b: '#5a63c9', c: '#ffffff', p: '#f1c40f', m: '#2a2470' } },
 };
 
 export const BOSS_TYPES = {
@@ -662,7 +764,14 @@ export const BOSS_TYPES = {
   eldershroom: { base: 'shroom', name: 'Elder Shroom', pal: { a: '#8e44ad', b: '#5b2c6f', c: '#f5b7b1', d: '#d7bde2' } },
   pharaoh: { base: 'wraith', name: 'Pharaoh Wraith', pal: { a: '#f7dc6f', b: '#b7950b', c: '#fff' } },
   lichking: { base: 'skeleton', name: 'Lich King', pal: { a: '#d5f5e3', b: '#1e8449', c: '#58d68d', p: '#c0392b' } },
+  kraken: { base: 'jelly', name: 'Tidecaller Kraken', pal: { a: '#2ec4b6', b: '#137a72', c: '#bff5ef', m: '#0b4f4a' } },
+  frostking: { base: 'icegolem', name: 'Frost Titan', pal: { a: '#dff3ff', b: '#7fa8c9', c: '#ffffff' } },
+  overlord: { base: 'imp', name: 'Ember Overlord', pal: { a: '#8a1c1c', b: '#2a0a0a', c: '#ffb347' } },
+  archon: { base: 'owl', name: 'Grand Archon', pal: { a: '#f1d36b', b: '#8a6d1a', c: '#fff8d6', e: '#ffffff' } },
 };
+
+/** Monsters that fly over trees and water in the overworld, and hover above their platform in battle. */
+export const FLYING = new Set(['bat', 'shadowbat', 'wraith', 'phantom', 'jelly', 'imp', 'owl', 'starwisp', 'pharaoh', 'kraken', 'overlord', 'archon']);
 
 function drawMap(rows, pal, ctx, oy = 0) {
   rows.forEach((row, y) => {
@@ -715,7 +824,7 @@ function idleFrames(kind, rows) {
     add(rows); add(scaleBody(rows, 1.12, 0.86), 0, 2); add(scaleBody(rows, 1.2, 0.76), 0, 3);
     add(scaleBody(rows, 0.9, 1.14), 0, -2); add(scaleBody(rows, 1.05, 0.95), 0, 1);
     add(replaceChars(rows, { e: 'a', p: 'b' }));
-  } else if (kind === 'bat') {
+  } else if (kind === 'bat' || kind === 'imp' || kind === 'owl') {
     // wings flap: tips swing furthest, body bobs against them
     for (const k of [-2, -1, 0, 1, 2, 1]) {
       let r = rows;
@@ -732,7 +841,16 @@ function idleFrames(kind, rows) {
     add(movePart(rows, cap, 0, 1), 0, 1);
     add(movePart(rows, cap, 1, 0), 1);
     add(replaceChars(movePart(movePart(rows, cap, 1, 1), rightFoot, 0, -1), { e: 'd', p: 'b' }), 1, 1);
-  } else if (kind === 'wraith') {
+  } else if (kind === 'crab') {
+    // claws snap open and shut while it scuttles side to side
+    const claws = (x, y) => y >= 4 && y <= 6 && (x <= 3 || x >= 12);
+    add(rows); add(movePart(rows, claws, 0, -1)); add(movePart(rows, () => true, 1, 0), 1);
+    add(movePart(movePart(rows, () => true, 1, 0), claws, 0, -1), 1); add(rows); add(movePart(rows, () => true, -1, 0), -1);
+  } else if (kind === 'golem') {
+    // a heavy stomp: shoulders drop, then it straightens
+    const top = (x, y) => y <= 11;
+    add(rows); add(rows); add(movePart(rows, top, 0, 1), 0, 1); add(movePart(rows, top, 0, 1), 0, 1); add(rows); add(replaceChars(rows, { e: 'a', p: 'b' }));
+  } else if (kind === 'wraith' || kind === 'jelly') {
     // the tail ripples like cloth while the head drifts
     for (let i = 0; i < 6; i++) {
       const g = grid(rows), out = grid(blankRows(rows.length)), ph = (i / 6) * Math.PI * 2;
@@ -806,10 +924,15 @@ export const T = {
   GRASS2: 21, GRASS3: 22, BUSH: 23, FENCE: 24, LAMP: 25, WELL: 26, CRATE: 27, BARREL: 28, FLOWERBED: 29,
   MUSHROOMS: 30, LOG: 31, FERN: 32, BONES: 33, PALM: 34, BANNER: 35, TORCH: 36, WATER2: 37, FRUITTREE: 38, SIGNPOST: 39,
   DUNE: 40, STONES: 41,
+  // Act II
+  BEACH: 42, SHELLS: 43, SEAGRASS: 44, CORAL: 45, SNOW: 46, SNOWDRIFT: 47, SNOWPINE: 48, SNOWROCK: 49, ICE: 50,
+  ASH: 51, EMBERS: 52, LAVAROCK: 53, LAVA: 54, OBSIDIAN: 55, STARFLOOR: 56, STARDUST: 57, BOOKSHELF: 58, CRYSTAL: 59,
+  STARWALL: 60, STARCARPET: 61, LAVA2: 62,
 };
-export const TILE_COUNT = 42;
+export const TILE_COUNT = 63;
 export const BLOCKING = [T.WATER, T.WATER2, T.TREE, T.ROCK, T.CACTUS, T.WALL, T.GATE, T.ROOF, T.HOUSE, T.DOOR, T.PINE, T.PILLAR, T.ROCK_SAND,
-  T.BUSH, T.FENCE, T.LAMP, T.WELL, T.CRATE, T.BARREL, T.LOG, T.PALM, T.BANNER, T.TORCH, T.FRUITTREE, T.SIGNPOST];
+  T.BUSH, T.FENCE, T.LAMP, T.WELL, T.CRATE, T.BARREL, T.LOG, T.PALM, T.BANNER, T.TORCH, T.FRUITTREE, T.SIGNPOST,
+  T.CORAL, T.SNOWPINE, T.SNOWROCK, T.ICE, T.LAVAROCK, T.LAVA, T.LAVA2, T.OBSIDIAN, T.BOOKSHELF, T.CRYSTAL, T.STARWALL];
 
 function noiseFill(ctx, rng, base, specks, density) {
   ctx.fillStyle = base;
@@ -829,6 +952,10 @@ function drawTile(id) {
   const grass = () => noiseFill(ctx, rng, '#5fbf4a', ['#4ea83c', '#6fd15a', '#4ea83c'], 0.12);
   const dgrass = () => noiseFill(ctx, rng, '#3f8f3a', ['#347a30', '#4aa043'], 0.14);
   const sand = () => noiseFill(ctx, rng, '#e8cf8f', ['#d9bd78', '#f3dfa8'], 0.12);
+  const beach = () => noiseFill(ctx, rng, '#f2e2b0', ['#e6d39c', '#fbefc8', '#e9d6a4'], 0.13);
+  const snow = () => noiseFill(ctx, rng, '#eef6ff', ['#dbe9f7', '#ffffff', '#cfe0f2'], 0.12);
+  const ash = () => noiseFill(ctx, rng, '#4a3a3a', ['#3d2f2f', '#5a4848', '#6b3a2a'], 0.16);
+  const stars = () => { noiseFill(ctx, rng, '#221d4f', ['#1b1740', '#2a2560'], 0.14); p(rng() * 15 | 0, rng() * 15 | 0, '#ffffff'); };
   const floor = () => {
     p(0, 0, '#6b6b7b', 16, 16);
     p(0, 0, '#5c5c6a', 16, 1); p(0, 8, '#5c5c6a', 16, 1);
@@ -1032,6 +1159,85 @@ function drawTile(id) {
       p(0, 0, '#3b8bd9', 16, 16);
       p(5, 2, '#6fb3f2', 4, 1); p(1, 8, '#6fb3f2', 4, 1); p(9, 12, '#6fb3f2', 4, 1); p(11, 5, '#2f74b8', 3, 1);
       break;
+    // ---------------- Act II
+    case T.BEACH: beach(); break;
+    case T.SHELLS:
+      beach();
+      p(3, 4, '#ffb6c1', 3, 2); p(4, 3, '#ffd1dc'); p(10, 9, '#fff3e0', 3, 3); p(11, 10, '#f4a261'); p(6, 12, '#ffffff', 2, 1); p(12, 3, '#ffb6c1', 2, 1);
+      break;
+    case T.SEAGRASS:
+      beach();
+      for (const [x, y] of [[3, 5], [10, 3], [7, 10]]) { p(x, y, '#3aa66b', 1, 4); p(x + 1, y + 1, '#52c483', 1, 3); p(x - 1, y + 2, '#2e8b57', 1, 2); }
+      break;
+    case T.CORAL:
+      beach();
+      p(3, 6, '#ff6f91', 2, 9); p(1, 4, '#ff6f91', 2, 5); p(5, 3, '#ff6f91', 2, 6); p(9, 5, '#ff9671', 2, 10); p(11, 2, '#ff9671', 2, 6); p(7, 8, '#ff9671', 2, 4);
+      p(1, 3, '#ffc2d1'); p(5, 2, '#ffc2d1'); p(11, 1, '#ffd6a5'); p(2, 14, '#c44569', 12, 1);
+      break;
+    case T.SNOW: snow(); break;
+    case T.SNOWDRIFT:
+      snow();
+      p(1, 9, '#d6e6f5', 9, 2); p(3, 8, '#ffffff', 5, 1); p(9, 4, '#d6e6f5', 5, 1); p(10, 3, '#ffffff', 3, 1); p(5, 13, '#bcd2ea', 6, 1);
+      break;
+    case T.SNOWPINE:
+      snow();
+      p(7, 13, '#5d4037', 2, 3);
+      for (let r = 0; r < 12; r++) {
+        const w = Math.min(12, 2 + Math.floor(r * 0.9) + (r % 4 === 3 ? -2 : 0));
+        p(8 - Math.ceil(w / 2), 1 + r, r % 4 === 0 ? '#ffffff' : r % 4 === 1 ? '#2e6b5a' : '#1e5446', w, 1);
+      }
+      break;
+    case T.SNOWROCK:
+      snow();
+      p(3, 5, '#8fa3b8', 10, 8); p(4, 4, '#8fa3b8', 8, 1); p(2, 7, '#8fa3b8', 12, 5);
+      p(3, 4, '#ffffff', 9, 2); p(2, 6, '#ffffff', 4, 1); p(3, 11, '#6c7f93', 10, 2);
+      break;
+    case T.ICE:
+      p(0, 0, '#9fd3f0', 16, 16); p(2, 3, '#e0f4ff', 5, 1); p(9, 8, '#e0f4ff', 4, 1); p(4, 12, '#c3e6fa', 6, 1); p(12, 2, '#7fbde0', 2, 1);
+      p(3, 4, '#ffffff'); p(10, 9, '#ffffff');
+      break;
+    case T.ASH: ash(); break;
+    case T.EMBERS:
+      ash();
+      p(3, 5, '#ff7b39'); p(4, 5, '#ffb347'); p(11, 9, '#ff7b39'); p(10, 10, '#e74c3c'); p(7, 13, '#ffb347'); p(13, 3, '#ff7b39');
+      break;
+    case T.LAVAROCK:
+      ash();
+      p(2, 5, '#3b2f2f', 12, 9); p(3, 4, '#3b2f2f', 10, 1); p(4, 6, '#5a4646', 4, 2); p(6, 9, '#ff5e1a', 4, 1); p(9, 7, '#ff9f1a', 1, 3); p(3, 13, '#241c1c', 10, 1);
+      break;
+    case T.LAVA:
+    case T.LAVA2:
+      p(0, 0, '#e2491b', 16, 16);
+      for (const [x, y, w] of id === T.LAVA ? [[2, 3, 5], [9, 8, 4], [4, 12, 4], [12, 1, 3]] : [[5, 2, 4], [1, 9, 4], [10, 12, 4], [11, 5, 3]]) { p(x, y, '#ffb21a', w, 1); p(x + 1, y + 1, '#ff7a1a', w - 1, 1); }
+      p(id === T.LAVA ? 7 : 3, id === T.LAVA ? 6 : 6, '#fff07a', 1, 1);
+      break;
+    case T.OBSIDIAN:
+      ash();
+      p(6, 1, '#1d1530', 4, 14); p(5, 5, '#1d1530', 6, 10); p(4, 9, '#1d1530', 8, 6); p(7, 2, '#5b4b8a', 1, 10); p(9, 6, '#3a2d5c', 1, 7); p(3, 14, '#120d1f', 10, 1);
+      break;
+    case T.STARFLOOR: stars(); break;
+    case T.STARDUST:
+      stars();
+      p(4, 4, '#fff6b0'); p(3, 4, '#c9b8ff'); p(5, 4, '#c9b8ff'); p(4, 3, '#c9b8ff'); p(4, 5, '#c9b8ff'); p(11, 10, '#fff6b0'); p(12, 10, '#9ad0ff');
+      break;
+    case T.BOOKSHELF:
+      stars();
+      p(1, 1, '#5b3a29', 14, 14); p(2, 2, '#3a2418', 12, 12); p(1, 5, '#7a5039', 14, 1); p(1, 10, '#7a5039', 14, 1);
+      [[2, '#e74c3c'], [4, '#3498db'], [5, '#f1c40f'], [7, '#9b59b6'], [9, '#2ecc71'], [11, '#e67e22'], [12, '#ecf0f1']].forEach(([x, c], i) => { p(x, 2 + (i % 2), c, 1, 3 - (i % 2)); p(x + (i % 3 === 0 ? 1 : 0), 6 + (i % 2), c, 1, 4 - (i % 2)); p(x, 11, c, 1, 3); });
+      break;
+    case T.CRYSTAL:
+      stars();
+      p(6, 2, '#a9e4ff', 4, 12); p(5, 5, '#a9e4ff', 6, 7); p(7, 1, '#e8f8ff', 2, 2); p(6, 4, '#ffffff', 1, 6); p(9, 6, '#6ab8e6', 1, 6); p(4, 13, '#2b2560', 8, 1);
+      p(2, 9, '#c79bff', 2, 4); p(12, 10, '#c79bff', 2, 3);
+      break;
+    case T.STARWALL:
+      p(0, 0, '#1a1540', 16, 16);
+      for (let r = 0; r < 4; r++) { const off = r % 2 ? 4 : 0; p(0, r * 4, '#0d0a26', 16, 1); for (let x = off; x < 16; x += 8) p(x, r * 4, '#0d0a26', 1, 4); p(off + 1, r * 4 + 1, '#2c2566', 5, 1); }
+      p(5, 6, '#fff6b0'); p(12, 10, '#c9b8ff');
+      break;
+    case T.STARCARPET:
+      p(0, 0, '#2a2470', 16, 16); p(0, 0, '#c9a227', 16, 1); p(0, 15, '#c9a227', 16, 1); p(7, 0, '#3a33a0', 2, 16); p(4, 6, '#fff6b0'); p(11, 11, '#fff6b0');
+      break;
     case T.PILLAR:
       floor();
       p(4, 1, '#bdc3c7', 8, 14); p(3, 1, '#ecf0f1', 10, 2); p(3, 13, '#95a5a6', 10, 2); p(5, 3, '#ecf0f1', 2, 10);
@@ -1087,6 +1293,10 @@ const WEAPON_COLORS = [
   { blade: '#cfd8dc', edge: '#90a4ae', hilt: '#4e342e' }, // iron
   { blade: '#8ef0e6', edge: '#2bb3a6', hilt: '#37474f' }, // mythril
   { blade: '#ffe27a', edge: '#e0a800', hilt: '#6a1b9a' }, // valedictorian's edge
+  { blade: '#ff8fa3', edge: '#2ec4b6', hilt: '#0b4f4a' }, // coral cutlass
+  { blade: '#dff3ff', edge: '#6fb7e8', hilt: '#2c4a6b' }, // frostbite
+  { blade: '#ffb21a', edge: '#e2491b', hilt: '#2a0a0a' }, // magma edge
+  { blade: '#e9e2ff', edge: '#9b7bff', hilt: '#1a1540' }, // starfall
 ];
 
 /** Weapon styles you can pick in the wardrobe. Their colours come from your weapon upgrade tier. */

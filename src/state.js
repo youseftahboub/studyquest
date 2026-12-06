@@ -184,6 +184,10 @@ export const WEAPONS = [
   { name: 'Iron Sword', atk: 3, cost: 150 },
   { name: 'Mythril Blade', atk: 5, cost: 360 },
   { name: 'Valedictorian\u2019s Edge', atk: 8, cost: 800 },
+  { name: 'Coral Cutlass', atk: 11, cost: 1300 },
+  { name: 'Frostbite Blade', atk: 14, cost: 1900 },
+  { name: 'Magma Edge', atk: 18, cost: 2700 },
+  { name: 'Starfall', atk: 23, cost: 3800 },
 ];
 export const ARMORS = [
   { name: 'School Uniform', def: 0, cost: 0 },
@@ -191,6 +195,10 @@ export const ARMORS = [
   { name: 'Chain Mail', def: 2, cost: 140 },
   { name: 'Scholar Plate', def: 4, cost: 340 },
   { name: 'Dean\u2019s Aegis', def: 6, cost: 750 },
+  { name: 'Shellguard', def: 8, cost: 1200 },
+  { name: 'Glacier Mail', def: 10, cost: 1800 },
+  { name: 'Obsidian Plate', def: 13, cost: 2500 },
+  { name: 'Astral Raiment', def: 16, cost: 3500 },
 ];
 
 /** Fills in fields added after a save was created. */
@@ -234,13 +242,17 @@ export function migrateSave(save) {
 export const STAT_POINTS_PER_LEVEL = 1;
 
 // Area limits: until you beat an area's guardian, your level and stats can't pass these caps.
-export const BOSS_ORDER = ['kingslime', 'eldershroom', 'pharaoh', 'lichking'];
-export const BOSS_NAMES = ['King Slime', 'Elder Shroom', 'Pharaoh Wraith', 'Lich King'];
+export const BOSS_ORDER = ['kingslime', 'eldershroom', 'pharaoh', 'lichking', 'kraken', 'frostking', 'overlord', 'archon'];
+export const BOSS_NAMES = ['King Slime', 'Elder Shroom', 'Pharaoh Wraith', 'Lich King', 'Tidecaller Kraken', 'Frost Titan', 'Ember Overlord', 'Grand Archon'];
 export const AREA_CAPS = [
   { area: 'Meadow', level: 5, atk: 14, def: 8, maxHp: 50 },
   { area: 'Whisper Forest', level: 10, atk: 26, def: 12, maxHp: 75 },
   { area: 'Sunscorch Desert', level: 15, atk: 38, def: 17, maxHp: 100 },
   { area: 'Exam Castle', level: 20, atk: 51, def: 22, maxHp: 130 },
+  { area: 'Coral Coast', level: 25, atk: 66, def: 28, maxHp: 165 },
+  { area: 'Frostpeak', level: 30, atk: 82, def: 34, maxHp: 200 },
+  { area: 'Ember Caldera', level: 35, atk: 99, def: 41, maxHp: 240 },
+  { area: 'Astral Archive', level: 40, atk: 118, def: 48, maxHp: 285 },
 ];
 
 /** Index of the current area cap (bosses beaten in order), or -1 once every guardian is beaten. */
@@ -267,7 +279,7 @@ export function derivedStats(save) {
     ...raw,
     atk: Math.min(raw.atk, caps.atk),
     def: Math.min(raw.def, caps.def),
-    maxHp: Math.min(raw.maxHp, caps.maxHp + (hasBuff(save, 'crown') ? 6 : 0)),
+    maxHp: Math.min(raw.maxHp, caps.maxHp + (hasBuff(save, 'crown') ? 6 : 0) + (hasBuff(save, 'tidecharm') ? 15 : 0)),
     capped,
   };
 }
@@ -276,7 +288,7 @@ function rawStats(save) {
   const lv = save.level;
   const a = save.alloc;
   return {
-    maxHp: 24 + 3 * (lv - 1) + 4 * a.vit + (hasBuff(save, 'crown') ? 6 : 0),
+    maxHp: 24 + 3 * (lv - 1) + 4 * a.vit + (hasBuff(save, 'crown') ? 6 : 0) + (hasBuff(save, 'tidecharm') ? 15 : 0),
     atk: 5 + (lv - 1) + a.str + (WEAPONS[save.gear?.weapon || 0]?.atk || 0),
     def: 2 + Math.floor(0.6 * (lv - 1)) + Math.floor(a.def * 0.75) + (ARMORS[save.gear?.armor || 0]?.def || 0),
     wis: a.wis,
@@ -285,7 +297,7 @@ function rawStats(save) {
 
 /** Adds XP (boosted by WIS) and returns how many levels were gained. Stops at the area's level cap. */
 export function gainXp(save, amount) {
-  const boosted = Math.round(amount * (1 + 0.05 * save.alloc.wis + (hasBuff(save, 'amulet') ? 0.1 : 0)));
+  const boosted = Math.round(amount * (1 + 0.05 * save.alloc.wis + (hasBuff(save, 'amulet') ? 0.1 : 0) + (hasBuff(save, 'starcharm') ? 0.2 : 0)));
   const cap = Math.min(MAX_LEVEL, areaCaps(save)?.level ?? MAX_LEVEL);
   save.xp += boosted;
   let levels = 0;

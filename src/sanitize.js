@@ -4,6 +4,7 @@
 // is just text (the UI escapes it where it shows it).
 import { AVATAR_OPTIONS, DEFAULT_LOOK, WEARABLES, WEAPON_KINDS } from './art.js';
 import { FURNITURE, newHome, WALL_STYLES, FLOOR_STYLES } from './home.js';
+import { TRINKETS } from './items.js';
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const num = (v, def = 0, min = 0, max = 1e9) => {
@@ -39,7 +40,7 @@ function cleanLook(l) {
     weapon: pick(l.weapon, WEAPON_KINDS, d.weapon),
     belt: bool(l.belt, d.belt), lashes: bool(l.lashes, d.lashes), showTrinket: bool(l.showTrinket, d.showTrinket),
     head: wear('head'), face: wear('face'), ears: wear('ears'), neck: wear('neck'), back: wear('back'),
-    trinket: l.trinket === 'none' || WEARABLES[l.trinket]?.trinket ? l.trinket : d.trinket,
+    trinket: l.trinket === 'none' || WEARABLES[l.trinket]?.trinket || TRINKETS[l.trinket] ? l.trinket : d.trinket,
     // an old single `accessory` field is migrated later; keep it only if it names a real item
     ...(WEARABLES[l.accessory] ? { accessory: l.accessory } : {}),
   };
@@ -105,7 +106,7 @@ export function sanitizeSave(raw, slot) {
     pos: isObj(s.pos) ? { x: int(s.pos.x, 0, -1e5, 1e5), y: int(s.pos.y, 0, -1e5, 1e5) } : null,
     gear: { weapon: int(gear.weapon, 0, 0, 20), armor: int(gear.armor, 0, 0, 20) },
     materials: keyed(s.materials, (n) => int(n, 0, 0, 9999)),
-    trinkets: ids(s.trinkets, (k) => !!WEARABLES[k]?.trinket),
+    trinkets: ids(s.trinkets, (k) => !!WEARABLES[k]?.trinket || !!TRINKETS[k]),
     vanity: ids(s.vanity, (k) => !!WEARABLES[k]),
     home: cleanHome(s.home),
     gatesOpened: ids(s.gatesOpened), bossesDefeated: ids(s.bossesDefeated),
@@ -119,8 +120,9 @@ export function sanitizeSave(raw, slot) {
       answered: int(totals.answered, 0, 0, 1e8), correct: int(totals.correct, 0, 0, 1e8), battlesWon: int(totals.battlesWon, 0, 0, 1e8),
       bestStreak: int(totals.bestStreak, 0, 0, 1e8), streak: int(totals.streak, 0, 0, 1e8),
     },
-    seenIntro: bool(s.seenIntro), practiceDone: bool(s.practiceDone), respecNotice: bool(s.respecNotice),
+    seenIntro: bool(s.seenIntro), seenAct2: bool(s.seenAct2), practiceDone: bool(s.practiceDone), respecNotice: bool(s.respecNotice),
     balance: int(s.balance, 1, 1, 99),
+    region: int(s.region, 0, 0, 1),
     ...(s.seenAbilities !== undefined ? { seenAbilities: int(s.seenAbilities, 0, 0, 99) } : {}),
     newItems: int(s.newItems, 0, 0, 99),
   };

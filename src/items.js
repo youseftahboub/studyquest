@@ -14,6 +14,19 @@ export const MATERIALS = {
   spore: { name: 'Elder Spore', icon: '🌟', core: true },
   relic: { name: 'Sun Relic', icon: '☀️', core: true },
   soulgem: { name: 'Lich Soulgem', icon: '💠', core: true },
+  // Act II
+  shell: { name: 'Crab Shell', icon: '🦀' },
+  ink: { name: 'Jelly Ink', icon: '🪼' },
+  frost: { name: 'Frost Shard', icon: '❄️' },
+  stone: { name: 'Golem Stone', icon: '🪨' },
+  cinder: { name: 'Cinder', icon: '🔥' },
+  magma: { name: 'Magma Core', icon: '🌋' },
+  quill: { name: 'Owl Quill', icon: '🪶' },
+  stardust: { name: 'Stardust', icon: '✨' },
+  pearl: { name: 'Tide Pearl', icon: '🫧', core: true },
+  glacier: { name: 'Glacier Heart', icon: '💙', core: true },
+  ember: { name: 'Overlord Ember', icon: '🧡', core: true },
+  tome: { name: 'Archon’s Tome', icon: '📘', core: true },
 };
 
 /** What each monster drops when beaten. */
@@ -22,6 +35,10 @@ export const ENEMY_DROPS = {
   shroom: 'cap', shadowbat: 'feather',
   sandblob: 'crystal', wraith: 'cloth',
   skeleton: 'bone', phantom: 'ecto',
+  crab: 'shell', jelly: 'ink',
+  snowling: 'frost', icegolem: 'stone',
+  imp: 'cinder', magmablob: 'magma',
+  owl: 'quill', starwisp: 'stardust',
 };
 
 /** Guardians drop their core plus a bundle of their area's materials. */
@@ -30,6 +47,10 @@ export const BOSS_DROPS = {
   eldershroom: { core: 'spore', mats: { cap: 3, feather: 3 } },
   pharaoh: { core: 'relic', mats: { crystal: 3, cloth: 3 } },
   lichking: { core: 'soulgem', mats: { bone: 3, ecto: 3 } },
+  kraken: { core: 'pearl', mats: { shell: 3, ink: 3 } },
+  frostking: { core: 'glacier', mats: { frost: 3, stone: 3 } },
+  overlord: { core: 'ember', mats: { cinder: 3, magma: 3 } },
+  archon: { core: 'tome', mats: { quill: 3, stardust: 3 } },
 };
 
 /** Recipe for each gear tier (index matches WEAPONS / ARMORS in state.js). */
@@ -39,6 +60,10 @@ export const WEAPON_RECIPES = [
   { gold: 150, mats: { cap: 5, feather: 3, gel: 4 } },
   { gold: 360, mats: { crystal: 6, cloth: 3, feather: 3 } },
   { gold: 800, mats: { bone: 6, ecto: 4, crystal: 4 } },
+  { gold: 1300, mats: { shell: 6, ink: 4, bone: 4 } },
+  { gold: 1900, mats: { frost: 6, stone: 5, ink: 3 } },
+  { gold: 2700, mats: { cinder: 7, magma: 5, stone: 3 } },
+  { gold: 3800, mats: { quill: 7, stardust: 6, magma: 4 } },
 ];
 export const ARMOR_RECIPES = [
   null,
@@ -46,6 +71,10 @@ export const ARMOR_RECIPES = [
   { gold: 140, mats: { feather: 5, cap: 3 } },
   { gold: 340, mats: { cloth: 6, crystal: 3 } },
   { gold: 750, mats: { ecto: 6, bone: 4 } },
+  { gold: 1200, mats: { ink: 6, shell: 4 } },
+  { gold: 1800, mats: { stone: 6, frost: 4 } },
+  { gold: 2500, mats: { magma: 6, cinder: 5 } },
+  { gold: 3500, mats: { stardust: 7, quill: 5 } },
 ];
 
 /** Accessories forged from a guardian's core. Equip one at a time in the Wardrobe. */
@@ -54,6 +83,11 @@ export const TRINKETS = {
   cape: { name: 'Mossweave Cape', from: 'Elder Shroom', buff: 'Start every battle with 1 Focus', recipe: { gold: 150, mats: { spore: 1, cap: 6, feather: 4 } } },
   amulet: { name: 'Sun Amulet', from: 'Pharaoh Wraith', buff: '+3 s to answer and +10% XP', recipe: { gold: 300, mats: { relic: 1, crystal: 6, cloth: 4 } } },
   laurel: { name: 'Scholar’s Laurel', from: 'Lich King', buff: '+15% damage', recipe: { gold: 600, mats: { soulgem: 1, bone: 6, ecto: 6 } } },
+  // Act II charms (they give their bonus but aren't drawn on you)
+  tidecharm: { name: 'Tide Pearl Charm', from: 'Tidecaller Kraken', buff: '+15 max HP', charm: true, recipe: { gold: 900, mats: { pearl: 1, shell: 8, ink: 6 } } },
+  frostcharm: { name: 'Glacier Charm', from: 'Frost Titan', buff: 'Monsters hit 12% softer', charm: true, recipe: { gold: 1300, mats: { glacier: 1, frost: 8, stone: 6 } } },
+  embercharm: { name: 'Ember Charm', from: 'Ember Overlord', buff: '+20% damage', charm: true, recipe: { gold: 1800, mats: { ember: 1, cinder: 8, magma: 6 } } },
+  starcharm: { name: 'Archon’s Star', from: 'Grand Archon', buff: '+4 s to answer and +20% XP', charm: true, recipe: { gold: 2500, mats: { tome: 1, quill: 8, stardust: 8 } } },
 };
 
 /** The guardian accessory you have on (its buff works whether or not it's shown on your character). */

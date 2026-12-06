@@ -416,7 +416,7 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
   addColor(pane('wear'), 'accColor', 'Accent color');
   // Weapon style: pictures, coloured by your current upgrade at the Shop
   const tier = existing?.gear?.weapon || 0;
-  pane('weapon').appendChild(h(`<p class="hint">Pick how you fight. Its colour comes from your weapon upgrade at the Shop (now: <b>${['wood', 'bronze', 'iron', 'mythril', 'gold'][tier] || 'wood'}</b>).</p>`));
+  pane('weapon').appendChild(h(`<p class="hint">Pick how you fight. Its colour comes from your weapon upgrade at the Shop (now: <b>${['wood', 'bronze', 'iron', 'mythril', 'gold', 'coral', 'frost', 'magma', 'starfall'][tier] || 'wood'}</b>).</p>`));
   const wrow = h('<div class="weapon-grid"></div>');
   for (const k of WEAPON_KINDS) {
     const b = h(`<button class="opt pic" title="${esc(WEAPON_NAMES[k])}"><img alt=""><small>${esc(WEAPON_NAMES[k])}</small></button>`);

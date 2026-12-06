@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { T, BLOCKING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf, TILE_MARGIN, TILE_SPACING, drawBuilding } from '../art.js';
+import { T, BLOCKING, FLYING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf, TILE_MARGIN, TILE_SPACING, drawBuilding } from '../art.js';
 import { audio } from '../audio.js';
-import { buildWorld, ZONES, GATES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H } from '../world.js';
+import { buildWorld, ZONES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H, REGIONS, regionZones, regionGates, regionUnlocked } from '../world.js';
 import { buildStaticTextures, buildPlayerTexture, buildCharTexture, dropPlayerTexture } from '../textures.js';
 import { activeItems, derivedStats } from '../state.js';
 import { needsFixMessage } from '../quiz.js';
@@ -10,7 +10,6 @@ import { dialog, toast, showZoneBanner, updateHud, showBuilding, showAddMaterial
 import { pick } from '../util.js';
 
 const TS = 16;
-const FLYERS = new Set(['bat', 'shadowbat', 'wraith', 'phantom']);
 const VILLAGER_LINES = [
   'Short study sessions every day beat one giant cram session. Trust me, I tried both.',
   'Explaining a topic out loud is one of the best ways to remember it. I explain things to my chickens.',
@@ -20,7 +19,7 @@ const VILLAGER_LINES = [
   'Getting a question wrong isn\u2019t failing. It\u2019s finding out what to review next.',
 ];
 const SPEED = 82;
-const BOSS_LEVEL = [4, 9, 14, 19];
+const BOSS_LEVEL = [4, 9, 14, 19, 24, 29, 34, 39];
 const REMATCH_MS = 5 * 60 * 1000; // a beaten guardian returns after 5 minutes
 const TIPS = [
   'Answer quickly for a critical hit — fast recall means you really know it.',
@@ -44,8 +43,15 @@ export default class WorldScene extends Phaser.Scene {
     this.pk = buildPlayerTexture(this, save.look);
     this.events.once('shutdown', () => dropPlayerTexture(this, this.pk));
 
+    // --- region: Studyville (Act I) or Harborlight (Act II, once the Lich King falls)
+    this.region = save.region && regionUnlocked(save, 1) ? 1 : 0;
+    save.region = this.region;
+    this.zones = regionZones(this.region);
+    this.gates = regionGates(this.region);
+    this.townName = REGIONS[this.region].town;
+
     // --- map
-    const { map, reachable } = buildWorld();
+    const { map, reachable } = buildWorld(this.region);
     this.reachable = reachable;
     const tm = this.make.tilemap({ data: map, tileWidth: TS, tileHeight: TS });
     const tiles = tm.addTilesetImage('tiles', 'tiles', TS, TS, TILE_MARGIN, TILE_SPACING);
@@ -59,9 +65,10 @@ export default class WorldScene extends Phaser.Scene {
     }
     // gently animated water
     const water = [];
-    this.layer.forEachTile((t) => { if (t.index === T.WATER) water.push(t); });
+    const lava = [];
+    this.layer.forEachTile((t) => { if (t.index === T.WATER) water.push(t); else if (t.index === T.LAVA) lava.push(t); });
     let wf = false;
-    this.time.addEvent({ delay: 650, loop: true, callback: () => { wf = !wf; for (const t of water) t.index = wf ? T.WATER2 : T.WATER; } });
+    this.time.addEvent({ delay: 650, loop: true, callback: () => { wf = !wf; for (const t of water) t.index = wf ? T.WATER2 : T.WATER; for (const t of lava) t.index = wf ? T.LAVA2 : T.LAVA; } });
     this.physics.world.setBounds(0, 0, W * TS, H * TS);
 
     // --- player
@@ -107,7 +114,7 @@ export default class WorldScene extends Phaser.Scene {
     // flying monsters glide over trees and water; walkers collide with the map
     this.physics.add.collider(this.enemies, this.layer, null, (e) => !e.flying);
     this.physics.add.overlap(this.player, this.enemies, (_p, e) => this.encounter(e));
-    for (const z of ZONES) for (let i = 0; i < (z.id === 0 ? 7 : 8); i++) this.spawnEnemy(z.id);
+    for (const z of this.zones) for (let i = 0; i < (z.id % 4 === 0 ? 7 : 8); i++) this.spawnEnemy(z.id);
     this.bosses = this.physics.add.staticGroup();
     this.physics.add.collider(this.player, this.bosses, (_p, b) => this.challengeBoss(b));
     this.placeBosses();
@@ -157,7 +164,15 @@ export default class WorldScene extends Phaser.Scene {
     this.events.on('wake', (_sys, result) => this.afterBattle(result));
     this.events.on('resume', () => { this.player.setVelocity(0); this.safeUntil = Math.max(this.safeUntil || 0, this.game.loop.time + 600); });
 
-    if (!save.seenIntro) {
+    if (this.region === 1 && !save.seenAct2) {
+      save.seenAct2 = true;
+      this.app.persist();
+      this.time.delayedCall(400, async () => {
+        this.busy = true;
+        await dialog('Salt air and gull cries: you have reached Harborlight, gateway to the Far Shores. Same clinic, shop, library and training hall, and your house is right where you left it.\n\nBeyond the harbour: Coral Coast, then Frostpeak (Lv 25), Ember Caldera (Lv 30) and the Astral Archive (Lv 35). Leave your house any time to sail back to Studyville.', ['Let’s go!'], { speaker: 'Sage Mira' });
+        this.busy = false;
+      });
+    } else if (!save.seenIntro) {
       this.time.delayedCall(300, () => this.runIntro());
     } else {
       this.time.delayedCall(300, () => this.openPendingFiles());
@@ -202,7 +217,7 @@ export default class WorldScene extends Phaser.Scene {
   spawnEnemy(zoneId) {
     const z = ZONES[zoneId];
     const [px, py] = this.player ? this.tileAt(this.player.x, this.player.y) : SPAWN;
-    const options = this.reachable.filter(([x, y]) => zoneAt(x, y) === zoneId && !inTown(x, y) && Math.hypot(x - px, y - py) > 7 && Math.hypot(x - SPAWN[0], y - SPAWN[1]) > 9);
+    const options = this.reachable.filter(([x, y]) => zoneAt(x, y, this.region) === zoneId && !inTown(x, y) && Math.hypot(x - px, y - py) > 7 && Math.hypot(x - SPAWN[0], y - SPAWN[1]) > 9);
     if (!options.length) return;
     const [tx, ty] = pick(options);
     const type = pick(z.enemies);
@@ -212,7 +227,7 @@ export default class WorldScene extends Phaser.Scene {
     e.setCollideWorldBounds(true);
     e.etype = type;
     e.zone = zoneId;
-    e.flying = FLYERS.has(type);
+    e.flying = FLYING.has(type);
     e.home = { x: e.x, y: e.y };
     e.nextMove = 0;
     e.lastPos = { x: e.x, y: e.y, t: 0 };
@@ -224,7 +239,7 @@ export default class WorldScene extends Phaser.Scene {
     const save = this.app.save;
     const now = Date.now();
     this.bossKey = '';
-    ZONES.forEach((z) => {
+    this.zones.forEach((z) => {
       const beaten = save.bossesDefeated.includes(z.boss);
       const back = !beaten || now - (save.bossBeatenAt?.[z.boss] || 0) >= REMATCH_MS;
       this.bossKey += back ? '1' : '0';
@@ -244,9 +259,9 @@ export default class WorldScene extends Phaser.Scene {
   checkBossReturns() {
     if (this.busy) return;
     const save = this.app.save, now = Date.now();
-    const key = ZONES.map((z) => (!save.bossesDefeated.includes(z.boss) || now - (save.bossBeatenAt?.[z.boss] || 0) >= REMATCH_MS ? '1' : '0')).join('');
+    const key = this.zones.map((z) => (!save.bossesDefeated.includes(z.boss) || now - (save.bossBeatenAt?.[z.boss] || 0) >= REMATCH_MS ? '1' : '0')).join('');
     if (key !== this.bossKey) {
-      const returned = ZONES.filter((z, i) => key[i] === '1' && this.bossKey[i] === '0');
+      const returned = this.zones.filter((z, i) => key[i] === '1' && this.bossKey[i] === '0');
       this.placeBosses();
       for (const z of returned) toast(`${BOSS_TYPES[z.boss].name} is back for a rematch in the ${z.name}!`, 4000);
     }
@@ -255,7 +270,7 @@ export default class WorldScene extends Phaser.Scene {
   openGates(announce = true) {
     const lv = this.app.save.level;
     const opened = (this.app.save.gatesOpened ??= []);
-    for (const g of GATES) {
+    for (const g of this.gates) {
       if (lv < g.level && !opened.includes(g.id)) continue;
       if (!opened.includes(g.id)) opened.push(g.id);
       const [x, y] = g.tiles[0];
@@ -270,8 +285,8 @@ export default class WorldScene extends Phaser.Scene {
 
   checkZone(force = false) {
     const [tx, ty] = this.tileAt(this.player.x, this.player.y);
-    const zid = zoneAt(tx, ty);
-    const label = inTown(tx, ty) ? 'Studyville' : ZONES[zid].name;
+    const zid = zoneAt(tx, ty, this.region);
+    const label = inTown(tx, ty) ? this.townName : ZONES[zid].name;
     if (label !== this.zoneLabel || force) {
       this.zoneLabel = label;
       showZoneBanner(label);
@@ -293,7 +308,7 @@ export default class WorldScene extends Phaser.Scene {
     if (tile?.index !== T.GATE) return;
     if (this.game.loop.time < (this.gateMsgAt || 0)) return;
     this.gateMsgAt = this.game.loop.time + 2500;
-    const g = GATES.find((g) => g.tiles.some(([x, y]) => x === tile.x && y === tile.y));
+    const g = this.gates.find((g) => g.tiles.some(([x, y]) => x === tile.x && y === tile.y));
     if (g) {
       audio.sfxPlay('gate');
       toast(`🔒 Sealed. Reach Lv ${g.level} to enter ${g.to}.`);
@@ -316,7 +331,22 @@ export default class WorldScene extends Phaser.Scene {
         this.cameras.main.resetFX();
         this.scene.launch('Home', {
           playerKey: this.pk,
-          onLeave: () => {
+          onLeave: async () => {
+            // once Act II is open, the door can take you to either town (your house is in both)
+            if (regionUnlocked(this.app.save, 1)) {
+              const towns = REGIONS.map((r) => r.town);
+              const i = await dialog('Where do you want to go?', towns.map((t, k) => (k === this.region ? `${t} (here)` : t)));
+              if (i !== this.region && REGIONS[i]) {
+                const save = this.app.save;
+                save.region = i;
+                save.pos = { x: b.door[0] * TS + 8, y: (b.door[1] + 1) * TS + 9 }; // same doorstep in every town
+                this.app.persist();
+                await wipe('in');
+                this.scene.restart(); // rebuilds the map, monsters and guardians for the other town
+                wipe('out');
+                return;
+              }
+            }
             this.scene.wake();
             exitPos();
             this.doorAt = this.game.loop.time + 800;
@@ -686,12 +716,12 @@ export default class WorldScene extends Phaser.Scene {
 
     // enemies wander, and chase when close
     const [ptx, pty] = this.tileAt(this.player.x, this.player.y);
-    const pz = zoneAt(ptx, pty);
+    const pz = zoneAt(ptx, pty, this.region);
     const safe = inTown(ptx, pty);
     this.enemies.children.iterate((e) => {
       if (!e?.body) return;
       const [ex, ey] = this.tileAt(e.x, e.y);
-      const strayed = zoneAt(ex, ey) !== e.zone || inTown(ex, ey);
+      const strayed = zoneAt(ex, ey, this.region) !== e.zone || inTown(ex, ey);
 
       if (strayed) {
         // head back home instead of bouncing at the border

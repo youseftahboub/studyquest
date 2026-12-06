@@ -63,6 +63,7 @@ export class HomeScene extends Phaser.Scene {
 
   drawRoomTexture() {
     this.roomKey = `home-room-${++this.version}`;
+    if (this.textures.exists(this.roomKey)) this.textures.remove(this.roomKey); // left over from a previous visit
     this.textures.addCanvas(this.roomKey, drawRoom(this.home));
   }
   refreshRoom() {

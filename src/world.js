@@ -1,5 +1,7 @@
-// World layout: four zones in a loop, gated by level.
-//   Meadow (start, SW) -> Forest (NW, Lv 5) -> Desert (NE, Lv 10) -> Castle (SE, Lv 15)
+// World layout: two regions, each four zones in a loop around a town, gated by level.
+//   Act I  (Studyville):  Meadow (SW) -> Forest (NW, Lv 5) -> Desert (NE, Lv 10) -> Castle (SE, Lv 15)
+//   Act II (Harborlight): Coral Coast (SW) -> Frostpeak (NW, Lv 25) -> Ember Caldera (NE, Lv 30) -> Astral Archive (SE, Lv 35)
+// Both regions share one layout (same town, same paths), dressed in their own tiles.
 import { T, BLOCKING } from './art.js';
 import { mulberry32 } from './util.js';
 
@@ -10,13 +12,27 @@ export const ZONES = [
   { id: 1, name: 'Whisper Forest', music: 'forest', enemies: ['shroom', 'shadowbat'], boss: 'eldershroom', bossPos: [5, 4], bg: ['#2c3e50', '#3f8f3a'] },
   { id: 2, name: 'Sunscorch Desert', music: 'desert', enemies: ['wraith', 'sandblob'], boss: 'pharaoh', bossPos: [58, 4], bg: ['#f6ddcc', '#e8cf8f'] },
   { id: 3, name: 'Exam Castle', music: 'castle', enemies: ['skeleton', 'phantom'], boss: 'lichking', bossPos: [47, 43], bg: ['#1b1b2a', '#4a4a58'] },
+  { id: 4, name: 'Coral Coast', music: 'coast', enemies: ['crab', 'jelly'], boss: 'kraken', bossPos: [27, 42], bg: ['#7fd8ff', '#f2e2b0'] },
+  { id: 5, name: 'Frostpeak', music: 'frost', enemies: ['snowling', 'icegolem'], boss: 'frostking', bossPos: [5, 4], bg: ['#cfe8ff', '#eef6ff'] },
+  { id: 6, name: 'Ember Caldera', music: 'ember', enemies: ['imp', 'magmablob'], boss: 'overlord', bossPos: [58, 4], bg: ['#3a1410', '#4a3a3a'] },
+  { id: 7, name: 'Astral Archive', music: 'astral', enemies: ['owl', 'starwisp'], boss: 'archon', bossPos: [47, 43], bg: ['#0e0b2a', '#2a2458'] },
 ];
 
-export const GATES = [
-  { id: 'forest', level: 5, tiles: [[14, 23], [15, 23], [14, 24], [15, 24]], to: 'Whisper Forest' },
-  { id: 'desert', level: 10, tiles: [[31, 10], [32, 10], [31, 11], [32, 11]], to: 'Sunscorch Desert' },
-  { id: 'castle', level: 15, tiles: [[46, 23], [47, 23], [46, 24], [47, 24]], to: 'Exam Castle' },
+export const REGIONS = [
+  { id: 0, town: 'Studyville', zones: [0, 1, 2, 3] },
+  { id: 1, town: 'Harborlight', zones: [4, 5, 6, 7], unlockedBy: 'lichking' },
 ];
+export const regionZones = (r = 0) => REGIONS[r].zones.map((z) => ZONES[z]);
+/** Act II opens once the Lich King falls. */
+export const regionUnlocked = (save, r) => !REGIONS[r].unlockedBy || (save.bossesDefeated || []).includes(REGIONS[r].unlockedBy);
+
+const GATE_TILES = [[[14, 23], [15, 23], [14, 24], [15, 24]], [[31, 10], [32, 10], [31, 11], [32, 11]], [[46, 23], [47, 23], [46, 24], [47, 24]]];
+export const REGION_GATES = [
+  [{ id: 'forest', level: 5, to: 'Whisper Forest' }, { id: 'desert', level: 10, to: 'Sunscorch Desert' }, { id: 'castle', level: 15, to: 'Exam Castle' }],
+  [{ id: 'frost', level: 25, to: 'Frostpeak' }, { id: 'ember', level: 30, to: 'Ember Caldera' }, { id: 'astral', level: 35, to: 'Astral Archive' }],
+].map((list) => list.map((g, i) => ({ ...g, tiles: GATE_TILES[i] })));
+export const GATES = REGION_GATES[0];
+export const regionGates = (r = 0) => REGION_GATES[r];
 
 export const TOWN = { x0: 3, y0: 26, x1: 24, y1: 35 };
 export const SPAWN = [14, 33];
@@ -37,32 +53,39 @@ export const BUILDINGS = [
   { id: 'home', name: 'Your House', door: [22, 34], sign: 'HOME' },
 ];
 
-export function zoneAt(tx, ty) {
-  if (tx < 32) return ty < 24 ? 1 : 0;
-  return ty < 24 ? 2 : 3;
+export function zoneAt(tx, ty, region = 0) {
+  const q = tx < 32 ? (ty < 24 ? 1 : 0) : ty < 24 ? 2 : 3;
+  return region * 4 + q;
 }
 
 export function inTown(tx, ty) {
   return tx >= TOWN.x0 && tx <= TOWN.x1 && ty >= TOWN.y0 && ty <= TOWN.y1;
 }
 
-const BASE = [T.GRASS, T.DARKGRASS, T.SAND, T.FLOOR];
-const WALKABLE_DECOR = new Set([T.GRASS2, T.GRASS3, T.STONES, T.FERN, T.MUSHROOMS, T.DUNE, T.BONES, T.FLOWERS, T.TALLGRASS]);
-const OBST = [[T.TREE, T.ROCK], [T.PINE], [T.CACTUS, T.ROCK_SAND], [T.PILLAR]];
-const WALLS = [T.TREE, T.PINE, T.ROCK_SAND, T.WALL];
+const BASE = [T.GRASS, T.DARKGRASS, T.SAND, T.FLOOR, T.BEACH, T.SNOW, T.ASH, T.STARFLOOR];
+const OBST = [[T.TREE, T.ROCK], [T.PINE], [T.CACTUS, T.ROCK_SAND], [T.PILLAR], [T.PALM, T.CORAL], [T.SNOWPINE, T.SNOWROCK], [T.LAVAROCK, T.OBSIDIAN], [T.BOOKSHELF, T.CRYSTAL]];
+const WALLS = [T.TREE, T.PINE, T.ROCK_SAND, T.WALL, T.CORAL, T.SNOWPINE, T.LAVAROCK, T.STARWALL];
+const POND = [T.WATER, T.WATER, T.WATER, T.WATER, T.WATER, T.ICE, T.LAVA, T.WATER];
 
-export function buildWorld() {
-  const rng = mulberry32(20261201);
+export function buildWorld(region = 0) {
+  const R = region * 4;
+  const zoneAt_ = (x, y) => zoneAt(x, y, region);
+  const rng = mulberry32(20261201 + region * 977);
   const map = [];
   for (let y = 0; y < H; y++) {
     const row = [];
     for (let x = 0; x < W; x++) {
-      const z = zoneAt(x, y);
+      const z = zoneAt_(x, y);
       let t = BASE[z];
       const r = rng();
       if (z === 0) t = r < 0.06 ? T.FLOWERS : r < 0.11 ? T.TALLGRASS : r < 0.2 ? T.GRASS2 : r < 0.24 ? T.GRASS3 : t;
       if (z === 1) t = r < 0.05 ? T.FERN : r < 0.075 ? T.MUSHROOMS : t;
       if (z === 2) t = r < 0.08 ? T.DUNE : r < 0.095 ? T.BONES : t;
+      if (z === 4) t = r < 0.06 ? T.SHELLS : r < 0.1 ? T.SEAGRASS : t;
+      if (z === 5) t = r < 0.09 ? T.SNOWDRIFT : t;
+      if (z === 6) t = r < 0.07 ? T.EMBERS : t;
+      if (z === 7) t = r < 0.08 ? T.STARDUST : t;
+      if (region === 1 && inTown(x, y)) t = r < 0.08 ? T.GRASS2 : T.GRASS; // a green harbour square
       row.push(t);
     }
     map.push(row);
@@ -74,7 +97,7 @@ export function buildWorld() {
   // Borders and dividers
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
-      const z = zoneAt(x, y);
+      const z = zoneAt_(x, y);
       if (x === 0 || y === 0 || x === W - 1 || y === H - 1) fix(x, y, WALLS[z]);
       if (x === 31 || x === 32 || y === 23 || y === 24) fix(x, y, WALLS[z]);
     }
@@ -93,7 +116,7 @@ export function buildWorld() {
   path(33, 10, 46, 22); // desert to castle gate
   path(46, 10, 57, 5);
   path(46, 25, 46, 41); // castle hall
-  for (let y = 26; y <= 44; y++) { set(46, y, T.CARPET); set(47, y, T.CARPET); }
+  for (let y = 26; y <= 44; y++) { set(46, y, region ? T.STARCARPET : T.CARPET); set(47, y, region ? T.STARCARPET : T.CARPET); }
 
   // Gates
   for (const g of GATES) for (const [x, y] of g.tiles) fix(x, y, T.GATE);
@@ -102,7 +125,7 @@ export function buildWorld() {
   const pond = (cx, cy, rx, ry) => {
     for (let y = cy - ry; y <= cy + ry; y++)
       for (let x = cx - rx; x <= cx + rx; x++)
-        if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 && map[y][x] !== T.PATH) fix(x, y, T.WATER);
+        if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 && map[y][x] !== T.PATH) fix(x, y, POND[zoneAt_(x, y)]);
   };
   pond(7, 42, 3, 2);
   pond(22, 6, 3, 2);
@@ -130,25 +153,36 @@ export function buildWorld() {
   for (const [x, y] of [[4, 29], [16, 29], [20, 29], [24, 29]]) fix(x, y, T.FLOWERBED);
   fix(16, 33, T.SIGNPOST);
   for (const [x, y] of [[19, 35], [3, 35]]) fix(x, y, T.FRUITTREE);
-  // Castle: banners on the wall, torches along the hall
-  for (let x = 34; x < 62; x += 4) if (x < 45 || x > 48) fix(x, 25, T.BANNER);
-  for (let y = 28; y <= 42; y += 4) { fix(44, y, T.TORCH); fix(49, y, T.TORCH); }
-  // Desert oasis palms
-  for (const [x, y] of [[48, 14], [56, 15], [49, 18], [55, 19]]) fix(x, y, T.PALM);
+  if (region === 0) {
+    // Castle: banners on the wall, torches along the hall
+    for (let x = 34; x < 62; x += 4) if (x < 45 || x > 48) fix(x, 25, T.BANNER);
+    for (let y = 28; y <= 42; y += 4) { fix(44, y, T.TORCH); fix(49, y, T.TORCH); }
+    // Desert oasis palms
+    for (const [x, y] of [[48, 14], [56, 15], [49, 18], [55, 19]]) fix(x, y, T.PALM);
+  } else {
+    // Astral Archive: shelves along the wall, glowing crystals along the star-carpet hall
+    for (let x = 34; x < 62; x += 4) if (x < 45 || x > 48) fix(x, 25, T.BOOKSHELF);
+    for (let y = 28; y <= 42; y += 4) { fix(44, y, T.CRYSTAL); fix(49, y, T.CRYSTAL); }
+    // Caldera: obsidian spires around the lava pool
+    for (const [x, y] of [[48, 14], [56, 15], [49, 18], [55, 19]]) fix(x, y, T.OBSIDIAN);
+    // Harbour: a pier of crates and barrels by the shore
+    for (const [x, y] of [[4, 37], [5, 37], [9, 38]]) fix(x, y, T.CRATE);
+  }
 
   // Scatter obstacles
   const nearKey = (x, y, pts, r) => pts.some(([px, py]) => Math.abs(px - x) <= r && Math.abs(py - y) <= r);
-  const keep = [SPAWN, ...ZONES.map((z) => z.bossPos), ...GATES.flatMap((g) => g.tiles), ...NPCS.map((n) => [n.x, n.y])];
+  const keep = [SPAWN, ...regionZones(region).map((z) => z.bossPos), ...GATES.flatMap((g) => g.tiles), ...NPCS.map((n) => [n.x, n.y])];
   for (let y = 1; y < H - 1; y++)
     for (let x = 1; x < W - 1; x++) {
-      if (isFixed.has(y * W + x) || map[y][x] === T.PATH || map[y][x] === T.CARPET || inTown(x, y)) continue;
+      if (isFixed.has(y * W + x) || map[y][x] === T.PATH || map[y][x] === T.CARPET || map[y][x] === T.STARCARPET || inTown(x, y)) continue;
       if (nearKey(x, y, keep, 2)) continue;
-      const z = zoneAt(x, y);
-      if (z === 3) {
-        if (x % 5 === 2 && y % 4 === 2) set(x, y, T.PILLAR);
+      const z = zoneAt_(x, y);
+      if (z === 3 || z === 7) {
+        if (x % 5 === 2 && y % 4 === 2) set(x, y, z === 3 ? T.PILLAR : T.BOOKSHELF);
+        else if (z === 7 && x % 5 === 4 && y % 4 === 0 && rng() < 0.4) set(x, y, T.CRYSTAL);
         continue;
       }
-      const density = z === 1 ? 0.13 : 0.07;
+      const density = z === 1 || z === 5 ? 0.13 : 0.07;
       if (rng() < density) set(x, y, OBST[z][Math.floor(rng() * OBST[z].length)]);
       else if (z === 0 && rng() < 0.025) set(x, y, rng() < 0.5 ? T.BUSH : T.STONES);
       else if (z === 1 && rng() < 0.02) set(x, y, T.LOG);
@@ -173,7 +207,7 @@ export function buildWorld() {
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       if (blocked.has(map[y][x]) || map[y][x] === T.GATE) continue;
-      if (!seen[y * W + x]) set(x, y, WALLS[zoneAt(x, y)]);
+      if (!seen[y * W + x]) set(x, y, WALLS[zoneAt_(x, y)]);
       else reachable.push([x, y]);
     }
 

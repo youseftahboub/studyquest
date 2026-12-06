@@ -180,7 +180,74 @@ function castle(g, rng) {
   for (const x of [80, 300]) { g.rect(x, 30, 20, 40, '#8e2430'); g.rect(x, 30, 20, 4, '#d4ac0d'); g.rect(x + 6, 44, 8, 8, '#d4ac0d'); g.rect(x, 70, 8, 6, '#8e2430'); g.rect(x + 12, 70, 8, 6, '#8e2430'); }
 }
 
-const PAINTERS = [meadow, forest, desert, castle];
+function coast(g, rng) {
+  g.bands(-300, 70, ['#5cc6f5', '#6dd0f7', '#7fd8f8', '#93e0f9', '#a8e8fb', '#c0f0fc']);
+  g.disc(-120, -60, 24, '#fff8d0'); g.disc(-120, -60, 17, '#ffe98a');
+  // the sea with sparkles, a far island and a lighthouse
+  g.ridge(() => 58, 92, '#2f9fd6');
+  g.bands(58, 92, ['#3aa9df', '#34a0d6', '#2e96cc', '#2a8cc2']);
+  for (let i = 0; i < 60; i++) g.rect(X0 + rng() * SW, 60 + rng() * 30, 6, 2, rng() < 0.5 ? '#bfeaff' : '#e8f8ff');
+  g.ridge((x) => (x > 160 && x < 300 ? 52 - Math.sin(((x - 160) / 140) * Math.PI) * 14 : 200), 60, '#3e8a5c');
+  g.rect(250, 22, 8, 26, '#f5f5f5'); g.rect(250, 30, 8, 4, '#e74c3c'); g.rect(250, 40, 8, 4, '#e74c3c'); g.rect(248, 18, 12, 4, '#2d3436'); g.rect(251, 14, 6, 4, '#ffe27a');
+  // beach
+  g.ridge((x) => 86 + Math.sin(x / 40) * 2, 260, '#f2e2b0');
+  g.bands(88, 260, ['#f5e6b8', '#f2e2b0', '#eedcaa', '#e9d6a4', '#e4cf9c', '#dfc995']);
+  g.ridge((x) => 88 + Math.sin(x / 40) * 2, 92, '#ffffff');
+  for (let i = 0; i < 70; i++) g.rect(X0 + rng() * SW, 96 + rng() * 160, 2, 2, ['#ffb6c1', '#fff3e0', '#d9c08a'][i % 3]);
+  // palms at the edges
+  for (const x of [-40, 440]) {
+    for (let y = 10; y < 96; y += 4) g.rect(x + Math.sin(y / 20) * 4, y, 6, 4, '#8d6e63');
+    for (const [dx, dy, w] of [[-24, 6, 26], [6, 4, 26], [-18, -2, 20], [4, -4, 20]]) g.rect(x + dx, 6 + dy, w, 5, '#2e8b57');
+  }
+}
+
+function frost(g, rng) {
+  g.bands(-300, 88, ['#9cc9ef', '#a9d2f2', '#b7dbf5', '#c6e3f8', '#d4ebfa', '#e2f2fc', '#eef8fe']);
+  // aurora ribbons
+  for (let i = 0; i < 3; i++) for (let x = X0; x < X0 + SW; x += 8) g.rect(x, -150 + i * 22 + Math.sin(x / 60 + i) * 14, 8, 6, ['#a6f5d0', '#b6c8ff', '#d3a6ff'][i]);
+  g.ridge((x) => 10 + Math.abs(((x + 400) % 220) - 110) * 0.6 + Math.sin(x / 11) * 2, 100, '#8aa9c9');
+  g.ridge((x) => { const h = 10 + Math.abs(((x + 400) % 220) - 110) * 0.6; return h < 34 ? h : 200; }, 40, '#ffffff');
+  g.ridge((x) => 50 + Math.sin(x / 60) * 9 + Math.sin(x / 19) * 3, 100, '#c9ddf0');
+  for (let i = 0; i < 24; i++) {
+    const x = -380 + i * 48 + rng() * 20, y = 60 + Math.sin(x / 60) * 9;
+    g.tri(x + 6, y - 20, y + 4, 9, '#2e6b5a'); g.tri(x + 6, y - 20, y - 8, 5, '#ffffff');
+  }
+  g.ridge(() => 84, 260, '#eef6ff');
+  g.bands(84, 260, ['#f2f8ff', '#eaf3fd', '#e2eefb', '#dbe9f8', '#d4e4f5', '#cddff2']);
+  for (let i = 0; i < 160; i++) g.rect(X0 + rng() * SW, 90 + rng() * 170, 2, 2, rng() < 0.5 ? '#ffffff' : '#bcd2ea');
+}
+
+function ember(g, rng) {
+  g.bands(-300, 88, ['#1c0a0a', '#2a0e0c', '#3a120e', '#4d1a10', '#652412', '#7d3014', '#953c16']);
+  // the volcano, glowing at the top, with a lava river
+  g.tri(200, -30, 90, 190, '#3b2626');
+  g.tri(200, -30, 20, 40, '#5a3030');
+  g.rect(178, -34, 44, 8, '#ff7a1a'); g.rect(186, -40, 28, 6, '#ffb21a');
+  for (let y = -26; y < 88; y += 4) g.rect(196 + Math.sin(y / 9) * 10, y, 8, 4, y % 8 ? '#ff7a1a' : '#ffb21a');
+  g.ridge((x) => 58 + Math.sin(x / 45) * 10 + Math.sin(x / 13) * 3, 100, '#2a1c1c');
+  g.ridge(() => 84, 260, '#4a3a3a');
+  g.bands(84, 260, ['#4f3d3d', '#4a3a3a', '#453636', '#403232', '#3b2e2e', '#362a2a']);
+  for (let i = 0; i < 120; i++) g.rect(X0 + rng() * SW, 90 + rng() * 170, 2, 2, ['#6b3a2a', '#ff7b39', '#2e2222'][i % 3]);
+  // obsidian spikes
+  for (const x of [-60, 20, 380, 460]) g.tri(x, 30, 92, 12, '#1d1530');
+}
+
+function astral(g, rng) {
+  g.bands(-300, 88, ['#07051a', '#0b0824', '#100c2e', '#161238', '#1d1843', '#251f50', '#2d265c']);
+  for (let i = 0; i < 120; i++) g.rect(X0 + rng() * SW, -300 + rng() * 380, 2, 2, ['#ffffff', '#fff6b0', '#c9b8ff', '#9ad0ff'][i % 4]);
+  // a ringed planet and a far moon
+  g.disc(300, -90, 26, '#c79bff'); g.disc(296, -94, 20, '#d9b8ff');
+  for (let x = 250; x < 352; x += 4) g.rect(x, -88 + (x - 300) * 0.12, 4, 3, '#f1d36b');
+  g.disc(-150, -40, 10, '#e9e2ff');
+  // floating bookshelves and the archive's arches
+  for (const [x, y] of [[-120, 10], [60, -10], [480, 0]]) { g.rect(x, y, 40, 30, '#5b3a29'); for (let i = 0; i < 6; i++) g.rect(x + 3 + i * 6, y + 3, 4, 10, ['#e74c3c', '#3498db', '#f1c40f', '#9b59b6', '#2ecc71', '#e67e22'][i]); g.rect(x, y + 15, 40, 2, '#7a5039'); }
+  for (const x of [-20, 140, 300]) { g.rect(x, 20, 10, 70, '#3a3380'); g.rect(x + 70, 20, 10, 70, '#3a3380'); g.rect(x, 14, 80, 8, '#4a43a0'); }
+  g.ridge(() => 84, 260, '#221d4f');
+  g.bands(84, 260, ['#2a2560', '#26215a', '#221d4f', '#1f1a48', '#1b1740', '#181439']);
+  for (let i = 0; i < 90; i++) g.rect(X0 + rng() * SW, 90 + rng() * 170, 2, 2, ['#fff6b0', '#2a2560', '#c9b8ff'][i % 3]);
+}
+
+const PAINTERS = [meadow, forest, desert, castle, coast, frost, ember, astral];
 
 export function drawBackdrop(zone) {
   const c = document.createElement('canvas');
@@ -244,6 +311,44 @@ export function addAmbience(scene, zone) {
       v.fillStyle(0x3d2b1f, 1).fillRect(-7, 0, 5, 2).fillRect(-2, 2, 4, 2).fillRect(2, 0, 5, 2);
       const cx = 140 + i * 180, cy = -60 + i * 20, r = 40 + i * 12, o = { a: i * 3 };
       scene.tweens.add({ targets: o, a: o.a + Math.PI * 2, duration: 9000 + i * 2000, repeat: -1, onUpdate: () => v.setPosition(cx + Math.cos(o.a) * r, cy + Math.sin(o.a) * r * 0.35) });
+    }
+  }
+  if (zone === 4) {
+    // gulls and gently rolling waves
+    for (let i = 0; i < 3; i++) {
+      const b = scene.add.graphics({ x: rnd(-300, 500), y: rnd(-90, -20) }).setDepth(-5);
+      b.fillStyle(0xffffff, 1).fillRect(-6, 0, 4, 2).fillRect(-2, 2, 4, 2).fillRect(2, 0, 4, 2);
+      scene.tweens.add({ targets: b, x: b.x + 900, duration: rnd(16000, 24000), repeat: -1, onRepeat: () => (b.x = -400) });
+      scene.tweens.add({ targets: b, scaleY: 0.4, duration: 300, yoyo: true, repeat: -1 });
+    }
+    for (let i = 0; i < 5; i++) {
+      const w = scene.add.rectangle(rnd(-300, 600), rnd(62, 84), rnd(30, 60), 2, 0xe8f8ff, 0.8).setDepth(-4);
+      scene.tweens.add({ targets: w, x: w.x + rnd(30, 60), alpha: 0.1, duration: rnd(2000, 3500), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+  }
+  if (zone === 5) {
+    // falling snow
+    for (let i = 0; i < 40; i++) {
+      const f = scene.add.rectangle(rnd(-200, 600), rnd(-200, 200), 2, 2, 0xffffff, 0.9).setDepth(-2);
+      scene.tweens.add({ targets: f, y: f.y + 260, x: f.x + rnd(-30, 30), duration: rnd(5000, 9000), repeat: -1, delay: rnd(0, 4000), onRepeat: () => (f.y = -200) });
+    }
+  }
+  if (zone === 6) {
+    // rising embers
+    for (let i = 0; i < 30; i++) {
+      const f = scene.add.rectangle(rnd(-200, 600), rnd(120, 240), 2, 2, i % 2 ? 0xff7a1a : 0xffb21a).setDepth(-2);
+      scene.tweens.add({ targets: f, y: f.y - rnd(120, 220), x: f.x + rnd(-20, 20), alpha: 0, duration: rnd(2500, 4500), repeat: -1, delay: rnd(0, 3000) });
+    }
+  }
+  if (zone === 7) {
+    // twinkling stars and drifting pages
+    for (let i = 0; i < 30; i++) {
+      const s = scene.add.rectangle(rnd(-300, 700), rnd(-280, 60), 2, 2, 0xffffff).setDepth(-4);
+      scene.tweens.add({ targets: s, alpha: 0.15, duration: rnd(600, 1800), yoyo: true, repeat: -1, delay: rnd(0, 2000) });
+    }
+    for (let i = 0; i < 5; i++) {
+      const pg = scene.add.rectangle(rnd(-100, 500), rnd(0, 120), 6, 8, 0xf5f0dc).setDepth(-3);
+      scene.tweens.add({ targets: pg, y: pg.y - rnd(20, 40), angle: rnd(-40, 40), duration: rnd(3000, 5000), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
   }
   if (zone === 3) {

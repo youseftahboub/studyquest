@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ENEMY_TYPES, BOSS_TYPES, enemyKind, drawPortrait, moodFor, WEAPON_KINDS, weaponColors, HERO_W, HERO_H } from '../art.js';
+import { FLYING, ENEMY_TYPES, BOSS_TYPES, enemyKind, drawPortrait, moodFor, WEAPON_KINDS, weaponColors, HERO_W, HERO_H } from '../art.js';
 import { audio } from '../audio.js';
 import { ZONES } from '../world.js';
 import { drawBackdrop, addAmbience, BACKDROP } from '../backdrop.js';
@@ -17,7 +17,7 @@ const qtext = (t) => noOrphan(esc(t).replace(/\s*_{2,}\s*/g, ' <span class="blan
 import { buildHeroTexture } from '../textures.js';
 
 const GW = 400, GH = 240;
-const DUO_CHANCE = [0.15, 0.22, 0.28, 0.35]; // how often two monsters team up, by area (more often deeper in)
+const DUO_CHANCE = [0.15, 0.22, 0.28, 0.35, 0.3, 0.33, 0.36, 0.4]; // how often two monsters team up, by area (more often deeper in)
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // Each area's monsters have fixed strength, tuned for its level band
@@ -28,6 +28,11 @@ const ZONE_STATS = [
   { hp: 46, atk: 9, def: 3, xp: 18, perAnswer: 5 },
   { hp: 95, atk: 14, def: 5, xp: 30, perAnswer: 7 },
   { hp: 140, atk: 19, def: 7, xp: 45, perAnswer: 9 },
+  // Act II (Coral Coast 20-25, Frostpeak 25-30, Ember Caldera 30-35, Astral Archive 35-40)
+  { hp: 190, atk: 26, def: 9, xp: 62, perAnswer: 11 },
+  { hp: 245, atk: 32, def: 11, xp: 80, perAnswer: 13 },
+  { hp: 305, atk: 39, def: 13, xp: 100, perAnswer: 15 },
+  { hp: 370, atk: 46, def: 15, xp: 122, perAnswer: 17 },
 ];
 
 function enemyStats(zone, boss) {
@@ -149,7 +154,7 @@ export default class BattleScene extends Phaser.Scene {
     if (!this.textures.exists(bgKey)) this.textures.addCanvas(bgKey, drawBackdrop(zid));
     this.add.image(BACKDROP.x, BACKDROP.y, bgKey).setOrigin(0).setScale(2).setDepth(-10);
     addAmbience(this, zid);
-    const pad = [[0x7fd06a, 0x4e9a3c], [0x3f8a4a, 0x24552c], [0xf3d08c, 0xc99a55], [0x6b6b7b, 0x3d3d4a]][zid];
+    const pad = [[0x7fd06a, 0x4e9a3c], [0x3f8a4a, 0x24552c], [0xf3d08c, 0xc99a55], [0x6b6b7b, 0x3d3d4a], [0xf6e7b8, 0xc9b27a], [0xf2f8ff, 0xa9c6e3], [0x5a4646, 0x2e2222], [0x3a3380, 0x1f1a50]][zid];
     const platform = (cx, cy, w, h) => {
       const g = this.add.graphics();
       g.fillStyle(0x000000, 0.22).fillEllipse(cx, cy + 5, w - 6, h - 4);
@@ -164,7 +169,7 @@ export default class BattleScene extends Phaser.Scene {
       const key = f.isBoss ? `boss-${f.type}` : `enemy-${f.type}`;
       const [bx, sc] = this.foes.length === 3 ? bossPos[f.i] : this.duo ? duoPos[f.i] : [285, this.info.boss ? 3 : 3.5];
       f.base = { x: bx, y: 70, scale: sc };
-      f.flies = /bat|wraith|phantom|pharaoh/.test(f.type);
+      f.flies = FLYING.has(f.type);
       f.kind = enemyKind(f.type, f.isBoss);
       f.sprite = this.add.sprite(bx, 70, key, 0).setScale(sc);
       f.sprite.play(`${key}-idle`);
@@ -280,7 +285,7 @@ export default class BattleScene extends Phaser.Scene {
     if (foe.stats.hp <= 0) return;
     const e = foe.sprite, b = foe.base, sh = foe.shadow;
     this.stopIdle(foe);
-    const kind = foe.kind;
+    const kind = { jelly: 'wraith', imp: 'bat', owl: 'bat', crab: 'skeleton' }[foe.kind] || foe.kind;
     const loop = (cfg) => { const t = this.tweens.add({ repeat: -1, ...cfg }); foe.idleTweens.push(t); return t; };
     const every = (ms, fn) => foe.idleTimers.push(this.time.addEvent({ delay: ms, loop: true, callback: fn }));
     if (kind === 'bat') {
@@ -745,7 +750,7 @@ export default class BattleScene extends Phaser.Scene {
   ask(q) {
     this.lastQ = q;
     const st = derivedStats(this.save);
-    let total = (q.mode === 'type' ? 30 : 20) + 1.5 * st.wis + (this.info.boss ? -3 : 0) + (hasBuff(this.save, 'amulet') ? 3 : 0);
+    let total = (q.mode === 'type' ? 30 : 20) + 1.5 * st.wis + (this.info.boss ? -3 : 0) + (hasBuff(this.save, 'amulet') ? 3 : 0) + (hasBuff(this.save, 'starcharm') ? 4 : 0);
     const useTimer = this.app.settings.timer && !this.practice;
     return new Promise((resolve) => {
       const start = performance.now();
@@ -940,7 +945,7 @@ export default class BattleScene extends Phaser.Scene {
     const hit = async (mult, label, big) => {
       const crit = fast && Math.random() < 0.75;
       let dmg = st.atk * rand(0.9, 1.1) - this.enemy.def * 0.5;
-      dmg = Math.max(1, Math.round(dmg * mult * (crit ? 1.5 : 1) * (hasBuff(this.save, 'laurel') ? 1.15 : 1)));
+      dmg = Math.max(1, Math.round(dmg * mult * (crit ? 1.5 : 1) * (hasBuff(this.save, 'laurel') ? 1.15 : 1) * (hasBuff(this.save, 'embercharm') ? 1.2 : 1)));
       this.setPanel('Your turn', `<p>${label}</p>`);
       await this.playerAttackAnim(big || crit, choice);
       audio.sfxPlay(crit || big ? 'crit' : 'hit');
@@ -988,7 +993,7 @@ export default class BattleScene extends Phaser.Scene {
       await this.wait(450);
       return;
     }
-    const dmg = Math.max(1, Math.round(this.enemy.atk * rand(0.9, 1.1) - st.def * 0.5));
+    const dmg = Math.max(1, Math.round((this.enemy.atk * rand(0.9, 1.1) - st.def * 0.5) * (hasBuff(this.save, 'frostcharm') ? 0.88 : 1)));
     await this.enemyAttackAnim();
     audio.sfxPlay('hurt');
     this.save.hp = Math.max(0, this.save.hp - dmg);
@@ -1064,6 +1069,8 @@ export default class BattleScene extends Phaser.Scene {
     } else if (this.info.boss) {
       const c = areaCaps(this.save);
       msg += c ? `<br>Guardian defeated! New limits: Lv ${c.level}, ATK ${c.atk}, DEF ${c.def}, HP ${c.maxHp}.` : `<br>Every guardian has fallen. No more limits!`;
+      if (this.info.type === 'lichking') msg += `<br><b>Act II unlocked!</b> A ship now sails from Studyville to <b>Harborlight</b> and the Far Shores. Leave your house to travel.`;
+      if (this.info.type === 'archon') msg += `<br><b>You conquered the Far Shores.</b> Every guardian bows to you, scholar!`;
       const t = Object.entries(TRINKETS).find(([, v]) => v.from === this.enemyName);
       if (t) msg += `<br>Forge the <b>${esc(t[1].name)}</b> (${esc(t[1].buff)}) at the Shop with its core.`;
     }
