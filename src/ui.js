@@ -406,10 +406,11 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
   // Outfit
   pane('wear').appendChild(h(`<p class="hint">${existing ? 'Buy more in the Shop’s boutique.' : 'More to unlock in the Shop’s boutique later.'}</p>`));
   for (const sl of WEAR_SLOTS) {
-    const items = Object.keys(WEARABLES).filter((k) => WEARABLES[k].slot === sl && !WEARABLES[k].trinket);
+    // shop items, plus any guardian accessories you've forged (worn here just for looks)
+    const items = Object.keys(WEARABLES).filter((k) => WEARABLES[k].slot === sl && (!WEARABLES[k].trinket || trinketsOwned.includes(k)));
     addRow(pane('wear'), sl, SLOT_LABELS[sl], ['none', ...items], (v) => (v === 'none' ? 'none' : WEARABLES[v].name), (v) => {
-      const locked = v !== 'none' && !owned.has(v);
-      return { locked, title: locked ? `${WEARABLES[v].name}: ${WEARABLES[v].price}g at the Shop` : v === 'none' ? 'nothing' : WEARABLES[v].name };
+      const locked = v !== 'none' && !WEARABLES[v].trinket && !owned.has(v);
+      return { locked, cls: WEARABLES[v]?.trinket ? 'trinket' : '', title: locked ? `${WEARABLES[v].name}: ${WEARABLES[v].price}g at the Shop` : v === 'none' ? 'nothing' : WEARABLES[v].trinket ? `${WEARABLES[v].name} (for looks; pick which one gives its bonus under Accessory)` : WEARABLES[v].name };
     });
   }
   addColor(pane('wear'), 'accColor', 'Accent color');
@@ -427,8 +428,8 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
   pane('weapon').appendChild(wrow);
   // Guardian accessory
   if (existing) {
-    pane('guard').appendChild(h('<p class="hint">Forged from a guardian’s core. Gives a buff.</p>'));
-    addRow(pane('guard'), 'trinket', 'Equipped', ['none', ...Object.keys(TRINKETS)], (v) => (v === 'none' ? 'none' : TRINKETS[v].name), (v) => {
+    pane('guard').appendChild(h('<p class="hint">Forged from a guardian’s core. <b>One</b> gives its bonus at a time; pick it here. You can still wear the others for looks under <b>Extras</b>.</p>'));
+    addRow(pane('guard'), 'trinket', 'Bonus from', ['none', ...Object.keys(TRINKETS)], (v) => (v === 'none' ? 'none' : TRINKETS[v].name), (v) => {
       if (v === 'none') return {};
       const t = TRINKETS[v], locked = !trinketsOwned.includes(v);
       return { locked, cls: 'trinket', title: `${t.name}: ${t.buff}${locked ? ` (forge it at the Shop after defeating ${t.from})` : ''}` };
