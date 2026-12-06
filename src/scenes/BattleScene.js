@@ -93,15 +93,20 @@ export default class BattleScene extends Phaser.Scene {
     this.practice = !!data.practice;
     // Sometimes two monsters team up (never for guardians or practice). Each is a bit weaker, and both attack.
     const duo = !data.boss && !data.practice && (data.duo ?? Math.random() < DUO_CHANCE[data.zone]);
-    const types = duo ? [data.type, pick(ZONES[data.zone].enemies)] : [data.type];
+    // Guardians bring two minions from their area.
+    const zoneMobs = ZONES[data.zone].enemies;
+    const types = data.boss ? [data.type, zoneMobs[0], zoneMobs[1] || zoneMobs[0]] : duo ? [data.type, pick(zoneMobs)] : [data.type];
     this.foes = types.map((type, i) => {
-      const stats = enemyStats(data.zone, data.boss);
+      const isBoss = data.boss && i === 0;
+      const stats = enemyStats(data.zone, isBoss);
       if (data.practice) Object.assign(stats, { maxHp: 12, hp: 12, atk: 2, xp: 4, gold: 0 });
       if (duo) { stats.maxHp = stats.hp = Math.round(stats.maxHp * 0.7); stats.atk = Math.max(1, Math.round(stats.atk * 0.65)); stats.xp = Math.round(stats.xp * 0.75); stats.gold = Math.round(stats.gold * 0.75); }
-      const name = data.practice ? 'Training Slime' : data.boss ? BOSS_TYPES[type].name : ENEMY_TYPES[type].name;
-      return { i, type, stats, name, idleTweens: [], idleTimers: [], idleOn: false };
+      if (data.boss && !isBoss) { stats.maxHp = stats.hp = Math.round(stats.maxHp * 0.55); stats.atk = Math.max(1, Math.round(stats.atk * 0.5)); stats.xp = Math.round(stats.xp * 0.5); stats.gold = Math.round(stats.gold * 0.5); }
+      const name = data.practice ? 'Training Slime' : isBoss ? BOSS_TYPES[type].name : ENEMY_TYPES[type].name;
+      return { i, type, stats, name, isBoss, idleTweens: [], idleTimers: [], idleOn: false };
     });
-    if (duo && this.foes[0].name === this.foes[1].name) { this.foes[0].name += ' A'; this.foes[1].name += ' B'; }
+    const seenNames = {};
+    for (const f of this.foes) if (this.foes.filter((g) => g.name === f.name).length > 1) { seenNames[f.name] = (seenNames[f.name] || 0) + 1; f.name += ' ' + 'ABC'[seenNames[f.name] - 1]; }
     this.cur = this.foes[0]; // the monster you're aiming at (and whichever one is acting)
     this.target = this.foes[0];
     this.startHp = this.save.hp;
@@ -154,12 +159,13 @@ export default class BattleScene extends Phaser.Scene {
     };
 
     const duoPos = [[248, 2.9], [334, 2.9]];
+    const bossPos = [[290, 2.6], [216, 2.1], [358, 2.1]]; // guardian in the middle, a minion either side
     for (const f of this.foes) {
-      const key = this.info.boss ? `boss-${f.type}` : `enemy-${f.type}`;
-      const [bx, sc] = this.duo ? duoPos[f.i] : [285, this.info.boss ? 3 : 3.5];
+      const key = f.isBoss ? `boss-${f.type}` : `enemy-${f.type}`;
+      const [bx, sc] = this.foes.length === 3 ? bossPos[f.i] : this.duo ? duoPos[f.i] : [285, this.info.boss ? 3 : 3.5];
       f.base = { x: bx, y: 70, scale: sc };
       f.flies = /bat|wraith|phantom|pharaoh/.test(f.type);
-      f.kind = enemyKind(f.type, this.info.boss);
+      f.kind = enemyKind(f.type, f.isBoss);
       f.sprite = this.add.sprite(bx, 70, key, 0).setScale(sc);
       f.sprite.play(`${key}-idle`);
       // Stand the monster on its platform: line its lowest painted pixel up with the pad's surface.
@@ -175,7 +181,7 @@ export default class BattleScene extends Phaser.Scene {
       f.base.y = groundY - lift - (low + 1 - fh / 2) * sc;
       f.top = (fh / 2 - high) * sc; // how far the sprite reaches above its centre
       f.sprite.y = f.base.y;
-      f.shadow = this.add.ellipse(bx, 100, this.duo ? 48 : 60, 12, 0x000000, 0.25);
+      f.shadow = this.add.ellipse(bx, 100, f.isBoss ? 70 : this.duo ? 44 : 60, 12, 0x000000, 0.25);
       f.sprite.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.duo && this.setTarget(f));
     }
     // The hero, drawn large and facing the monster, holding the weapon from the shop.
@@ -185,7 +191,7 @@ export default class BattleScene extends Phaser.Scene {
     this.playerSprite.play('hero-idle');
     // Both sides slide in from off-screen.
     this.marker = this.add.triangle(0, 0, 0, 0, 10, 0, 5, 7, 0xf7d794).setStrokeStyle(1, 0x1b1b2a).setVisible(false).setDepth(40);
-    this.enemySide = this.add.container(0, 0, [platform(this.duo ? 291 : 285, 99, this.duo ? 196 : 134, 22), ...this.foes.flatMap((f) => [f.shadow, f.sprite]), this.marker]);
+    this.enemySide = this.add.container(0, 0, [platform(this.foes.length === 3 ? 293 : this.duo ? 291 : 285, 99, this.foes.length === 3 ? 230 : this.duo ? 196 : 134, 22), ...this.foes.flatMap((f) => [f.shadow, f.sprite]), this.marker]);
     this.playerSide = this.add.container(0, 0, [platform(110, 149, 144, 24), this.playerSprite]);
     this.enemySide.x = 420;
     this.playerSide.x = -420;
@@ -199,12 +205,13 @@ export default class BattleScene extends Phaser.Scene {
     hud.innerHTML = `<div class="bh-box bh-player kh-battle kh"><div class="kh-ring"><canvas class="hud-face bh-face" width="32" height="32"></canvas></div>
         <div class="kh-info"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div><div class="bh-focus"></div></div></div>
       <button class="bh-pause" title="Pause (Esc)" aria-label="Pause"><i></i><i></i></button>
-      <div class="bh-foes">${this.foes.map((f) => `<div class="bh-box bh-enemy kh-battle kh kh-foe" data-foe="${f.i}"><div class="kh-info"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div></div>
+      <div class="bh-foes">${this.foes.map((f) => `<div class="bh-box bh-enemy kh-battle kh kh-foe${this.info.boss && !f.isBoss ? ' minion' : ''}" data-foe="${f.i}"><div class="kh-info"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div></div>
         <div class="kh-ring"><canvas class="hud-face bh-foe-face" width="48" height="48"></canvas></div></div>`).join('')}</div>`;
     document.getElementById('ui').appendChild(hud);
     this.hudEl = hud;
     for (const f of this.foes) this.as(f, () => this.paintFoeFace(hud.querySelector(`[data-foe="${f.i}"] .bh-foe-face`)));
     hud.classList.toggle('duo', this.duo);
+    hud.classList.toggle('trio', this.foes.length > 2);
     hud.querySelectorAll('.bh-enemy').forEach((el) => el.addEventListener('click', () => this.duo && this.setTarget(this.foes[Number(el.dataset.foe)])));
     hud.querySelector('.bh-pause').onclick = () => this.togglePause();
     // switching tabs or apps mid-fight pauses too (and the open question gets swapped on resume)
@@ -304,7 +311,7 @@ export default class BattleScene extends Phaser.Scene {
       loop({ targets: e, angle: { from: -4, to: 4 }, duration: 500, yoyo: true, ease: 'Sine.easeInOut' });
       every(1700, () => {
         if (!foe.idleOn) return;
-        const col = this.info.boss ? 0xd7bde2 : 0xf5deb3;
+        const col = foe.isBoss ? 0xd7bde2 : 0xf5deb3;
         for (let i = 0; i < 6; i++) {
           const d = this.add.circle(e.x + Phaser.Math.Between(-18, 18), e.y - 20, Phaser.Math.Between(1, 2), col, 0.9);
           this.enemySide.add(d);
@@ -829,6 +836,8 @@ export default class BattleScene extends Phaser.Scene {
   async run() {
     const intro = this.practice
       ? `A <b>Training Slime</b> wobbles forward. This is practice: you can't lose anything here.`
+      : this.info.boss
+      ? `<b>${esc(this.foes[0].name)}</b> rises with two minions! Every miss lets all of them attack. Tap a monster to aim at it.`
       : this.duo
       ? `<b>${esc(this.foes[0].name)}</b> and <b>${esc(this.foes[1].name)}</b> team up! Both attack when you miss. Tap a monster to aim at it.`
       : this.info.boss
@@ -1014,8 +1023,9 @@ export default class BattleScene extends Phaser.Scene {
         out.push([d.core, 1]);
         for (const [m, n] of Object.entries(d.mats)) out.push([m, n]);
       }
-    } else {
-      for (const f of this.foes) {
+    }
+    {
+      for (const f of this.foes.filter((x) => !x.isBoss)) {
         const m = ENEMY_DROPS[f.type];
         const r = Math.random();
         const n = r < 0.12 ? 0 : r < 0.8 ? 1 : 2;
@@ -1046,7 +1056,7 @@ export default class BattleScene extends Phaser.Scene {
     if (levels) this.levelUpFx(levels, before);
     if (this.practice) this.save.hp = Math.max(this.save.hp, this.startHp);
     this.refreshBars();
-    let msg = `${this.duo ? `<b>${esc(this.foes[0].name)}</b> and <b>${esc(this.foes[1].name)}</b> were` : `<b>${esc(this.enemyName)}</b> was`} defeated!<br>+${gained} XP${gold ? ` · +${gold} gold` : ''}`;
+    let msg = `${this.info.boss ? `<b>${esc(this.foes[0].name)}</b> and its minions were` : this.duo ? `<b>${esc(this.foes[0].name)}</b> and <b>${esc(this.foes[1].name)}</b> were` : `<b>${esc(this.enemyName)}</b> was`} defeated!<br>+${gained} XP${gold ? ` · +${gold} gold` : ''}`;
     const drops = this.rollDrops();
     if (drops.length) msg += `<br>Dropped: ${drops.map(([m, n]) => `${MATERIALS[m].icon} ${esc(MATERIALS[m].name)}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`;
     if (this.info.boss && this.info.rematch) {

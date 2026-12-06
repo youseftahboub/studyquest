@@ -600,3 +600,17 @@ body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices 
   #battle-hud.duo .bh-enemy .kh-info { min-width: 0; width: 104px; }
 }
 #battle-hud.duo .bh-enemy { pointer-events: auto; }
+/* guardian + two minions: the guardian keeps its full box, minions get slim name + HP rows */
+#battle-hud.trio .bh-foes { gap: 4px; }
+#battle-hud.trio .bh-enemy.minion .kh-ring { display: none; }
+#battle-hud.trio .bh-enemy.minion .kh-info { margin-right: 0; border-radius: 16px 0 0 16px; padding: 3px 12px 4px 12px; min-width: 170px; }
+#battle-hud.trio .bh-enemy.minion .bh-name { font-size: 13px; }
+#battle-hud.trio .bh-enemy.minion .bar.hp { height: 13px; }
+#battle-hud.trio .bh-enemy.minion .bar.hp span { font-size: 10px; line-height: 13px; }
+@media (max-width: 560px) {
+  #battle-hud.trio .bh-enemy.minion .kh-info { width: 112px; min-width: 0; padding: 2px 8px 3px; }
+  #battle-hud.trio .bh-enemy.minion .bh-name { font-size: 11px; }
+  #battle-hud.trio .bh-enemy.minion .bar.hp { height: 11px; }
+  #battle-hud.trio .bh-enemy.minion .bar.hp span { font-size: 9px; line-height: 11px; }
+  #battle-hud.trio .bh-pause { left: 18px; top: 116px; transform: none; }
+}
