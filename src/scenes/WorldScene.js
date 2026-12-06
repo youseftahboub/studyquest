@@ -489,7 +489,7 @@ export default class WorldScene extends Phaser.Scene {
       wipe('in').then(() => {
         this.scene.sleep();
         cam.setZoom(this.baseZoom).setRotation(0);
-        this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss, rematch: info.rematch, practice: info.practice });
+        this.scene.launch('Battle', { type: info.type, zone: info.zone, boss: info.boss, rematch: info.rematch, practice: info.practice, duo: info.duo });
       });
     });
   }

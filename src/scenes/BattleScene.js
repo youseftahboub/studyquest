@@ -17,6 +17,8 @@ const qtext = (t) => noOrphan(esc(t).replace(/\s*_{2,}\s*/g, ' <span class="blan
 import { buildHeroTexture } from '../textures.js';
 
 const GW = 400, GH = 240;
+const DUO_CHANCE = 0.2; // how often two monsters team up
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // Each area's monsters have fixed strength, tuned for its level band
 // (Meadow 1-5, Forest 5-10, Desert 10-15, Castle 15-20): about 3-5 correct answers per fight.
@@ -54,17 +56,56 @@ export default class BattleScene extends Phaser.Scene {
     super('Battle');
   }
 
+  // The animation and damage code talks about "the enemy"; with two monsters that means the current one.
+  get enemy() { return this.cur.stats; }
+  get enemySprite() { return this.cur.sprite; }
+  get enemyBase() { return this.cur.base; }
+  get enemyShadow() { return this.cur.shadow; }
+  get enemyName() { return this.cur.name; }
+  get alive() { return this.foes.filter((f) => f.stats.hp > 0); }
+  get duo() { return this.foes.length > 1; }
+
+  /** Runs fn with `foe` as the current monster, then goes back to your target. */
+  async as(foe, fn) {
+    this.cur = foe;
+    try { return await fn(); } finally { this.cur = this.target.stats.hp > 0 ? this.target : this.alive[0] || this.target; }
+  }
+
+  setTarget(foe) {
+    if (!foe || foe.stats.hp <= 0) return;
+    this.target = foe;
+    this.cur = foe;
+    this.hudEl?.querySelectorAll('.bh-enemy').forEach((el) => el.classList.toggle('targeted', this.duo && Number(el.dataset.foe) === foe.i));
+    if (this.marker) {
+      this.marker.setVisible(this.duo && !this.ended);
+      this.tweens.killTweensOf(this.marker);
+      const top = foe.base.y - foe.top - 10;
+      this.marker.setPosition(foe.base.x, top);
+      this.tweens.add({ targets: this.marker, y: top - 4, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+  }
+
   create(data) {
     this.app = this.registry.get('app');
     this.save = this.app.save;
     this.info = data;
     this.zone = ZONES[data.zone];
-    this.enemy = enemyStats(data.zone, data.boss);
-    if (data.practice) Object.assign(this.enemy, { maxHp: 12, hp: 12, atk: 2, xp: 4, gold: 0 });
     this.practice = !!data.practice;
+    // Sometimes two monsters team up (never for guardians or practice). Each is a bit weaker, and both attack.
+    const duo = !data.boss && !data.practice && (data.duo ?? Math.random() < DUO_CHANCE);
+    const types = duo ? [data.type, pick(ZONES[data.zone].enemies)] : [data.type];
+    this.foes = types.map((type, i) => {
+      const stats = enemyStats(data.zone, data.boss);
+      if (data.practice) Object.assign(stats, { maxHp: 12, hp: 12, atk: 2, xp: 4, gold: 0 });
+      if (duo) { stats.maxHp = stats.hp = Math.round(stats.maxHp * 0.7); stats.atk = Math.max(1, Math.round(stats.atk * 0.65)); stats.xp = Math.round(stats.xp * 0.75); stats.gold = Math.round(stats.gold * 0.75); }
+      const name = data.practice ? 'Training Slime' : data.boss ? BOSS_TYPES[type].name : ENEMY_TYPES[type].name;
+      return { i, type, stats, name, idleTweens: [], idleTimers: [], idleOn: false };
+    });
+    if (duo && this.foes[0].name === this.foes[1].name) { this.foes[0].name += ' A'; this.foes[1].name += ' B'; }
+    this.cur = this.foes[0]; // the monster you're aiming at (and whichever one is acting)
+    this.target = this.foes[0];
     this.startHp = this.save.hp;
     this.shielded = false;
-    this.enemyName = data.practice ? 'Training Slime' : data.boss ? BOSS_TYPES[data.type].name : ENEMY_TYPES[data.type].name;
     this.focus = hasBuff(this.save, 'cape') ? 1 : 0; // Mossweave Cape
     this.recent = [];
     this.ended = false;
@@ -112,31 +153,39 @@ export default class BattleScene extends Phaser.Scene {
       return g;
     };
 
-    const key = this.info.boss ? `boss-${this.info.type}` : `enemy-${this.info.type}`;
-    this.enemyBase = { x: 285, y: this.info.boss ? 62 : 70, scale: this.info.boss ? 3 : 3.5 };
-    this.enemyFlies = /bat|wraith|phantom|pharaoh/.test(this.info.type);
-    this.enemySprite = this.add.sprite(this.enemyBase.x, this.enemyBase.y, key, 0).setScale(this.enemyBase.scale);
-    this.enemySprite.play(`${key}-idle`);
-    // Stand the monster on its platform: line its lowest painted pixel up with the pad's surface.
-    {
+    const duoPos = [[248, 2.9], [334, 2.9]];
+    for (const f of this.foes) {
+      const key = this.info.boss ? `boss-${f.type}` : `enemy-${f.type}`;
+      const [bx, sc] = this.duo ? duoPos[f.i] : [285, this.info.boss ? 3 : 3.5];
+      f.base = { x: bx, y: 70, scale: sc };
+      f.flies = /bat|wraith|phantom|pharaoh/.test(f.type);
+      f.kind = enemyKind(f.type, this.info.boss);
+      f.sprite = this.add.sprite(bx, 70, key, 0).setScale(sc);
+      f.sprite.play(`${key}-idle`);
+      // Stand the monster on its platform: line its lowest painted pixel up with the pad's surface.
       const fr = this.textures.getFrame(key, 0), fh = fr.height;
-      let low = fh - 1;
+      let low = fh - 1, high = 0;
       scan: for (let y = fh - 1; y >= 0; y--) for (let x = 0; x < fr.width; x++) {
         if (this.textures.getPixelAlpha(x, y, key, 0) > 0) { low = y; break scan; }
       }
-      const groundY = 101; // just inside the top of the pad so it reads as standing on it
-      const lift = this.enemyFlies ? 16 : 0; // flyers hover a little above their shadow
-      this.enemyBase.y = groundY - lift - (low + 1 - fh / 2) * this.enemyBase.scale;
-      this.enemySprite.y = this.enemyBase.y;
+      scan2: for (let y = 0; y < fh; y++) for (let x = 0; x < fr.width; x++) {
+        if (this.textures.getPixelAlpha(x, y, key, 0) > 0) { high = y; break scan2; }
+      }
+      const groundY = 101, lift = f.flies ? 16 : 0;
+      f.base.y = groundY - lift - (low + 1 - fh / 2) * sc;
+      f.top = (fh / 2 - high) * sc; // how far the sprite reaches above its centre
+      f.sprite.y = f.base.y;
+      f.shadow = this.add.ellipse(bx, 100, this.duo ? 48 : 60, 12, 0x000000, 0.25);
+      f.sprite.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.duo && this.setTarget(f));
     }
-    this.enemyShadow = this.add.ellipse(285, 100, 60, 12, 0x000000, 0.25);
     // The hero, drawn large and facing the monster, holding the weapon from the shop.
     buildHeroTexture(this, this.save.look, this.save.gear?.weapon || 0);
     this.playerBase = { x: 114, y: 104, scale: 1.7 };
     this.playerSprite = this.add.sprite(this.playerBase.x, this.playerBase.y, 'hero-battle', 0).setScale(this.playerBase.scale);
     this.playerSprite.play('hero-idle');
     // Both sides slide in from off-screen.
-    this.enemySide = this.add.container(0, 0, [platform(285, 99, 134, 22), this.enemyShadow, this.enemySprite]);
+    this.marker = this.add.triangle(0, 0, 0, 0, 10, 0, 5, 7, 0xf7d794).setStrokeStyle(1, 0x1b1b2a).setVisible(false).setDepth(40);
+    this.enemySide = this.add.container(0, 0, [platform(this.duo ? 291 : 285, 99, this.duo ? 196 : 134, 22), ...this.foes.flatMap((f) => [f.shadow, f.sprite]), this.marker]);
     this.playerSide = this.add.container(0, 0, [platform(110, 149, 144, 24), this.playerSprite]);
     this.enemySide.x = 420;
     this.playerSide.x = -420;
@@ -150,11 +199,13 @@ export default class BattleScene extends Phaser.Scene {
     hud.innerHTML = `<div class="bh-box bh-player kh-battle kh"><div class="kh-ring"><canvas class="hud-face bh-face" width="32" height="32"></canvas></div>
         <div class="kh-info"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div><div class="bh-focus"></div></div></div>
       <button class="bh-pause" title="Pause (Esc)" aria-label="Pause"><i></i><i></i></button>
-      <div class="bh-box bh-enemy kh-battle kh kh-foe"><div class="kh-info"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div></div>
-        <div class="kh-ring"><canvas class="hud-face bh-foe-face" width="48" height="48"></canvas></div></div>`;
+      <div class="bh-foes">${this.foes.map((f) => `<div class="bh-box bh-enemy kh-battle kh kh-foe" data-foe="${f.i}"><div class="kh-info"><div class="bh-name"></div><div class="bar hp"><i></i><span></span></div></div>
+        <div class="kh-ring"><canvas class="hud-face bh-foe-face" width="48" height="48"></canvas></div></div>`).join('')}</div>`;
     document.getElementById('ui').appendChild(hud);
     this.hudEl = hud;
-    this.paintFoeFace(hud.querySelector('.bh-foe-face'));
+    for (const f of this.foes) this.as(f, () => this.paintFoeFace(hud.querySelector(`[data-foe="${f.i}"] .bh-foe-face`)));
+    hud.classList.toggle('duo', this.duo);
+    hud.querySelectorAll('.bh-enemy').forEach((el) => el.addEventListener('click', () => this.duo && this.setTarget(this.foes[Number(el.dataset.foe)])));
     hud.querySelector('.bh-pause').onclick = () => this.togglePause();
     // switching tabs or apps mid-fight pauses too (and the open question gets swapped on resume)
     this.onHidden = () => { if (document.hidden && !this.ended) this.pause(); };
@@ -181,7 +232,11 @@ export default class BattleScene extends Phaser.Scene {
       box.querySelector('span').textContent = `HP ${Math.max(0, hp)}/${max}`;
     };
     if (!this.hudEl) return;
-    set(this.hudEl.querySelector('.bh-enemy'), `${this.enemyName}${this.info.boss ? ' ' : ''}`, this.enemy.hp, this.enemy.maxHp);
+    for (const f of this.foes) {
+      const box = this.hudEl.querySelector(`[data-foe="${f.i}"]`);
+      set(box, f.name, f.stats.hp, f.stats.maxHp);
+      box.classList.toggle('down', f.stats.hp <= 0);
+    }
     set(this.hudEl.querySelector('.bh-player'), `${this.save.name}  Lv ${this.save.level}`, this.save.hp, st.maxHp, true);
     this.hudEl.querySelector('.bh-focus').textContent = `Focus ${'◆'.repeat(this.focus)}${'◇'.repeat(MAX_FOCUS - this.focus)}${this.shielded ? '  ' : ''}`;
     updateHud(this.app);
@@ -209,17 +264,18 @@ export default class BattleScene extends Phaser.Scene {
     wipe('out');
     this.tweens.add({ targets: this.playerSide, x: 0, duration: 520, ease: 'Cubic.easeOut' });
     await this.tween({ targets: this.enemySide, x: 0, duration: 560, ease: 'Cubic.easeOut' });
-    const e = this.enemySprite, b = this.enemyBase;
-    await this.tween({ targets: e, scaleY: b.scale * 0.8, scaleX: b.scale * 1.15, duration: 90, yoyo: true });
-    this.startIdle();
+    await Promise.all(this.foes.map((f) => this.tween({ targets: f.sprite, scaleY: f.base.scale * 0.8, scaleX: f.base.scale * 1.15, duration: 90, yoyo: true })));
+    for (const f of this.foes) this.startIdle(f);
+    this.setTarget(this.foes[0]);
   }
 
-  startIdle() {
-    const e = this.enemySprite, b = this.enemyBase, sh = this.enemyShadow;
-    this.stopIdle();
-    const kind = enemyKind(this.info.type, this.info.boss);
-    const loop = (cfg) => { const t = this.tweens.add({ repeat: -1, ...cfg }); this.idleTweens.push(t); return t; };
-    const every = (ms, fn) => this.idleTimers.push(this.time.addEvent({ delay: ms, loop: true, callback: fn }));
+  startIdle(foe = this.cur) {
+    if (foe.stats.hp <= 0) return;
+    const e = foe.sprite, b = foe.base, sh = foe.shadow;
+    this.stopIdle(foe);
+    const kind = foe.kind;
+    const loop = (cfg) => { const t = this.tweens.add({ repeat: -1, ...cfg }); foe.idleTweens.push(t); return t; };
+    const every = (ms, fn) => foe.idleTimers.push(this.time.addEvent({ delay: ms, loop: true, callback: fn }));
     if (kind === 'bat') {
       // flutters around in a lazy figure-eight
       loop({ targets: e, x: b.x + 14, duration: 1400, yoyo: true, ease: 'Sine.easeInOut' });
@@ -234,7 +290,7 @@ export default class BattleScene extends Phaser.Scene {
     } else if (kind === 'slime') {
       // every so often it hops and lands with a splat
       every(2300, () => {
-        if (!this.idleOn) return;
+        if (!foe.idleOn) return;
         this.tweens.chain({ targets: e, tweens: [
           { y: b.y - 14, scaleX: b.scale * 0.92, scaleY: b.scale * 1.1, duration: 220, ease: 'Quad.easeOut' },
           { y: b.y, scaleX: b.scale, scaleY: b.scale, duration: 200, ease: 'Quad.easeIn' },
@@ -247,7 +303,7 @@ export default class BattleScene extends Phaser.Scene {
       loop({ targets: [e, sh], x: '+=10', duration: 1000, yoyo: true, ease: 'Sine.easeInOut' });
       loop({ targets: e, angle: { from: -4, to: 4 }, duration: 500, yoyo: true, ease: 'Sine.easeInOut' });
       every(1700, () => {
-        if (!this.idleOn) return;
+        if (!foe.idleOn) return;
         const col = this.info.boss ? 0xd7bde2 : 0xf5deb3;
         for (let i = 0; i < 6; i++) {
           const d = this.add.circle(e.x + Phaser.Math.Between(-18, 18), e.y - 20, Phaser.Math.Between(1, 2), col, 0.9);
@@ -258,8 +314,8 @@ export default class BattleScene extends Phaser.Scene {
     } else if (kind === 'skeleton') {
       // shuffles forward and back with a rattle on each step
       every(1400, () => {
-        if (!this.idleOn) return;
-        const dir = (this.skStep = -(this.skStep || 1));
+        if (!foe.idleOn) return;
+        const dir = (foe.skStep = -(foe.skStep || 1));
         this.tweens.chain({ targets: e, tweens: [
           { x: b.x + dir * 8, y: b.y - 4, duration: 160, ease: 'Quad.easeOut' },
           { y: b.y, duration: 120, ease: 'Quad.easeIn' },
@@ -270,18 +326,18 @@ export default class BattleScene extends Phaser.Scene {
     } else {
       loop({ targets: e, scaleY: b.scale * 0.92, scaleX: b.scale * 1.06, y: b.y + 2, duration: 650, yoyo: true, ease: 'Sine.easeInOut' });
     }
-    this.idleOn = true;
+    foe.idleOn = true;
   }
 
-  stopIdle() {
-    this.idleOn = false;
-    for (const t of this.idleTweens || []) t.stop();
-    for (const t of this.idleTimers || []) t.remove();
-    this.idleTweens = []; this.idleTimers = [];
-    const e = this.enemySprite, b = this.enemyBase;
-    this.tweens.killTweensOf(e); this.tweens.killTweensOf(this.enemyShadow);
+  stopIdle(foe = this.cur) {
+    foe.idleOn = false;
+    for (const t of foe.idleTweens) t.stop();
+    for (const t of foe.idleTimers) t.remove();
+    foe.idleTweens = []; foe.idleTimers = [];
+    const e = foe.sprite, b = foe.base;
+    this.tweens.killTweensOf(e); this.tweens.killTweensOf(foe.shadow);
     e.setPosition(b.x, b.y).setScale(b.scale).setAngle(0).setAlpha(1);
-    this.enemyShadow.setPosition(b.x, 100).setScale(1);
+    foe.shadow.setPosition(b.x, 100).setScale(1);
   }
 
 
@@ -520,6 +576,7 @@ export default class BattleScene extends Phaser.Scene {
     this.ring(e.x, e.y, 0xffffff, 6, 50, 400);
     e.setVisible(false);
     this.enemyShadow.setVisible(false);
+    if (this.alive.length) return; // the other monster is still standing
     // hero raises the sword and hops twice
     const p = this.playerSprite, b = this.playerBase;
     p.anims.stop();
@@ -664,6 +721,7 @@ export default class BattleScene extends Phaser.Scene {
   }
 
   ask(q) {
+    this.lastQ = q;
     const st = derivedStats(this.save);
     let total = (q.mode === 'type' ? 30 : 20) + 1.5 * st.wis + (this.info.boss ? -3 : 0) + (hasBuff(this.save, 'amulet') ? 3 : 0);
     const useTimer = this.app.settings.timer && !this.practice;
@@ -756,6 +814,8 @@ export default class BattleScene extends Phaser.Scene {
   async run() {
     const intro = this.practice
       ? `A <b>Training Slime</b> wobbles forward. This is practice: you can't lose anything here.`
+      : this.duo
+      ? `<b>${esc(this.foes[0].name)}</b> and <b>${esc(this.foes[1].name)}</b> team up! Both attack when you miss. Tap a monster to aim at it.`
       : this.info.boss
       ? `<b>${esc(this.enemyName)}</b> rises! Every answer counts — its questions hit hard.`
       : `A wild <b>${esc(this.enemyName)}</b> appears! It attacks with questions.`;
@@ -791,7 +851,7 @@ export default class BattleScene extends Phaser.Scene {
         this.refreshBars();
         const r = await this.playerTurn(res.fast, gained);
         if (r === 'fled') return this.end('fled');
-        if (this.enemy.hp <= 0) return this.victory();
+        if (!this.alive.length) return this.victory();
       } else {
         audio.sfxPlay('wrong');
         this.pulsePanel(false);
@@ -807,9 +867,11 @@ export default class BattleScene extends Phaser.Scene {
           const [b] = this.setPanel('Study moment', html, [{ label: 'Got it — brace yourself ▶' }]);
           b.addEventListener('click', resolve);
         });
-        this.setPanel(`${this.enemyName} attacks!`, '<p>…</p>');
-        await this.enemyAttack();
-        if (this.save.hp <= 0) return this.defeat();
+        for (const f of this.alive) {
+          this.setPanel(`${f.name} attacks!`, '<p>…</p>');
+          await this.as(f, () => this.enemyAttack());
+          if (this.save.hp <= 0) return this.defeat();
+        }
       }
     }
   }
@@ -859,9 +921,18 @@ export default class BattleScene extends Phaser.Scene {
       await this.playerAttackAnim(big || crit, choice);
       audio.sfxPlay(crit || big ? 'crit' : 'hit');
       this.enemy.hp -= dmg;
-      this.floatText(285, 30, `${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#f1c40f' : '#ffffff');
+      this.floatText(this.enemyBase.x, 30, `${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#f1c40f' : '#ffffff');
       this.refreshBars();
       await this.wait(350);
+      if (this.enemy.hp <= 0 && this.alive.length) {
+        // one down, one to go
+        const down = this.cur;
+        await this.enemyDeathAnim();
+        audio.sfxPlay('victory');
+        this.floatText(down.base.x, 20, 'DEFEATED', '#f7d794');
+        this.setTarget(this.alive[0]);
+        this.refreshBars();
+      }
     };
     if (choice === 'strike') await hit(1, 'You attack!');
     if (choice === 'blast') await hit(1.8, 'Brain Blast!', true);
@@ -872,7 +943,7 @@ export default class BattleScene extends Phaser.Scene {
     }
     if (choice === 'double') {
       await hit(0.75, 'Double Strike!');
-      if (this.enemy.hp > 0) await hit(0.75, '…and again!');
+      if (this.alive.length) await hit(0.75, '…and again!');
     }
     if (choice === 'fury') {
       this.focus = 0;
@@ -929,10 +1000,12 @@ export default class BattleScene extends Phaser.Scene {
         for (const [m, n] of Object.entries(d.mats)) out.push([m, n]);
       }
     } else {
-      const m = ENEMY_DROPS[this.info.type];
-      const r = Math.random();
-      const n = r < 0.12 ? 0 : r < 0.8 ? 1 : 2;
-      if (m && n) out.push([m, n]);
+      for (const f of this.foes) {
+        const m = ENEMY_DROPS[f.type];
+        const r = Math.random();
+        const n = r < 0.12 ? 0 : r < 0.8 ? 1 : 2;
+        if (m && n) { const have = out.find((o) => o[0] === m); if (have) have[1] += n; else out.push([m, n]); }
+      }
     }
     for (const [m, n] of out) addMaterial(this.save, m, n);
     return out;
@@ -942,11 +1015,14 @@ export default class BattleScene extends Phaser.Scene {
     this.ended = true;
     audio.stop();
     audio.sfxPlay('victory');
-    await this.enemyDeathAnim();
+    this.marker?.setVisible(false);
+    if (this.cur.sprite.visible) await this.enemyDeathAnim();
+    else { const p = this.playerSprite; p.anims.stop(); p.setFrame(4); await this.tween({ targets: p, y: this.playerBase.y - 14, duration: 160, yoyo: true }); }
     const before = this.save.level;
-    const { gained, levels, capNews } = gainXp(this.save, this.enemy.xp);
+    const xp = this.foes.reduce((a, f) => a + f.stats.xp, 0), gold = this.foes.reduce((a, f) => a + f.stats.gold, 0);
+    const { gained, levels, capNews } = gainXp(this.save, xp);
     if (capNews) this.capToast();
-    this.save.gold += this.enemy.gold;
+    this.save.gold += gold;
     if (!this.practice) this.save.totals.battlesWon++;
     if (this.info.boss) {
       if (!this.save.bossesDefeated.includes(this.info.type)) this.save.bossesDefeated.push(this.info.type);
@@ -955,7 +1031,7 @@ export default class BattleScene extends Phaser.Scene {
     if (levels) this.levelUpFx(levels, before);
     if (this.practice) this.save.hp = Math.max(this.save.hp, this.startHp);
     this.refreshBars();
-    let msg = `<b>${esc(this.enemyName)}</b> was defeated!<br>+${gained} XP${this.enemy.gold ? ` · +${this.enemy.gold} gold` : ''}`;
+    let msg = `${this.duo ? `<b>${esc(this.foes[0].name)}</b> and <b>${esc(this.foes[1].name)}</b> were` : `<b>${esc(this.enemyName)}</b> was`} defeated!<br>+${gained} XP${gold ? ` · +${gold} gold` : ''}`;
     const drops = this.rollDrops();
     if (drops.length) msg += `<br>Dropped: ${drops.map(([m, n]) => `${MATERIALS[m].icon} ${esc(MATERIALS[m].name)}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`;
     if (this.info.boss && this.info.rematch) {

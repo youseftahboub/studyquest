@@ -584,3 +584,19 @@ body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices 
 .pack { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
 .pack small { display: block; opacity: .75; font-size: 12px; margin-top: 2px; }
 #battle-ui .b-q, #battle-ui .b-choices button { text-wrap: pretty; }
+
+/* 2v1 battles: the two monster boxes stack on the right; tap one (or the monster) to aim at it */
+#battle-hud .bh-foes { display: grid; gap: 6px; justify-items: end; }
+#battle-hud.duo .bh-enemy { cursor: pointer; }
+#battle-hud.duo .bh-enemy .kh-ring { width: 76px; height: 76px; padding: 6px; }
+#battle-hud.duo .bh-enemy .kh-ring .hud-face { width: 64px; height: 64px; }
+#battle-hud.duo .bh-enemy .kh-info { min-width: 200px; padding-top: 6px; padding-bottom: 7px; }
+#battle-hud .bh-enemy.targeted .kh-info { border-color: #f7d794; box-shadow: 0 0 0 2px rgba(247, 215, 148, .35), 0 3px 8px rgba(0, 0, 0, .45); }
+#battle-hud .bh-enemy.targeted .bh-name::before { content: '▸ '; color: #f7d794; }
+#battle-hud .bh-enemy.down { opacity: .45; filter: grayscale(.8); pointer-events: none; }
+@media (max-width: 560px) {
+  #battle-hud.duo .bh-enemy .kh-ring { width: 50px; height: 50px; padding: 4px; }
+  #battle-hud.duo .bh-enemy .kh-ring .hud-face { width: 42px; height: 42px; }
+  #battle-hud.duo .bh-enemy .kh-info { min-width: 0; width: 104px; }
+}
+#battle-hud.duo .bh-enemy { pointer-events: auto; }
