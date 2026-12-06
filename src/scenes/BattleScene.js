@@ -772,7 +772,12 @@ export default class BattleScene extends Phaser.Scene {
       if (this.recent.length > 4) this.recent.shift();
 
       const res = await this.ask(q);
-      if (res.reroll) { this.recent.pop(); continue; } // came back from pause: fresh question
+      if (res.reroll) {
+        // came back from pause: show a different question now, but this one isn't done.
+        // It isn't scored, and it goes back into this round so it comes up again later.
+        this.save.roundSeen = (this.save.roundSeen || []).filter((id) => id !== q.itemId);
+        continue;
+      }
       recordAnswer(this.save, q.itemId, res.correct);
 
       if (res.correct) {
