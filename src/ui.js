@@ -1283,6 +1283,11 @@ export function showAddMaterial(app, back, initialFiles = null) {
       <small class="${f.error ? 'err' : ''}">${f.error ? esc(f.error) : f.res ? `${f.res.count} ${f.res.unit}${f.res.count === 1 ? '' : 's'}${f.res.pics ? ` · ${f.res.pics} picture${f.res.pics === 1 ? '' : 's'}` : ''}${f.res.scanned ? ' · scanned' : ''}` : 'reading…'}</small></li>`).join('');
     $('.merge-opt').hidden = ok.length < 2;
     $('.file-actions').hidden = !ok.length || files.some((f) => !f.res && !f.error);
+    // ready-made deck files need no AI: show one plain "Add deck" button instead
+    const allDecks = ok.length && ok.every((f) => f.res.kind === 'deck');
+    const aiBtn = $('[data-act=ai]'), offBtn = node.querySelector('.file-actions [data-act=offline]');
+    if (allDecks) { aiBtn.hidden = true; offBtn.hidden = false; offBtn.textContent = ok.length > 1 ? 'Add decks' : 'Add deck'; }
+    else { aiBtn.hidden = !mode; offBtn.hidden = !!mode; offBtn.textContent = 'Extract terms'; }
   };
 
   const loadFiles = async (picked) => {
