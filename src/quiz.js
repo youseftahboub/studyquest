@@ -15,20 +15,17 @@ function weightOf(save, item, now) {
   return w;
 }
 
-/** Remembers recent questions across battles. A card sits out until most of the pool has had a turn. */
+/** Remembers recent questions across battles, and which cards have had their turn this round. */
 export function noteAsked(save, itemId, poolSize) {
   const keep = Math.max(1, Math.min(60, Math.floor(poolSize * 0.7)));
   const r = (save.recentQ ||= []).filter((id) => id !== itemId);
   r.push(itemId);
   save.recentQ = r.slice(-keep);
+  const round = (save.roundSeen ||= []);
+  if (!round.includes(itemId)) round.push(itemId);
 }
 
-export function pickWeighted(save, items, recent = []) {
-  const now = Date.now();
-  const keep = Math.max(1, Math.floor(items.length * 0.7));
-  const avoid = new Set([...(save.recentQ || []).slice(-keep), ...recent]);
-  const pool = items.filter((i) => !avoid.has(i.id));
-  const list = pool.length ? pool : items.filter((i) => !recent.includes(i.id)).length ? items.filter((i) => !recent.includes(i.id)) : items;
+const pickByWeight = (save, list, now) => {
   const weights = list.map((i) => weightOf(save, i, now));
   const total = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * total;
@@ -37,6 +34,26 @@ export function pickWeighted(save, items, recent = []) {
     if (r <= 0) return list[k];
   }
   return list[list.length - 1];
+};
+
+/**
+ * Rounds: every card in your active decks gets asked once before any card comes back,
+ * except cards you just missed, which return sooner (about 1 question in 4) until you get them right.
+ */
+export function pickWeighted(save, items, recent = []) {
+  const now = Date.now();
+  const keep = Math.max(1, Math.floor(items.length * 0.7));
+  const avoid = new Set([...(save.recentQ || []).slice(-Math.min(keep, 8)), ...recent]);
+  const missed = items.filter((i) => !avoid.has(i.id) && save.cardStats[i.id]?.seen && save.cardStats[i.id].box === 0);
+  if (missed.length && Math.random() < 0.25) return pickByWeight(save, missed, now);
+  const round = new Set(save.roundSeen || []);
+  let fresh = items.filter((i) => !round.has(i.id) && !avoid.has(i.id));
+  if (!fresh.length && !items.some((i) => !round.has(i.id))) {
+    save.roundSeen = []; // everything had a turn: start a new round
+    fresh = items.filter((i) => !avoid.has(i.id));
+  }
+  const list = fresh.length ? fresh : items.filter((i) => !recent.includes(i.id)).length ? items.filter((i) => !recent.includes(i.id)) : items;
+  return list[Math.floor(Math.random() * list.length)];
 }
 
 /** How many cards can actually show up in battle right now. */

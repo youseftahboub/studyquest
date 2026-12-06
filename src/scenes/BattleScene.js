@@ -11,7 +11,9 @@ import { updateHud, toast, wipe } from '../ui.js';
 import { escapeHtml as esc, rand, randInt } from '../util.js';
 
 /** Question text with any ____ shown as a clear, spaced-out blank instead of an underscore run that blends into the words. */
-const qtext = (t) => esc(t).replace(/\s*_{2,}\s*/g, ' <span class="blank" aria-label="blank"></span> ').trim();
+// keep the last few words together so a line never ends with one stranded word ("This is:")
+const noOrphan = (h) => h.replace(/ ([^\s<>]{1,12}) ([^\s<>]{1,12})$/, '&nbsp;$1&nbsp;$2');
+const qtext = (t) => noOrphan(esc(t).replace(/\s*_{2,}\s*/g, ' <span class="blank" aria-label="blank"></span> ').trim());
 import { buildHeroTexture } from '../textures.js';
 
 const GW = 400, GH = 240;

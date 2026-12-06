@@ -583,3 +583,4 @@ body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices 
 .pack-list { display: grid; gap: 8px; }
 .pack { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
 .pack small { display: block; opacity: .75; font-size: 12px; margin-top: 2px; }
+#battle-ui .b-q, #battle-ui .b-choices button { text-wrap: pretty; }

@@ -113,7 +113,8 @@ export function sanitizeSave(raw, slot) {
     decks,
     activeDeckIds: ids(s.activeDeckIds, (k) => deckIds.has(k)),
     cardStats: keyed(s.cardStats, (c) => (isObj(c) ? { box: int(c.box, 0, 0, 20), seen: int(c.seen, 0, 0, 1e7), correct: int(c.correct, 0, 0, 1e7), last: int(c.last, 0, 0, 9e15) } : { box: 0, seen: 0, correct: 0, last: 0 })),
-    recentQ: ids(s.recentQ, () => true, 50),
+    recentQ: ids(s.recentQ, () => true, 100),
+    roundSeen: ids(s.roundSeen, () => true, 5000),
     totals: {
       answered: int(totals.answered, 0, 0, 1e8), correct: int(totals.correct, 0, 0, 1e8), battlesWon: int(totals.battlesWon, 0, 0, 1e8),
       bestStreak: int(totals.bestStreak, 0, 0, 1e8), streak: int(totals.streak, 0, 0, 1e8),
