@@ -498,6 +498,11 @@ export default class BattleScene extends Phaser.Scene {
       // (kesa-giri, high to low), a beat of stillness, then the hit lands
       const ghosts = [];
       const ghost = () => { const g = this.add.image(p.x, p.y, p.texture.key, 2).setScale(b.scale).setAlpha(0.35).setTint(tint).setDepth(p.depth - 1); this.playerSide.add(g); ghosts.push(g); this.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() }); };
+      // unsheathe: a gleam runs out of the scabbard at the hip
+      const k = b.scale, hx = p.x - (HERO_W / 2) * k, hy = p.y - (HERO_H / 2) * k;
+      const draw = this.add.rectangle(hx + 21 * k, hy + 35 * k, 4, 2, 0xffffff).setDepth(33).setOrigin(0, 0.5).setAngle(-26);
+      this.tweens.add({ targets: draw, width: 30, alpha: 0, duration: 160, ease: 'Quad.easeOut', onComplete: () => draw.destroy() });
+      audio.sfxPlay('draw');
       const trail = this.time.addEvent({ delay: 18, loop: true, callback: ghost });
       await this.tween({ targets: p, x: Math.min(380, e.x + 58) - this.playerSide.x, y: 84, duration: 100, ease: 'Quad.easeIn' }); // straight past it
       trail.remove();
@@ -509,7 +514,12 @@ export default class BattleScene extends Phaser.Scene {
       this.tweens.add({ targets: [cut, glow], scaleY: 4, alpha: 0, duration: 200, onComplete: () => { cut.destroy(); glow.destroy(); } });
       hit(big ? 16 : 12);
       audio.sfxPlay('crit');
-      return back(80);
+      await back(80);
+      // and sheathe: the blade slides home with a soft click and a glint at the hip
+      const glint = this.add.star(hx + 21 * k, hy + 35 * k, 4, 1, 5, 0xffffff).setDepth(33);
+      this.tweens.add({ targets: glint, scale: 1.8, angle: 90, alpha: 0, duration: 260, onComplete: () => glint.destroy() });
+      audio.sfxPlay('sheathe');
+      return;
     }
     // sword
     await this.tween({ targets: p, x: 200, y: 82, duration: 120, ease: 'Quad.easeIn' }); // dash

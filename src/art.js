@@ -1107,15 +1107,15 @@ const FAR_ARM = {
   bow: { guard: { elbow: [21, 21.8], hand: [27.6, 21.8] }, thrust: { elbow: [21.6, 23], hand: [28.4, 23.4] } },
   lance: { guard: { elbow: [19.4, 24.8], hand: [25.2, 26.8] }, thrust: { elbow: [19.6, 23.4], hand: [24.6, 24.6] } },
   scythe: { guard: { elbow: [13.4, 26.4], hand: [13, 30.4] } },
-  // chudan-no-kamae: both hands at the belly, blade forward; after the diagonal cut, a low follow-through
-  katana: { guard: { elbow: [18.4, 27.4], hand: [22.2, 29.6] }, thrust: { elbow: [19.4, 26.6], hand: [25.8, 29] } },
+  // iai stance: left hand on the scabbard at the hip, right hand on the hilt, ready to draw; after the cut, a low follow-through
+  katana: { guard: { elbow: [15.6, 28.6], hand: [19.6, 31.2] }, thrust: { elbow: [19.4, 26.6], hand: [25.8, 29] } },
 };
 const NEAR_ARM = {
   pistols: { guard: { elbow: [20.6, 26], hand: [26.4, 27.6] } },
   bow: { guard: { elbow: [12.6, 22.2], hand: [19.4, 21.8] }, thrust: { elbow: [10.4, 23.4], hand: [14, 21.4] } },
   lance: { guard: { elbow: [18.2, 27.4], hand: [19.4, 30.2] } },
   scythe: { guard: { elbow: [18.6, 28.4], hand: [20.2, 25.4] } },
-  katana: { guard: { elbow: [20.4, 26.8], hand: [25.4, 27.4] }, thrust: { elbow: [22.4, 25.4], hand: [28.4, 27.6] } },
+  katana: { guard: { elbow: [21.6, 26], hand: [24.6, 28.4] }, thrust: { elbow: [22.4, 25.4], hand: [28.4, 27.6] } },
 };
 
 /** Draws a weapon held at the hand position for a pose: guard (hands ~24,29), thrust (hand 29,24), raise (hand 27.6,12.4). */
@@ -1136,9 +1136,19 @@ export function drawWeapon(U, kind, pose, W) {
       U.poly([[bx - uy * 0.7, by + ux * 0.7], [mx - uy * 0.8, my + ux * 0.8], [tipx, tipy], [mx + uy * 0.5, my - ux * 0.5], [bx + uy * 0.7, by - ux * 0.7]], B);
       U.line(bx + uy * 0.5, by - ux * 0.5, mx + uy * 0.4, my - ux * 0.4, E, 0.6); U.line(mx + uy * 0.4, my - ux * 0.4, tipx, tipy, E, 0.6);
     };
-    if (pose === 'thrust') kat(23.4, 30.2, 28.2, 28.2, 41, 36.4, -1.2); // follow-through: blade low and forward after the cut
-    else if (pose === 'raise') kat(27.6, 15.4, 27.8, 11.4, 29.4, -4.6, 0.8);
-    else kat(20.6, 31, 26.4, 26.8, 40.4, 15.6, 1); // chudan: two hands at the belly, tip at the enemy's eyes
+    // the scabbard (saya) rides at the left hip, pointing back and down; the hilt sticks out forward
+    const saya = '#1e1e2a', sayaHi = '#3a3a52';
+    const sheath = () => { U.line(19.4, 31.4, 3, 38.6, saya, 2.2); U.line(19, 30.8, 4, 37.4, sayaHi, 0.6); U.px(2.2, 37.8, E, 1.6, 1.6); U.px(18.6, 30.4, E, 1.6, 2.2); U.line(17, 32.6, 15.6, 36, '#c0392b', 0.7); };
+    if (pose === 'thrust') { sheath(); kat(23.4, 30.2, 28.2, 28.2, 41, 36.4, -1.2); } // drawn and cut: blade low and forward
+    else if (pose === 'raise') { sheath(); kat(27.6, 15.4, 27.8, 11.4, 29.4, -4.6, 0.8); }
+    else {
+      // sheathed, ready to draw: wrapped hilt (black with white diamonds, like a real tsuka) angled forward-up
+      sheath();
+      U.ell(21, 30, 1.6, 1.7, E); // tsuba
+      U.line(21.8, 29.6, 29.2, 26, '#1a1a2e', 2);
+      for (let t = 0.15; t < 0.95; t += 0.22) U.px(21.8 + 7.4 * t - 0.4, 29.6 - 3.6 * t - 0.4, '#ecf0f1', 0.9, 0.9);
+      U.px(29, 25.4, E, 1.4, 1.4); // pommel
+    }
   } else if (kind === 'scythe') {
     // tall staff with a curved blade on top, hooked toward the monster
     const blade = (x, y) => {
