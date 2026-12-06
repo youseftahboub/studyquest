@@ -72,6 +72,14 @@ export const WEARABLES = {
   tie: { slot: 'neck', name: 'Necktie', price: 35, tint: true },
   chain: { slot: 'neck', name: 'Silver chain', price: 70 },
   backpack: { slot: 'back', name: 'Backpack', price: 75, tint: true },
+  ninjaband: { slot: 'head', name: 'Ninja headband', price: 70, tint: true },
+  ninjamask: { slot: 'face', name: 'Ninja mask', price: 65 },
+  kitsune: { slot: 'face', name: 'Fox mask', price: 120 },
+  kabuto: { slot: 'head', name: 'Samurai kabuto', price: 180, hat: true },
+  tricorn: { slot: 'head', name: 'Pirate tricorn', price: 140, hat: true },
+  eyepatch: { slot: 'face', name: 'Eyepatch', price: 40 },
+  bandana: { slot: 'head', name: 'Pirate bandana', price: 55, tint: true, hat: true },
+  bunnyears: { slot: 'head', name: 'Bunny ears', price: 85 },
   crown: { slot: 'head', name: 'Royal Jelly Crown', trinket: true },
   laurel: { slot: 'head', name: 'Scholar’s Laurel', trinket: true },
   amulet: { slot: 'neck', name: 'Sun Amulet', trinket: true, tint: true },
@@ -395,6 +403,21 @@ function drawCharFrame(look, dir, frame) {
     const dk = '#1e272e';
     if (view === 'front') { p(5, hy + 6, dk, 2, 2); p(9, hy + 6, dk, 2, 2); p(7, hy + 6, dk, 2, 1); p(5, hy + 6, '#636e72'); p(9, hy + 6, '#636e72'); }
     else if (side) { p(10, hy + 6, dk, 2, 2); p(7, hy + 6, dk, 3, 1); p(11, hy + 6, '#636e72'); }
+  } else if (face === 'ninjamask') {
+    const m = '#2d3436';
+    if (view === 'front') { p(4, hy + 8, m, 8, 3); p(5, hy + 9, '#3d4a50', 6, 1); }
+    else if (side) { p(8, hy + 8, m, 5, 3); p(5, hy + 7, m, 3, 1); }
+    else p(4, hy + 7, m, 8, 1);
+  } else if (face === 'kitsune') {
+    const w = '#f5f6fa', r = '#e74c3c';
+    if (view === 'front') { p(4, hy + 5, w, 8, 5); p(6, hy + 10, w, 4, 1); p(5, hy + 7, eye, 2, 1); p(9, hy + 7, eye, 2, 1); p(4, hy + 5, r); p(11, hy + 5, r); p(7, hy + 9, eye, 2, 1); }
+    else if (side) { p(8, hy + 5, w, 5, 5); p(13, hy + 7, w, 1, 2); p(10, hy + 7, eye, 2, 1); p(9, hy + 5, r, 2, 1); p(13, hy + 8, eye); p(5, hy + 6, r, 3, 1); }
+    else p(4, hy + 6, r, 8, 1);
+  } else if (face === 'eyepatch') {
+    const k = '#1e272e';
+    if (view === 'front') { p(9, hy + 6, k, 2, 2); p(4, hy + 4, k, 2, 1); p(6, hy + 5, k, 3, 1); }
+    else if (side) { p(10, hy + 6, k, 2, 2); p(5, hy + 4, k, 3, 1); p(8, hy + 5, k, 2, 1); }
+    else p(4, hy + 5, k, 8, 1);
   }
   // neck
   if (neck === 'scarf') {
@@ -458,6 +481,29 @@ function drawCharFrame(look, dir, frame) {
   } else if (head === 'crown') {
     if (side) { p(6, hy + 1, gold, 5, 1); p(6, hy, gold); p(8, hy, gold); p(10, hy, gold); p(8, hy + 1, '#e74c3c'); }
     else { p(5, hy + 1, gold, 6, 1); p(5, hy, gold); p(7, hy, gold, 2, 1); p(10, hy, gold); p(10, hy + 1, goldSh); if (view === 'front') p(7, hy + 1, '#e74c3c', 2, 1); }
+  } else if (head === 'ninjaband') {
+    const plate = '#dfe6e9';
+    if (view === 'front') { p(4, hy + 4, c1, 8, 1); p(6, hy + 3, plate, 4, 2); p(7, hy + 4, '#636e72', 2, 1); }
+    else if (view === 'back') { p(4, hy + 4, c1, 8, 1); p(7, hy + 5, c1, 1, 4); p(8, hy + 5, c2, 1, 3); }
+    else { p(5, hy + 4, c1, 7, 1); p(9, hy + 3, plate, 3, 2); p(4, hy + 5, c1, 1, 3); p(3, hy + 6, c2, 1, 3); }
+  } else if (head === 'bandana') {
+    const dot = '#ffffff';
+    if (view === 'back') { p(4, hy, c1, 8, 5); p(7, hy + 5, c2, 2, 1); p(7, hy + 6, c1, 1, 2); p(8, hy + 6, c2, 1, 2); p(5, hy + 1, dot); p(9, hy + 2, dot); }
+    else if (side) { p(4, hy, c1, 8, 5); p(4, hy + 4, c2, 8, 1); p(3, hy + 5, c1, 1, 2); p(2, hy + 6, c2, 1, 2); p(7, hy + 1, dot); p(10, hy + 2, dot); }
+    else { p(4, hy, c1, 8, 5); p(3, hy + 4, c2, 10, 1); p(5, hy + 1, dot); p(9, hy + 2, dot); p(7, hy + 3, dot); }
+  } else if (head === 'tricorn') {
+    const k = '#2d3436', kh = '#4a5459';
+    if (side) { p(4, hy, k, 8, 3); p(2, hy + 3, k, 12, 1); p(12, hy + 2, k, 2, 1); p(2, hy + 2, k, 1, 1); p(2, hy + 3, gold, 12, 1); p(7, hy + 1, '#f5f6fa', 2, 1); }
+    else { p(4, hy, k, 8, 3); p(2, hy + 3, k, 12, 1); p(1, hy + 2, k, 2, 1); p(13, hy + 2, k, 2, 1); p(2, hy + 3, gold, 12, 1); p(5, hy, kh, 2, 1); if (view === 'front') p(7, hy + 1, '#f5f6fa', 2, 1); }
+  } else if (head === 'kabuto') {
+    const k = '#2d3436', k2 = '#4a3b3b', red = '#c0392b';
+    if (view === 'front') { p(4, hy + 1, k, 8, 3); p(2, hy + 4, k2, 3, 3); p(11, hy + 4, k2, 3, 3); p(4, hy + 3, k2, 8, 1); p(5, hy, gold, 1, 1); p(10, hy, gold, 1, 1); p(6, hy + 1, gold, 4, 1); p(7, hy + 2, red, 2, 1); }
+    else if (view === 'back') { p(4, hy + 1, k, 8, 3); p(3, hy + 4, k2, 10, 3); p(3, hy + 5, red, 10, 1); }
+    else { p(4, hy + 1, k, 8, 3); p(3, hy + 4, k2, 5, 3); p(3, hy + 5, red, 5, 1); p(11, hy + 3, k2, 2, 1); p(10, hy, gold, 1, 1); p(9, hy + 1, gold, 3, 1); }
+  } else if (head === 'bunnyears') {
+    const w = '#f5f6fa', pink = '#f8a5c2';
+    if (side) { p(6, hy - 1, w, 2, 3); p(6, hy, pink, 1, 2); p(9, hy - 1, w, 2, 3); p(4, hy + 2, pink, 8, 1); }
+    else { p(4, hy - 1, w, 2, 3); p(10, hy - 1, w, 2, 3); p(4, hy + 2, pink, 8, 1); if (view === 'front') { p(5, hy, pink, 1, 2); p(10, hy, pink, 1, 2); } }
   } else if (head === 'laurel') {
     const l = '#27ae60', ld = '#1e8449';
     if (view === 'front') { p(4, hy + 4, l); p(3, hy + 5, ld); p(11, hy + 4, l); p(12, hy + 5, ld); p(5, hy + 2, l); p(10, hy + 2, l); }
@@ -1061,12 +1107,15 @@ const FAR_ARM = {
   bow: { guard: { elbow: [21, 21.8], hand: [27.6, 21.8] }, thrust: { elbow: [21.6, 23], hand: [28.4, 23.4] } },
   lance: { guard: { elbow: [19.4, 24.8], hand: [25.2, 26.8] }, thrust: { elbow: [19.6, 23.4], hand: [24.6, 24.6] } },
   scythe: { guard: { elbow: [13.4, 26.4], hand: [13, 30.4] } },
+  // chudan-no-kamae: both hands at the belly, blade forward; after the diagonal cut, a low follow-through
+  katana: { guard: { elbow: [18.4, 27.4], hand: [22.2, 29.6] }, thrust: { elbow: [19.4, 26.6], hand: [25.8, 29] } },
 };
 const NEAR_ARM = {
   pistols: { guard: { elbow: [20.6, 26], hand: [26.4, 27.6] } },
   bow: { guard: { elbow: [12.6, 22.2], hand: [19.4, 21.8] }, thrust: { elbow: [10.4, 23.4], hand: [14, 21.4] } },
   lance: { guard: { elbow: [18.2, 27.4], hand: [19.4, 30.2] } },
   scythe: { guard: { elbow: [18.6, 28.4], hand: [20.2, 25.4] } },
+  katana: { guard: { elbow: [20.4, 26.8], hand: [25.4, 27.4] }, thrust: { elbow: [22.4, 25.4], hand: [28.4, 27.6] } },
 };
 
 /** Draws a weapon held at the hand position for a pose: guard (hands ~24,29), thrust (hand 29,24), raise (hand 27.6,12.4). */
@@ -1077,10 +1126,19 @@ export function drawWeapon(U, kind, pose, W) {
     else if (pose === 'raise') { U.px(24.6, 9.4, H, 6, 1.6); U.px(26.8, 10.6, H, 2, 3); for (let i = 0; i < 13; i++) U.px(27, -4 + i, B, 2, 1); U.px(27, -5, E, 2, 1); U.px(27, -3, E, 1, 10); }
     else { U.line(21.4, 31.6, 25.6, 26.8, H, 2); U.line(24.2, 25.4, 28, 29, H, 1.4); U.line(26.6, 26, 35, 16.6, B, 2); U.line(27.2, 25.2, 34.6, 16.8, E, 1); }
   } else if (kind === 'katana') {
-    // long thin slightly curved blade, round guard, wrapped grip
-    if (pose === 'thrust') { U.px(25, 23.4, H, 5, 1.6); U.ell(30.6, 24.2, 1.1, 2, E); U.poly([[31.6, 23.4], [40, 22.6], [42, 23.2], [31.6, 24.8]], B); U.line(32, 23.4, 40, 22.8, E); }
-    else if (pose === 'raise') { U.px(27, 13, H, 1.6, 4); U.ell(27.8, 11.6, 2, 1, E); U.poly([[27, 11], [28.6, 11], [28.2, -4], [27, -6]], B); U.line(28.2, 10, 28, -3, E); }
-    else { U.line(20.6, 32.4, 25.2, 27.6, H, 1.6); U.ell(25.8, 27, 1.6, 1.6, E); U.poly([[26.2, 26.2], [27.2, 27], [37.4, 14.4], [38.6, 11]], B); U.line(26.8, 26, 37.6, 12.6, E); }
+    // long wrapped grip (two hands), round tsuba, slim blade with a slight curve
+    const kat = (gx0, gy0, gx1, gy1, tipx, tipy, bend) => {
+      U.line(gx0, gy0, gx1, gy1, H, 1.7);
+      for (let t = 0.2; t < 1; t += 0.3) U.px(gx0 + (gx1 - gx0) * t, gy0 + (gy1 - gy0) * t, shade(H, 0.35), 0.8, 0.8); // wrap
+      const dx = gx1 - gx0, dy = gy1 - gy0, l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l;
+      U.ell(gx1 + ux * 0.6, gy1 + uy * 0.6, 1.5, 1.5, E); // tsuba
+      const bx = gx1 + ux * 1.4, by = gy1 + uy * 1.4, mx = (bx + tipx) / 2 - uy * bend, my = (by + tipy) / 2 + ux * bend;
+      U.poly([[bx - uy * 0.7, by + ux * 0.7], [mx - uy * 0.8, my + ux * 0.8], [tipx, tipy], [mx + uy * 0.5, my - ux * 0.5], [bx + uy * 0.7, by - ux * 0.7]], B);
+      U.line(bx + uy * 0.5, by - ux * 0.5, mx + uy * 0.4, my - ux * 0.4, E, 0.6); U.line(mx + uy * 0.4, my - ux * 0.4, tipx, tipy, E, 0.6);
+    };
+    if (pose === 'thrust') kat(23.4, 30.2, 28.2, 28.2, 41, 36.4, -1.2); // follow-through: blade low and forward after the cut
+    else if (pose === 'raise') kat(27.6, 15.4, 27.8, 11.4, 29.4, -4.6, 0.8);
+    else kat(20.6, 31, 26.4, 26.8, 40.4, 15.6, 1); // chudan: two hands at the belly, tip at the enemy's eyes
   } else if (kind === 'scythe') {
     // tall staff with a curved blade on top, hooked toward the monster
     const blade = (x, y) => {
@@ -1365,6 +1423,14 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
     U.px(18.6, 8.4, c1, 6, 1); U.px(18.6, 9, c1, 1, 3); U.px(24, 9, c2, 1, 2); U.px(19, 12.5, c3, 5, 1); U.line(14.5, 8.8, 18.6, 8.6, c1); reEye();
   } else if (worn.face === 'shades') {
     U.poly([[18.6, 8.6], [25, 8.2], [24.6, 12.4], [19, 12.6]], '#1e272e'); U.line(19.6, 9.6, 21.4, 11.4, '#636e72'); U.line(14.5, 9.4, 18.6, 9.2, '#1e272e');
+  } else if (worn.face === 'ninjamask') {
+    U.poly([[15.4, 12.8], [25.6, 12.2], [25.2, 18.6], [17.2, 19.6], [15.2, 17]], '#2d3436'); U.line(17, 15.2, 24.8, 14.8, '#3d4a50'); U.line(15.4, 13.2, 8.6, 12.6, '#2d3436', 1.2);
+  } else if (worn.face === 'kitsune') {
+    const w = '#f5f6fa', r = '#e74c3c', k = '#1a1a2e';
+    U.poly([[17, 6.6], [25.4, 6.8], [27.8, 13], [25.2, 16.6], [17.4, 16.2]], w); U.poly([[18, 7.2], [19.2, 3.4], [21.4, 6.8]], w); U.px(19.2, 5, r);
+    U.line(20.2, 10.8, 23.2, 10.2, k, 1); U.line(19.4, 8.4, 23.2, 7.8, r, 0.8); U.line(21, 14.2, 24.4, 13.6, r, 0.7); U.px(26.6, 12.4, k, 1.2, 1); U.line(17, 9, 8.4, 8.4, r, 0.7);
+  } else if (worn.face === 'eyepatch') {
+    U.ell(21, 11, 2.5, 2.7, '#1e272e'); U.line(9, 5.6, 19, 9.6, '#1e272e', 1); U.line(23.2, 9.6, 25, 8.8, '#1e272e', 0.8);
   }
   // ------------------------------------------------ earrings: under the hair, at the jaw
   if (worn.ears) {
@@ -1419,6 +1485,30 @@ export function drawHeroFrame(look, pose, weaponTier = 0) {
     U.poly([[9, 0], [22, 0], [22, 3], [9, 3]], gold); U.px(9, 2.4, goldSh, 13, 1);
     U.poly([[9, 0.5], [9.5, -2.5], [11.5, 0.5]], gold); U.poly([[14, 0.5], [15.5, -3.5], [17, 0.5]], gold); U.poly([[19.5, 0.5], [21.5, -2.5], [22, 0.5]], gold);
     U.px(15, 1, '#e74c3c', 2, 1); U.px(11, 1, '#3498db'); U.px(19.5, 1, '#2ecc71');
+  } else if (hd === 'ninjaband') {
+    U.poly([[7, 6.6], [24.4, 4.8], [24.8, 7], [7, 8.8]], c1); U.line(7, 8.4, 24.6, 6.8, c2);
+    U.poly([[18, 5.4], [23.4, 4.8], [23.6, 7.6], [18.2, 8.2]], '#dfe6e9'); U.line(19.2, 6.6, 22.6, 6.2, '#636e72');
+    U.poly([[7.4, 7], [1, 9.6], [1.4, 12.4], [7.4, 8.8]], c2); U.poly([[7, 7.6], [2.6, 13.4], [4.2, 14.4], [7.6, 8.8]], c1);
+  } else if (hd === 'bandana') {
+    U.ell(15.5, 6.6, 9.8, 6.8, c1, (x, y) => y < 7.4); U.poly([[5.6, 6.2], [25.4, 5.2], [25.6, 8.2], [5.6, 9.2]], c1); U.line(5.6, 9, 25.4, 8, c2);
+    U.poly([[6, 7.4], [1.2, 9.8], [2.2, 12.2], [6.4, 9.2]], c2); U.poly([[6, 8.2], [3.2, 14], [4.8, 14.4], [6.8, 9.2]], c1);
+    for (const [x, y] of [[10, 3], [14.6, 1.6], [19, 2.4], [22.4, 5], [12, 6.6], [17, 5.4]]) U.px(x, y, '#ffffff');
+  } else if (hd === 'tricorn') {
+    const k = '#2d3436';
+    U.ell(15.4, 4.2, 8.8, 5.6, k, (x, y) => y < 5.6); U.poly([[2.6, 6], [28.4, 4.4], [27.4, 7.8], [20.6, 6.8], [10, 8], [3.2, 8.8]], k);
+    U.poly([[23.6, 6.2], [29.2, 0.8], [29.6, 5.4]], k); U.poly([[2.6, 6.2], [0, 1.6], [6, 5.6]], k);
+    U.line(3.2, 8.4, 10, 7.6, gold, 0.8); U.line(20.6, 6.6, 27.4, 7.4, gold, 0.8); U.px(14, 1.6, '#f5f6fa', 2.2, 2); U.px(14.4, 2.4, '#1a1a2e', 1.4, 0.8);
+  } else if (hd === 'kabuto') {
+    const k = '#2d3436', k2 = '#4a3b3b', red = '#c0392b';
+    U.poly([[5.6, 6], [14.6, 6.4], [12.6, 14], [3, 13.2]], k2); U.line(4, 8.6, 13.6, 9, red, 0.7); U.line(3.4, 11.2, 13, 11.6, red, 0.7);
+    U.ell(15.6, 5.6, 9.8, 7.4, k, (x, y) => y < 6.6); for (const x of [10, 14, 18, 22]) U.line(x, 6, x + 0.6, -0.4, '#4a5459', 0.6);
+    U.poly([[19.6, 5.6], [27.8, 6], [26.6, 8.2], [19.6, 7.6]], k2); U.line(19.8, 7.4, 26.6, 7.8, red, 0.6);
+    U.line(18, 2, 14.2, -4.6, gold, 1.3); U.line(18, 2, 23.2, -4.4, gold, 1.3); U.ell(18, 2.4, 1.5, 1.5, red);
+  } else if (hd === 'bunnyears') {
+    const w = '#f5f6fa', pink = '#f8a5c2';
+    U.poly([[8.4, 4], [6.2, -3], [8, -5], [10.8, -5], [13.6, 3]], w); U.poly([[9.6, 2.4], [8, -2.6], [9.6, -3.8], [11.6, 2.4]], pink);
+    U.poly([[14.2, 2.8], [15.6, -4.4], [18, -5], [20.6, -3.6], [18, 3]], w); U.poly([[15.4, 2], [16.6, -3], [18.6, -2.8], [16.8, 2.2]], pink);
+    U.line(8, 3.6, 20.4, 2.2, pink, 1);
   } else if (hd === 'laurel') {
     const l = '#27ae60', ld = '#1e8449';
     for (const [x, y, k] of [[7.6, 6.6, l], [6.6, 9.4, ld], [9.4, 4.2, l], [12.2, 2.8, l], [17.6, 2.6, l], [21, 3.8, l], [23.4, 5.6, ld]]) U.ell(x, y, 1.4, 1, k);
@@ -1625,6 +1715,13 @@ export function drawPortrait(look, mood = 'ok') {
   const f = worn.face, hd = worn.head, ears = worn.ears, neck = worn.neck;
   if (f === 'glasses') { for (const x of [12, 20]) { P.ell(x, 17.5, 3.2, 3, '#4b5563'); P.ell(x, 17.5, 2.3, 2.1, mix(skin, '#d6ecff', 0.45)); } P.px(15, 17, '#4b5563', 2, 1); eyes(11); eyes(19); }
   if (f === 'halfrim') { P.px(9, 15, c1, 6, 1); P.px(17, 15, c1, 6, 1); P.px(15, 16, c2, 2, 1); }
+  if (f === 'ninjamask') { P.poly([[7, 19.6], [25, 19.6], [24, 25], [16, 27.4], [8, 25]], '#2d3436'); P.line(9, 22, 23, 22, '#3d4a50'); }
+  if (f === 'kitsune') {
+    const w = '#f5f6fa', r = '#e74c3c', k = '#1a1a2e';
+    P.ell(16, 17, 8.8, 8.2, w); P.poly([[8.6, 12], [9.6, 5.6], [13.4, 10]], w); P.poly([[23.4, 12], [22.4, 5.6], [18.6, 10]], w); P.px(10, 8, r); P.px(21, 8, r);
+    P.line(10, 16, 13, 17, k); P.line(19, 17, 22, 16, k); P.line(9, 13.6, 12, 14.6, r); P.line(20, 14.6, 23, 13.6, r); P.px(15, 20, k, 2, 1); P.line(13, 22.6, 19, 22.6, r);
+  }
+  if (f === 'eyepatch') { P.ell(20, 17.5, 2.7, 2.7, '#1e272e'); P.line(6, 12, 17.6, 15.6, '#1e272e'); P.line(22.4, 16, 26, 14, '#1e272e'); }
   if (f === 'shades') { P.px(9, 16, '#1e272e', 6, 4); P.px(17, 16, '#1e272e', 6, 4); P.px(15, 16, '#1e272e', 2, 1); P.px(10, 16.5, '#636e72', 2, 1); P.px(18, 16.5, '#636e72', 2, 1); }
   if (ears) { const m = ears === 'studs' ? c1 : gold; P.px(6, 19, m); P.px(25, 19, m); if (ears !== 'studs') { P.px(6, 20, ears === 'drops' ? c1 : m, 1, 2); P.px(25, 20, ears === 'drops' ? c1 : m, 1, 2); } }
   if (neck === 'scarf') { P.ell(16, 26.5, 7, 2.4, c1); P.px(18, 27, c2, 2, 4); }
@@ -1640,6 +1737,25 @@ export function drawPortrait(look, mood = 'ok') {
   if (hd === 'bow') { P.ell(21, 4.5, 2.6, 2, c1); P.ell(26, 4.5, 2.6, 2, c1); P.ell(23.5, 4.5, 1.2, 1.3, c2); }
   if (hd === 'flower') { for (const [x, y] of [[24, 7], [26.4, 7], [25.2, 5.6], [25.2, 8.4]]) P.ell(x, y, 1.3, 1.3, c1); P.px(25, 7, gold); }
   if (hd === 'headphones') { P.ell(16, 13, 11, 11, '#2d3436', (x, y) => y < 4); P.ell(5, 16, 2.4, 3.6, c1); P.ell(27, 16, 2.4, 3.6, c1); }
+  if (hd === 'ninjaband') { P.px(6, 9, c1, 20, 2); P.px(6, 10.6, c2, 20, 0.6); P.px(11.6, 8.4, '#dfe6e9', 9, 3.2); P.px(13, 9.4, '#636e72', 6, 1); P.poly([[6, 9.4], [2, 13], [3.4, 14], [6.4, 11]], c2); }
+  if (hd === 'bandana') { P.ell(16, 9.4, 10.6, 7.8, c1, (x, y) => y < 10.4); P.px(5, 8.4, c1, 22, 2.6); P.px(5, 10.6, c2, 22, 0.8); for (const [x, y] of [[9, 6], [14, 4], [19, 5], [23, 7], [12, 8.6], [20, 8.6]]) P.px(x, y, '#ffffff'); }
+  if (hd === 'tricorn') {
+    const k = '#2d3436';
+    P.ell(16, 6, 8.6, 5, k, (x, y) => y < 7); P.poly([[0.6, 6.6], [16, 5], [31.4, 6.6], [27, 10.6], [16, 8.6], [5, 10.6]], k);
+    P.line(5, 10.4, 16, 8.4, gold); P.line(16, 8.4, 27, 10.4, gold); P.px(15, 3, '#f5f6fa', 2, 2); P.px(15, 4, '#1a1a2e', 2, 0.6);
+  }
+  if (hd === 'kabuto') {
+    const k = '#2d3436', k2 = '#4a3b3b', red = '#c0392b';
+    P.poly([[2, 8], [8, 8.6], [7, 16], [2.4, 15]], k2); P.poly([[30, 8], [24, 8.6], [25, 16], [29.6, 15]], k2); P.line(2.6, 12, 7.4, 12.4, red); P.line(29.4, 12, 24.6, 12.4, red);
+    P.ell(16, 8.6, 10.8, 7.4, k, (x, y) => y < 9.6); for (const x of [10, 14, 18, 22]) P.line(x, 9, x, 2.4, '#4a5459'); P.px(5, 8.6, k2, 22, 2); P.px(5, 10, red, 22, 0.6);
+    P.line(16, 5.6, 10, -0.4, gold); P.line(16, 5.6, 22, -0.4, gold); P.ell(16, 6, 1.6, 1.6, red);
+  }
+  if (hd === 'bunnyears') {
+    const w = '#f5f6fa', pink = '#f8a5c2';
+    P.poly([[9.6, 6.6], [7.4, -1], [10.6, -1.4], [13, 5.6]], w); P.poly([[10, 4.6], [9, 0.4], [10.4, 0.2], [11.8, 4.6]], pink);
+    P.poly([[22.4, 6.6], [24.6, -1], [21.4, -1.4], [19, 5.6]], w); P.poly([[22, 4.6], [23, 0.4], [21.6, 0.2], [20.2, 4.6]], pink);
+    P.px(7, 6, pink, 18, 1);
+  }
   if (mood === 'tired') { P.ell(27, 12, 1.4, 2, '#74b9ff'); P.px(26.6, 11, '#dff3ff'); } // sweat drop
   outline(c);
   return c;

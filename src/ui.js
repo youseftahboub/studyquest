@@ -767,12 +767,12 @@ export function showMenu(app, onClose) {
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel menu-panel">
       <h2>Menu</h2>
+      <button data-act="close" class="menu-resume">▶ Resume</button>
+      <div class="menu-sep"></div>
       <button data-act="library">Study decks</button>
       <button data-act="profile">Profile${badge(notices(app.save).total)}</button>
       <button data-act="settings">Settings</button>
       <button data-act="quit" class="ghost">Save & quit to title</button>
-      <div class="menu-sep"></div>
-      <button data-act="close" class="menu-resume">▶ Resume</button>
     </div>
   </div>`));
   node.addEventListener('click', (e) => {

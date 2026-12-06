@@ -494,18 +494,21 @@ export default class BattleScene extends Phaser.Scene {
       return back(160);
     }
     if (wk === 'katana') {
-      // a blink-fast dash and two crossing cuts
-      p.setAlpha(0.5);
-      await this.tween({ targets: p, x: 208, y: 82, duration: 70, ease: 'Quad.easeIn' });
-      p.setAlpha(1);
-      const cut = (ang, delay) => this.time.delayedCall(delay, () => {
-        const r = this.add.rectangle(e.x, e.y, big ? 70 : 58, 2, 0xffffff).setDepth(31).setAngle(ang);
-        const r2 = this.add.rectangle(e.x, e.y, big ? 70 : 58, 1, tint).setDepth(32).setAngle(ang);
-        this.tweens.add({ targets: [r, r2], scaleY: 3, alpha: 0, duration: 220, onComplete: () => { r.destroy(); r2.destroy(); } });
-      });
-      cut(-30, 0); cut(30, 110);
-      hit(10);
-      await this.wait(120);
+      // iaido-style: a blink of a dash past the monster leaving afterimages, one clean diagonal cut
+      // (kesa-giri, high to low), a beat of stillness, then the hit lands
+      const ghosts = [];
+      const ghost = () => { const g = this.add.image(p.x, p.y, p.texture.key, 2).setScale(b.scale).setAlpha(0.35).setTint(tint).setDepth(p.depth - 1); this.playerSide.add(g); ghosts.push(g); this.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() }); };
+      const trail = this.time.addEvent({ delay: 18, loop: true, callback: ghost });
+      await this.tween({ targets: p, x: Math.min(380, e.x + 58) - this.playerSide.x, y: 84, duration: 100, ease: 'Quad.easeIn' }); // straight past it
+      trail.remove();
+      const len = big ? 96 : 80;
+      const cut = this.add.rectangle(e.x, e.y, len, 3, 0xffffff).setDepth(32).setAngle(38).setScale(0, 1);
+      const glow = this.add.rectangle(e.x, e.y, len, 7, tint, 0.55).setDepth(31).setAngle(38).setScale(0, 1);
+      this.tweens.add({ targets: [cut, glow], scaleX: 1, duration: 70, ease: 'Quad.easeOut' });
+      await this.wait(big ? 260 : 190); // the pause before it lands
+      this.tweens.add({ targets: [cut, glow], scaleY: 4, alpha: 0, duration: 200, onComplete: () => { cut.destroy(); glow.destroy(); } });
+      hit(big ? 16 : 12);
+      audio.sfxPlay('crit');
       return back(80);
     }
     // sword
