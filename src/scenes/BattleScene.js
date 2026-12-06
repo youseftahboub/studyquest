@@ -17,7 +17,7 @@ const qtext = (t) => noOrphan(esc(t).replace(/\s*_{2,}\s*/g, ' <span class="blan
 import { buildHeroTexture } from '../textures.js';
 
 const GW = 400, GH = 240;
-const DUO_CHANCE = 0.2; // how often two monsters team up
+const DUO_CHANCE = [0.15, 0.22, 0.28, 0.35]; // how often two monsters team up, by area (more often deeper in)
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // Each area's monsters have fixed strength, tuned for its level band
@@ -92,7 +92,7 @@ export default class BattleScene extends Phaser.Scene {
     this.zone = ZONES[data.zone];
     this.practice = !!data.practice;
     // Sometimes two monsters team up (never for guardians or practice). Each is a bit weaker, and both attack.
-    const duo = !data.boss && !data.practice && (data.duo ?? Math.random() < DUO_CHANCE);
+    const duo = !data.boss && !data.practice && (data.duo ?? Math.random() < DUO_CHANCE[data.zone]);
     const types = duo ? [data.type, pick(ZONES[data.zone].enemies)] : [data.type];
     this.foes = types.map((type, i) => {
       const stats = enemyStats(data.zone, data.boss);
