@@ -71,6 +71,7 @@ function cleanItem(it) {
   if (Array.isArray(it.choices)) out.choices = it.choices.slice(0, 8).map((c) => str(c, '', 1000));
   if (Array.isArray(it.blanks)) out.blanks = it.blanks.slice(0, 20).map((c) => str(c, '', 400));
   if (Array.isArray(it.accept)) out.accept = it.accept.slice(0, 20).map((c) => str(c, '', 400));
+  if (typeof it.topic === 'string' && it.topic.trim()) out.topic = str(it.topic, '', 80);
   if ('answer' in it) out.answer = int(it.answer, 0, 0, 7);
   if (typeof it.guessed === 'boolean') out.guessed = it.guessed;
   return out;
@@ -81,7 +82,7 @@ export function cleanDeck(d) {
     id: id(d.id, `d_${Math.random().toString(36).slice(2, 10)}`), name: str(d.name, 'Deck', 120), source: str(d.source, '', 200),
     createdAt: int(d.createdAt, 0, 0, 9e15), items: (Array.isArray(d.items) ? d.items : []).slice(0, 5000).map(cleanItem).filter(Boolean),
     ...(typeof d.polished === 'boolean' ? { polished: d.polished } : {}), ...(typeof d.guessed === 'boolean' ? { guessed: d.guessed } : {}),
-    ...(typeof d.off === 'boolean' ? { off: d.off } : {}),
+    ...(typeof d.off === 'boolean' ? { off: d.off } : {}), ...(d.slimmed === true ? { slimmed: true } : {}), ...(d.packVersion ? { packVersion: int(d.packVersion, 1, 1, 99) } : {}),
   };
 }
 
@@ -113,9 +114,11 @@ export function sanitizeSave(raw, slot) {
     bossBeatenAt: keyed(s.bossBeatenAt, (n) => int(n, 0, 0, 9e15)),
     decks,
     activeDeckIds: ids(s.activeDeckIds, (k) => deckIds.has(k)),
-    cardStats: keyed(s.cardStats, (c) => (isObj(c) ? { box: int(c.box, 0, 0, 20), seen: int(c.seen, 0, 0, 1e7), correct: int(c.correct, 0, 0, 1e7), last: int(c.last, 0, 0, 9e15) } : { box: 0, seen: 0, correct: 0, last: 0 })),
+    cardStats: keyed(s.cardStats, (c) => (isObj(c) ? { box: int(c.box, 0, 0, 20), seen: int(c.seen, 0, 0, 1e7), correct: int(c.correct, 0, 0, 1e7), last: int(c.last, 0, 0, 9e15), due: int(c.due, 0, 0, 9e15) } : { box: 0, seen: 0, correct: 0, last: 0, due: 0 })),
     recentQ: ids(s.recentQ, () => true, 100),
     roundSeen: ids(s.roundSeen, () => true, 5000),
+    topicsOff: keyed(s.topicsOff, (v) => (Array.isArray(v) ? [...new Set(v.filter((t) => typeof t === 'string'))].slice(0, 50).map((t) => str(t, '', 80)) : []), (k) => deckIds.has(k), 200),
+    ladder: int(s.ladder, 0, 0, 99),
     totals: {
       answered: int(totals.answered, 0, 0, 1e8), correct: int(totals.correct, 0, 0, 1e8), battlesWon: int(totals.battlesWon, 0, 0, 1e8),
       bestStreak: int(totals.bestStreak, 0, 0, 1e8), streak: int(totals.streak, 0, 0, 1e8),

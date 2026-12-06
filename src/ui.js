@@ -7,12 +7,12 @@ import { MATERIALS, TRINKETS, WEAPON_RECIPES, ARMOR_RECIPES, canAfford, pay, rec
 import { audio } from './audio.js';
 import {
   listSlots, newSave, saveSlot, deleteSlot, exportSave, canDownload, importSaveInto, loadSlot,
-  derivedStats, xpToNext, deckMastery, saveSettings, SLOT_COUNT, WEAPONS, ARMORS, activeItems, areaCaps,
+  derivedStats, xpToNext, deckMastery, deckProgress, deckTopics, saveSettings, SLOT_COUNT, WEAPONS, ARMORS, activeItems, areaCaps,
 } from './state.js';
 import { cleanDeck } from './sanitize.js';
 import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, mergeItems } from './decks.js';
 import { aiGenerate, aiMode, testApiKey, testGeminiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
-import { weakSpots, pickWeighted, asSentence, isGuessedDeck, playablePoolSize } from './quiz.js';
+import { weakSpots, pickWeighted, recordSelfRating, asSentence, isGuessedDeck, playablePoolSize, usableItem } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
 import { drawBackdrop } from './backdrop.js';
 
@@ -1011,13 +1011,45 @@ async function fixDecks(app, decks, btn, done) {
   }
 }
 
+const stageLine = (pr) => `New ${pr.new} · Learning ${pr.learning} · Typing ${pr.recall} · <b>Mastered ${pr.mastered}</b>/${pr.total}`;
+
+/** Per-chapter progress, with switches to leave chapters out of battles. */
+export function showChapters(app, deck, back) {
+  const s = app.save;
+  const off = new Set(s.topicsOff?.[deck.id] || []);
+  const topics = deckTopics(deck);
+  const node = mountScreen(h(`<div class="menu-screen dim">
+    <div class="panel wide">
+      <h2>${esc(deck.name)}: chapters</h2>
+      <p class="hint">Uncheck a chapter to leave it out of battles for now. Your progress on it is kept.</p>
+      <div class="chapters">${topics.map((t) => {
+        const pr = deckProgress(s, deck, usableItem, t);
+        return `<label class="chapter-row panel"><input type="checkbox" data-topic="${esc(t)}" ${off.has(t) ? '' : 'checked'}>
+          <div><b>${esc(t)}</b><div class="bar mastery"><i style="width:${pr.pct}%"></i><span>${pr.pct}%</span></div>
+          <small class="deck-progress">${stageLine(pr)}</small></div></label>`;
+      }).join('')}</div>
+      <div class="row"><button class="ghost" data-act="all">Check all</button><button data-act="back">Done</button></div>
+    </div>
+  </div>`));
+  const save = () => {
+    const list = [...node.querySelectorAll('[data-topic]')].filter((i) => !i.checked).map((i) => i.dataset.topic);
+    if (list.length === topics.length) { list.length = 0; node.querySelectorAll('[data-topic]').forEach((i) => (i.checked = true)); toast('At least one chapter has to stay on.'); }
+    s.topicsOff = { ...(s.topicsOff || {}), [deck.id]: list };
+    if (!list.length) delete s.topicsOff[deck.id];
+    app.persist();
+  };
+  node.querySelectorAll('[data-topic]').forEach((i) => i.addEventListener('change', save));
+  node.querySelector('[data-act=all]').addEventListener('click', () => { node.querySelectorAll('[data-topic]').forEach((i) => (i.checked = true)); save(); });
+  node.querySelector('[data-act=back]').addEventListener('click', back);
+}
+
 export function showLibrary(app, back) {
   const s = app.save;
   const active = new Set(s.activeDeckIds);
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide">
       <h2>📚 Study decks</h2>
-      <p class="hint">Enemies quiz you from all the <b>checked</b> decks together. Mastery rises as you answer cards correctly over time.</p>
+      <p class="hint">Enemies quiz you from all the <b>checked</b> decks together. Each card climbs a ladder: pick the meaning, then pick the term, then <b>type it from memory</b>. It only moves up after a wait (10 min, 1 hour, 1 day), and a miss sends it back to the start. A card is mastered once you've typed it right on two different days.</p>
       <p class="pool-size"></p>
       <div class="fix-banner" hidden><b>Some decks were made without AI.</b> Their cards were guessed from slide bullets, so they sit out of battles until fixed.
         <div class="row" style="justify-content:flex-start"><button data-act="fixall">Fix all with AI</button></div></div>
@@ -1027,14 +1059,15 @@ export function showLibrary(app, back) {
   </div>`));
   const list = node.querySelector('.decks');
   for (const d of s.decks) {
-    const m = deckMastery(s, d);
+    const pr = deckProgress(s, d, usableItem), m = pr.pct;
     const guessed = isGuessedDeck(d);
     const row = h(`<div class="deck-row ${guessed ? 'guessed' : ''}">
       <label class="deck-check"><input type="checkbox" ${active.has(d.id) ? 'checked' : ''}></label>
       <div class="deck-info"><b>${esc(d.name)}</b><br><small>${d.items.length} cards · ${esc(d.source || '')}</small>
         ${guessed ? `<div class="guess-note">Made without AI <button class="small fix-one">Fix with AI</button></div>` : ''}
-        <div class="bar mastery"><i style="width:${m}%"></i><span>Mastery ${m}%</span></div></div>
-      <div class="deck-btns"><button class="ghost small" data-act="view">View</button><button class="ghost small danger" data-act="del">✕</button></div>
+        <div class="bar mastery"><i style="width:${m}%"></i><span>Mastery ${m}%</span></div>
+        <small class="deck-progress">${stageLine(pr)}</small></div>
+      <div class="deck-btns">${deckTopics(d).length > 1 ? '<button class="ghost small" data-act="chapters">Chapters</button>' : ''}<button class="ghost small" data-act="view">View</button><button class="ghost small danger" data-act="del">✕</button></div>
     </div>`);
     row.querySelector('input').addEventListener('change', (e) => {
       if (e.target.checked) active.add(d.id); else active.delete(d.id);
@@ -1042,6 +1075,7 @@ export function showLibrary(app, back) {
       app.persist();
     });
     row.querySelector('[data-act=view]').addEventListener('click', () => showDeck(app, d, () => showLibrary(app, back)));
+    row.querySelector('[data-act=chapters]')?.addEventListener('click', () => showChapters(app, d, () => showLibrary(app, back)));
     row.querySelector('.fix-one')?.addEventListener('click', (e) => fixDecks(app, [d], e.target, () => showLibrary(app, back)));
     row.querySelector('[data-act=del]').addEventListener('click', async () => {
       if ((await dialog(`Delete the deck "${d.name}"?`, ['Cancel', 'Delete'])) !== 1) return;
@@ -1250,7 +1284,7 @@ export function showAddMaterial(app, back, initialFiles = null) {
       return back();
     }
     for (const p of pending) {
-      const deck = { id: uid('d_'), name: p.name.trim() || 'New deck', source: p.source, createdAt: Date.now(), items: p.items, ...(p.guessed ? { guessed: true } : {}) };
+      const deck = { id: uid('d_'), name: p.name.trim() || 'New deck', source: p.source, createdAt: Date.now(), items: p.items, ...(p.guessed ? { guessed: true } : {}), ...(p.packVersion ? { packVersion: p.packVersion, slimmed: true } : {}) };
       s.decks.push(deck);
       s.activeDeckIds.push(deck.id);
       if (pending.length === 1) s.mainDeckId = deck.id;
@@ -1382,9 +1416,10 @@ export function showAddMaterial(app, back, initialFiles = null) {
     const pk = PACKS.find((p) => p.id === btn.dataset.pack);
     btn.disabled = true; btn.textContent = 'Loading…';
     try {
-      const deck = cleanDeck((await pk.load()).default);
+      const raw = (await pk.load()).default;
+      const deck = cleanDeck(raw);
       deck.items.forEach((it) => (it.id = uid('i')));
-      showPreview([{ name: pk.name, source: 'Ready-made deck', items: deck.items }]);
+      showPreview([{ name: pk.name, source: 'Ready-made deck', items: deck.items, packVersion: raw.version }]);
     } catch (err) { toast('Could not load that deck: ' + err.message); }
     btn.disabled = false; btn.textContent = 'Add';
   }));
@@ -1394,7 +1429,7 @@ export function showAddMaterial(app, back, initialFiles = null) {
 
 // Decks that ship with the game (loaded only when picked).
 const PACKS = [
-  { id: 'sec-essentials', name: 'Security Essentials', desc: '372 flashcards + 179 scenario questions: risk, governance, crypto, models, BCP/DR, law, physical, networking', load: () => import('./packs/security-essentials.json') },
+  { id: 'sec-essentials', name: 'Security Essentials', desc: 'All 10 chapters from the lectures: 271 flashcards + 343 scenario questions, no repeats, tagged by chapter', load: () => import('./packs/security-essentials.json') },
 ];
 
 // --------------------------------------------------------------- buildings
@@ -1572,10 +1607,8 @@ export function showStudyHall(app, back) {
       const act = e.target.closest('button')?.dataset.act || (e.target.closest('.flashcard') ? 'flip' : null);
       if (act === 'flip') { flipped = !flipped; render(); }
       if (act === 'yes' || act === 'no') {
-        const st = s.cardStats[card.id] || { box: 0, seen: 0, correct: 0, last: 0 };
-        st.seen++; st.last = Date.now();
-        if (act === 'yes') { st.correct++; st.box = Math.min(6, st.box + 1); knewCount++; } else st.box = 0;
-        s.cardStats[card.id] = st;
+        recordSelfRating(s, card.id, act === 'yes');
+        if (act === 'yes') knewCount++;
         done++;
         app.persist();
         next();

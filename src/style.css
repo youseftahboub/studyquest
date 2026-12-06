@@ -630,3 +630,10 @@ body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices 
 .travel-body b { font-size: 20px; font-family: var(--pixel-font, inherit); color: #f7d794; }
 .travel-body span { font-size: 12px; opacity: .8; line-height: 1.35; }
 @media (max-width: 520px) { .travel-cards { grid-template-columns: 1fr; } .travel-pic { aspect-ratio: 240 / 80; } }
+.deck-progress { display: block; margin-top: 3px; opacity: .75; font-size: 11px; }
+
+.chapters { display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow-y: auto; margin: 8px 0; }
+.chapter-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; cursor: pointer; text-align: left; }
+.chapter-row > div { flex: 1; min-width: 0; }
+.chapter-row input { width: 18px; height: 18px; flex: none; }
+.chapter-row .bar { margin-top: 4px; }

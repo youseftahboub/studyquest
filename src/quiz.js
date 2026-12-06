@@ -4,56 +4,48 @@ import { shuffle, answersMatch } from './util.js';
 import { cleanLine, isGenericTerm, isBoilerplate } from './decks.js';
 import { isAiReady } from './ai.js';
 
-function weightOf(save, item, now) {
-  const s = save.cardStats[item.id];
-  if (!s) return 6; // never seen: high priority
-  const box = Math.min(5, s.box);
-  let w = Math.pow(6 - box, 2) / 4; // box 0 -> 9, box 5 -> 0.25
-  // Cards seen in the last few minutes fade back in gradually, so the same few don't loop.
-  const age = now - (s.last || 0);
-  if (age < 5 * 60000) w *= Math.max(0.05, age / (5 * 60000));
-  return w;
-}
+const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+/**
+ * The difficulty ladder. A card climbs one box per correct answer, but only once its wait is over:
+ * box 1 after the first right answer, box 2 after 10 minutes, box 3 after an hour, box 4 after a day…
+ * Right answers before the wait is up still earn XP, they just don't move the card.
+ * Box 0 = pick the definition, box 1 = pick the term, box 2+ = type the term from memory. Box 4+ = mastered.
+ */
+export const INTERVALS = [0, 10 * MIN, HOUR, DAY, 3 * DAY, 7 * DAY, 14 * DAY];
+export const MASTERED = 4;
+const isDue = (s, now) => !!s && s.box > 0 && now >= (s.due || 0);
 
-/** Remembers recent questions across battles, and which cards have had their turn this round. */
+/** Remembers recent questions across battles so the same few don't loop. */
 export function noteAsked(save, itemId, poolSize) {
   const keep = Math.max(1, Math.min(60, Math.floor(poolSize * 0.7)));
   const r = (save.recentQ ||= []).filter((id) => id !== itemId);
   r.push(itemId);
   save.recentQ = r.slice(-keep);
-  const round = (save.roundSeen ||= []);
-  if (!round.includes(itemId)) round.push(itemId);
 }
 
-const pickByWeight = (save, list, now) => {
-  const weights = list.map((i) => weightOf(save, i, now));
-  const total = weights.reduce((a, b) => a + b, 0);
-  let r = Math.random() * total;
-  for (let k = 0; k < list.length; k++) {
-    r -= weights[k];
-    if (r <= 0) return list[k];
-  }
-  return list[list.length - 1];
-};
+const any = (list, n = list.length) => list[Math.floor(Math.random() * Math.min(n, list.length))];
 
 /**
- * Rounds: every card in your active decks gets asked once before any card comes back,
- * except cards you just missed, which return sooner (about 1 question in 4) until you get them right.
+ * What comes next: cards you just missed (about 1 in 4), then cards whose wait is over (oldest first),
+ * then cards you haven't seen yet. Only when nothing is due or new do cards still waiting come back early.
  */
 export function pickWeighted(save, items, recent = []) {
   const now = Date.now();
-  const keep = Math.max(1, Math.floor(items.length * 0.7));
-  const avoid = new Set([...(save.recentQ || []).slice(-Math.min(keep, 8)), ...recent]);
-  const missed = items.filter((i) => !avoid.has(i.id) && save.cardStats[i.id]?.seen && save.cardStats[i.id].box === 0);
-  if (missed.length && Math.random() < 0.25) return pickByWeight(save, missed, now);
-  const round = new Set(save.roundSeen || []);
-  let fresh = items.filter((i) => !round.has(i.id) && !avoid.has(i.id));
-  if (!fresh.length && !items.some((i) => !round.has(i.id))) {
-    save.roundSeen = []; // everything had a turn: start a new round
-    fresh = items.filter((i) => !avoid.has(i.id));
-  }
-  const list = fresh.length ? fresh : items.filter((i) => !recent.includes(i.id)).length ? items.filter((i) => !recent.includes(i.id)) : items;
-  return list[Math.floor(Math.random() * list.length)];
+  const st = (i) => save.cardStats[i.id];
+  const avoid = new Set([...(save.recentQ || []).slice(-Math.min(8, Math.max(1, Math.floor(items.length * 0.7)))), ...recent]);
+  let pool = items.filter((i) => !avoid.has(i.id));
+  if (!pool.length) pool = items.filter((i) => !recent.includes(i.id));
+  if (!pool.length) pool = items;
+  const missed = pool.filter((i) => st(i)?.seen && st(i).box === 0).sort((a, b) => (st(a).last || 0) - (st(b).last || 0));
+  if (missed.length && Math.random() < 0.25) return any(missed, 3);
+  const due = pool.filter((i) => isDue(st(i), now)).sort((a, b) => (st(a).due || 0) - (st(b).due || 0));
+  if (due.length && Math.random() < 0.6) return any(due, 5);
+  const fresh = pool.filter((i) => !st(i)?.seen);
+  if (fresh.length) return any(fresh);
+  if (due.length) return any(due, 5);
+  if (missed.length) return any(missed, 3);
+  const waiting = [...pool].sort((a, b) => (st(a)?.box || 0) - (st(b)?.box || 0) || (st(a)?.due || 0) - (st(b)?.due || 0));
+  return any(waiting, 5);
 }
 
 /** How many cards can actually show up in battle right now. */
@@ -224,7 +216,8 @@ export function usableItem(it) {
   }
   const term = cleanLine(it.term), def = cleanLine(it.def);
   if (!term || !def || isGenericTerm(term) || isBoilerplate(term)) return false;
-  if (isGenericTerm(def) || isBoilerplate(def) || looksIncomplete(def)) return false;
+  // footers are short lines; a real definition may mention copyright or proprietary data
+  if (isGenericTerm(def) || (isBoilerplate(def) && def.split(/\s+/).length < 8) || looksIncomplete(def)) return false;
   // Never show glued-together bullet points or trailing "…" as an answer, whatever deck it's from.
   if ((def.match(/;/g) || []).length >= 2 || /[.:];|\.{3,}|…/.test(def)) return false;
   if (term.length > 80 || def.length < 10 || def.split(/\s+/).length < 3) return false;
@@ -295,7 +288,8 @@ function questionItems(save) {
   const mixed = new Set(save.decks.filter((d) => d.items?.some((it) => it.guessed) && d.items.some((it) => !it.guessed)).map((d) => d.id));
   const someClean = (id) => mixed.has(id);
   const ai = isAiReady();
-  const all = activeItems(save)
+  const off = save.topicsOff || {};
+  const all = activeItems(save).map((it, i) => ({ ...it, idx: i })).filter((it) => !(it.topic && off[it.deckId]?.includes(it.topic)))
     // With Claude available, guessed decks sit out until fixed; without it, only their cleanest cards play.
     .filter((it) => !(it.guessed || (guessed.has(it.deckId) && !someClean(it.deckId))) || !ai)
     .map((it) => (it.kind === 'pair' ? { ...it, term: cleanLine(it.term), def: cleanLine(it.def) } : it))
@@ -307,53 +301,97 @@ function questionItems(save) {
   return good;
 }
 
+const STOP = new Set('the a an of and or to in on for with by as is are be that which this from its it into at not can than their when what how who'.split(' '));
+const keyWords = (t) => new Set(String(t).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !STOP.has(w)));
+
+/**
+ * Wrong answers that are close calls: same chapter first, then cards next to it in the deck and
+ * cards that share words with it, so you can't win by ruling out the obviously unrelated ones.
+ */
+function closeCalls(item, others, n = 3) {
+  const mine = keyWords(`${item.term} ${item.def}`);
+  const scored = others.map((o) => {
+    let sc = Math.random() * 1.5;
+    if (item.topic && o.topic === item.topic) sc += 4;
+    if (o.deckId === item.deckId) sc += 1;
+    const gap = Math.abs((o.idx ?? 0) - (item.idx ?? 0));
+    if (o.deckId === item.deckId && gap <= 8) sc += 2 - gap / 8;
+    let shared = 0;
+    for (const w of keyWords(`${o.term} ${o.def}`)) if (mine.has(w)) shared++;
+    sc += Math.min(3, shared);
+    return [sc, o];
+  }).sort((a, b) => b[0] - a[0]);
+  const picks = [], seen = new Set([item.term.toLowerCase(), item.def.toLowerCase()]);
+  for (const [, o] of scored.slice(0, 10).sort(() => Math.random() - 0.5).concat(scored.slice(10))) {
+    if (seen.has(o.term.toLowerCase()) || seen.has(o.def.toLowerCase())) continue;
+    seen.add(o.term.toLowerCase()); seen.add(o.def.toLowerCase());
+    picks.push(o);
+    if (picks.length === n) break;
+  }
+  return picks;
+}
+
+/** Ways to write a term that count as right: "Crossover Error Rate (CER)" -> also "Crossover Error Rate", "CER". */
+export function termVariants(term, extra = []) {
+  const t = cleanLine(term);
+  const out = new Set([t, t.replace(/\s*\([^)]*\)/g, '').trim()]);
+  for (const m of t.matchAll(/\(([^)]+)\)/g)) if (/[A-Za-z]{2,}/.test(m[1]) && !/^\d/.test(m[1])) out.add(m[1].trim());
+  for (const e of extra) if (e) out.add(cleanLine(e));
+  return [...out].filter((v) => v.length >= 2);
+}
+
+/** A term short and plain enough to type from memory. */
+const typeable = (term) => { const t = cleanLine(term).replace(/\s*\([^)]*\)/g, '').trim(); return t.length <= 40 && !/[:;]/.test(t); };
+/** A scenario answer short enough to type: a name, not a sentence. */
+const typeableAnswer = (a) => { const t = cleanLine(a); return t.length <= 28 && t.split(/\s+/).length <= 4 && !/[,;:]/.test(t); };
+
+const chapterTag = (item) => (item.topic ? ` · ${item.topic.split(' · ')[0]}` : '');
+
 export function makeQuestion(save, recent = []) {
   const items = questionItems(save);
   if (!items.length) return null;
   const item = pickWeighted(save, items, recent);
   noteAsked(save, item.id, items.length);
+  const box = save.cardStats[item.id]?.box || 0;
+  const base = { itemId: item.id, topic: item.topic || '', stage: box };
 
   if (item.kind === 'mcq') {
+    const answer = item.choices[item.answer];
+    if (box >= 2 && typeableAnswer(answer)) {
+      return { ...base, mode: 'type', ask: `Type the answer${chapterTag(item)}`, prompt: shorten(item.q, MAX_PROMPT + 60),
+        choices: [], correct: -1, answerText: answer, accept: termVariants(answer, item.accept), explain: item.explain };
+    }
     const order = shuffle(item.choices.map((_, i) => i));
     return {
-      itemId: item.id,
-      mode: 'mc',
-      ask: 'Choose the correct answer',
+      ...base, mode: 'mc', ask: `Choose the correct answer${chapterTag(item)}`,
       prompt: shorten(item.q, MAX_PROMPT + 40),
       choices: order.map((i) => shorten(item.choices[i], MAX_CHOICE)),
-      correct: order.indexOf(item.answer),
-      answerText: item.choices[item.answer],
-      explain: item.explain,
+      correct: order.indexOf(item.answer), answerText: answer, explain: item.explain,
     };
   }
 
   const others = items.filter((i) => i.kind === 'pair' && i.id !== item.id);
-  const sameDeck = others.filter((i) => i.deckId === item.deckId);
-  const pool = shuffle(sameDeck.length >= 3 ? sameDeck : others);
+  const clue = asSentence(answerFor(item.def, item.term) ?? maskTerm(item.def, item.term), 400);
+  const full = `${item.term}: ${asSentence(item.def, 400)}`;
 
-  if (pool.length === 0) {
-    // A one-card deck has nothing to build wrong answers from.
-    return {
-      itemId: item.id, mode: 'type', ask: 'Type the term', prompt: shorten(item.def, MAX_PROMPT),
-      choices: [], correct: -1, answerText: item.term, explain: `${item.term}: ${item.def}`,
-    };
+  // Recall: type the term from its definition (also the only option for a one-card deck).
+  if ((box >= 2 && typeable(item.term)) || others.length === 0) {
+    return { ...base, mode: 'type', ask: `Type the term${chapterTag(item)}`, prompt: shorten(clue, MAX_PROMPT + 80),
+      choices: [], correct: -1, answerText: item.term, accept: termVariants(item.term, item.accept), explain: full };
   }
 
-  // The term is the question; the answers are definitions.
-  const picks = [];
-  const seen = new Set([item.term.toLowerCase(), item.def.toLowerCase()]);
-  for (const o of pool) {
-    if (seen.has(o.term.toLowerCase()) || seen.has(o.def.toLowerCase())) continue;
-    seen.add(o.term.toLowerCase());
-    seen.add(o.def.toLowerCase());
-    picks.push(o);
-    if (picks.length === 3) break;
-  }
+  const picks = closeCalls(item, others);
   const choices = shuffle([item, ...picks]);
+
+  // Reverse: read the definition, pick the term.
+  if (box >= 1) {
+    return { ...base, mode: 'mc', ask: `Which term is this?${chapterTag(item)}`, prompt: shorten(clue, MAX_PROMPT + 80),
+      choices: choices.map((c) => shorten(c.term, MAX_CHOICE)), correct: choices.indexOf(item), answerText: item.term, explain: full };
+  }
+
+  // Recognize: the term is the question; the answers are definitions.
   return {
-    itemId: item.id,
-    mode: 'mc',
-    ask: 'What does this mean?',
+    ...base, mode: 'mc', ask: `What does this mean?${chapterTag(item)}`,
     prompt: item.term,
     choices: choices.map((c) => asSentence(answerFor(c.def, c.term) ?? maskTerm(c.def, c.term))),
     correct: choices.indexOf(item),
@@ -363,19 +401,30 @@ export function makeQuestion(save, recent = []) {
   };
 }
 
+const digits = (t) => (String(t).match(/\d+/g) || []).join(' ');
+/** Typed answers forgive small typos, but never a wrong number ("EAL5" isn't "EAL4"). */
 export function checkTyped(question, input) {
-  return answersMatch(input, question.answerText);
+  const options = question.accept?.length ? question.accept : [question.answerText];
+  return options.some((a) => digits(a.replace(/\([^)]*\)/g, '')) === digits(String(input).replace(/\([^)]*\)/g, '')) && answersMatch(input, a));
 }
 
+/** Updates a card after an answer. Returns { promoted, box } so the game can say when a card moved up. */
 export function recordAnswer(save, itemId, correct) {
-  const s = save.cardStats[itemId] || { box: 0, seen: 0, correct: 0, last: 0 };
+  const now = Date.now();
+  const s = save.cardStats[itemId] || { box: 0, seen: 0, correct: 0, last: 0, due: 0 };
   s.seen++;
-  s.last = Date.now();
+  s.last = now;
+  let promoted = false;
   if (correct) {
     s.correct++;
-    s.box = Math.min(6, s.box + 1);
+    if (s.box === 0 || now >= (s.due || 0)) {
+      s.box = Math.min(INTERVALS.length - 1, s.box + 1);
+      s.due = now + INTERVALS[s.box];
+      promoted = true;
+    }
   } else {
     s.box = 0;
+    s.due = 0;
   }
   save.cardStats[itemId] = s;
   const t = save.totals;
@@ -385,6 +434,16 @@ export function recordAnswer(save, itemId, correct) {
     t.streak = (t.streak || 0) + 1;
     t.bestStreak = Math.max(t.bestStreak, t.streak);
   } else t.streak = 0;
+  return { promoted, box: s.box };
+}
+
+/** Study Hall self-ratings: "knew it" can only reach the first box; typing it in battle proves the rest. */
+export function recordSelfRating(save, itemId, knew) {
+  const s = save.cardStats[itemId] || { box: 0, seen: 0, correct: 0, last: 0, due: 0 };
+  s.seen++;
+  s.last = Date.now();
+  if (knew) { s.correct++; if (s.box === 0) { s.box = 1; s.due = s.last + INTERVALS[1]; } } else { s.box = 0; s.due = 0; }
+  save.cardStats[itemId] = s;
 }
 
 /** Items with the worst accuracy that have been seen at least twice. */

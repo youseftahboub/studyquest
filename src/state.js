@@ -6,6 +6,8 @@ import { newHome, migrateHome } from './home.js';
 import { hasBuff } from './items.js';
 import { sanitizeSave } from './sanitize.js';
 import { ABILITIES } from './abilities.js';
+import SEC_DUPES from './packs/security-essentials-dupes.json';
+import SEC_PACK from './packs/security-essentials.json';
 
 export const SLOT_COUNT = 3;
 const SLOT_KEY = (n) => `studyquest.slot.${n}`;
@@ -97,6 +99,7 @@ export function newSave(slot, name, look) {
     decks: [deck],
     activeDeckIds: [deck.id],
     cardStats: {},
+    ladder: 1,
     totals: { answered: 0, correct: 0, battlesWon: 0, bestStreak: 0, streak: 0 },
     seenIntro: false,
     balance: 2,
@@ -203,6 +206,50 @@ export const ARMORS = [
 
 /** Fills in fields added after a save was created. */
 export function migrateSave(save) {
+  // Security Essentials used to repeat 127 ideas as both a flashcard and a scenario question: drop the flashcard copies
+  const norm = (t) => String(t).toLowerCase().replace(/\s*\(.*?\)/g, '').replace(/[^a-z0-9 ]/g, '').trim();
+  for (const d of save.decks || []) if (d.name === 'Security Essentials' && d.source === 'Ready-made deck' && !d.slimmed) {
+    const dupes = new Set(SEC_DUPES);
+    // carry what you'd learned on each removed card over to the scenario question about the same idea
+    const byAnswer = new Map(d.items.filter((i) => i.kind === 'mcq').map((q) => [norm(q.choices[q.answer]), q]));
+    const twin = (term) => { const t = norm(term); if (byAnswer.has(t)) return byAnswer.get(t); for (const [a, q] of byAnswer) if (a.startsWith(t + ' ') || (t.startsWith(a + ' ') && a.length > 4)) return q; return null; };
+    for (const it of d.items) {
+      if (it.kind !== 'pair' || !dupes.has(it.term)) continue;
+      const from = save.cardStats?.[it.id], q = twin(it.term);
+      if (!from || !q) continue;
+      const to = save.cardStats[q.id];
+      if (!to || (from.box || 0) > (to.box || 0)) save.cardStats[q.id] = { ...from };
+    }
+    d.items = d.items.filter((it) => !(it.kind === 'pair' && dupes.has(it.term)));
+    d.slimmed = true;
+  }
+  // Security Essentials v2: rebuilt from the lecture slides, tagged by chapter. Cards you've studied keep their progress.
+  for (const d of save.decks || []) if (d.name === 'Security Essentials' && d.source === 'Ready-made deck' && (d.packVersion || 1) < SEC_PACK.version) {
+    const key = (it) => (it.kind === 'pair' ? `p:${norm(it.term)}` : `q:${norm(it.q)}`);
+    const old = new Map(d.items.map((it) => [key(it), it]));
+    const used = new Set();
+    const items = SEC_PACK.items.map((n) => {
+      const o = old.get(key(n));
+      if (o) used.add(o.id);
+      return { ...n, id: o ? o.id : uid('i') };
+    });
+    // a flashcard that's now covered by a scenario question hands its progress to that question
+    const byAnswer = new Map(items.filter((i) => i.kind === 'mcq').map((q) => [norm(q.choices[q.answer]), q]));
+    for (const o of d.items) {
+      if (used.has(o.id) || o.kind !== 'pair') continue;
+      const from = save.cardStats?.[o.id], q = byAnswer.get(norm(o.term));
+      if (from && q && (!save.cardStats[q.id] || (from.box || 0) > (save.cardStats[q.id].box || 0))) save.cardStats[q.id] = { ...from };
+    }
+    d.items = items;
+    d.packVersion = SEC_PACK.version;
+    d.slimmed = true;
+  }
+  // The ladder: box 2+ now means typing the answer. Old progress came from multiple choice only, so it tops out
+  // just below typing, and every card is due right away.
+  if ((save.ladder || 0) < 1) {
+    for (const st of Object.values(save.cardStats || {})) { st.box = Math.min(2, st.box || 0); st.due = 0; }
+    save.ladder = 1;
+  }
   save.gear ??= { weapon: 0, armor: 0 };
   save.alloc ??= { vit: 0, str: 0, def: 0, wis: 0 };
   save.totals ??= { answered: 0, correct: 0, battlesWon: 0, bestStreak: 0, streak: 0 };
@@ -324,9 +371,30 @@ export function activeItems(save) {
   return items;
 }
 
-export function deckMastery(save, deck) {
-  if (!deck.items.length) return 0;
-  let sum = 0;
-  for (const it of deck.items) sum += Math.min(5, save.cardStats[it.id]?.box || 0);
-  return Math.round((sum / (deck.items.length * 5)) * 100);
+/** A card is mastered at box 4: it has been typed from memory, and remembered again a day later. */
+export const MASTERY_BOX = 4;
+/** Where a card sits on the ladder: new, learning (picking answers), recall (typing them) or mastered. */
+export function stageOf(st) {
+  if (!st?.seen) return 'new';
+  if ((st.box || 0) >= MASTERY_BOX) return 'mastered';
+  if ((st.box || 0) >= 2) return 'recall';
+  return 'learning';
 }
+/** Progress through a deck (optionally one chapter): counts per stage and overall %. */
+export function deckProgress(save, deck, usable = () => true, topic = null) {
+  const items = deck.items.filter((it) => usable(it) && (!topic || it.topic === topic));
+  const out = { seen: 0, total: items.length, new: 0, learning: 0, recall: 0, mastered: 0, pct: 0 };
+  if (!items.length) return out;
+  let sum = 0;
+  for (const it of items) {
+    const st = save.cardStats[it.id];
+    if (st?.seen) out.seen++;
+    out[stageOf(st)]++;
+    sum += Math.min(MASTERY_BOX, st?.box || 0);
+  }
+  out.pct = Math.round((sum / (items.length * MASTERY_BOX)) * 100);
+  return out;
+}
+/** The chapters of a deck, in order, if its cards are tagged. */
+export const deckTopics = (deck) => [...new Set(deck.items.map((it) => it.topic).filter(Boolean))];
+export const deckMastery = (save, deck, usable) => deckProgress(save, deck, usable).pct;
