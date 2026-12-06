@@ -6,7 +6,7 @@ import { buildStaticTextures, buildPlayerTexture, buildCharTexture, dropPlayerTe
 import { activeItems, derivedStats } from '../state.js';
 import { needsFixMessage } from '../quiz.js';
 import { drawMinimap } from '../minimap.js';
-import { dialog, toast, showZoneBanner, updateHud, showBuilding, showAddMaterial, showLibrary, showStory, releaseDpad, clearAllScreens, wipe } from '../ui.js';
+import { showTravel, dialog, toast, showZoneBanner, updateHud, showBuilding, showAddMaterial, showLibrary, showStory, releaseDpad, clearAllScreens, wipe } from '../ui.js';
 import { pick } from '../util.js';
 
 const TS = 16;
@@ -357,8 +357,7 @@ export default class WorldScene extends Phaser.Scene {
           onLeave: async () => {
             // once Act II is open, the door can take you to either town (your house is in both)
             if (regionUnlocked(this.app.save, 1)) {
-              const towns = REGIONS.map((r) => r.town);
-              const i = await dialog('Where do you want to go?', towns.map((t, k) => (k === this.region ? `${t} (here)` : t)));
+              const i = await showTravel(this.app, this.region);
               if (i !== this.region && REGIONS[i]) {
                 const save = this.app.save;
                 save.region = i;

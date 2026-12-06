@@ -14,6 +14,7 @@ import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, merg
 import { aiGenerate, aiMode, testApiKey, testGeminiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
 import { weakSpots, pickWeighted, asSentence, isGuessedDeck, playablePoolSize } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
+import { drawBackdrop } from './backdrop.js';
 
 const $ui = () => document.getElementById('ui');
 
@@ -1771,5 +1772,44 @@ export function installEscape(app) {
     if (app.save && app.game?.scene?.isActive('Home')) { e.preventDefault(); app.openMenu?.(); return; }
     const world = app.game?.scene?.getScene('World');
     if (app.save && world?.scene.isActive() && !world.busy && !app.game.scene.isActive('Battle')) { e.preventDefault(); app.openMenu?.(); }
+  });
+}
+
+
+// --------------------------------------------------------------- travel
+
+const TRAVEL = [
+  { act: 'Act I', town: 'Studyville', zone: 0, blurb: 'Meadow · Whisper Forest · Sunscorch Desert · Exam Castle', levels: 'Lv 1–20' },
+  { act: 'Act II', town: 'Harborlight', zone: 4, blurb: 'Coral Coast · Frostpeak · Ember Caldera · Astral Archive', levels: 'Lv 20–40' },
+];
+let travelThumbs = null;
+/** A little painting of each act's landscape, cut from its battle backdrop. */
+function travelThumb(zone) {
+  travelThumbs ||= {};
+  if (travelThumbs[zone]) return travelThumbs[zone];
+  const src = drawBackdrop(zone), c = document.createElement('canvas');
+  c.width = 240; c.height = 110;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(src, 190, 120, 240, 110, 0, 0, 240, 110); // around the horizon
+  return (travelThumbs[zone] = c.toDataURL());
+}
+
+/** "Where to?" when leaving your house. Resolves with the chosen region index. */
+export function showTravel(app, current) {
+  return new Promise((resolve) => {
+    const node = mountScreen(h(`<div class="menu-screen dim travel-screen">
+      <div class="panel travel-panel">
+        <h2>Where to?</h2>
+        <p class="hint">Your house is in both towns. Step out into whichever one you like.</p>
+        <div class="travel-cards">${TRAVEL.map((t, i) => `<button class="travel-card ${i === current ? 'here' : ''}" data-i="${i}">
+          <span class="travel-pic"><img alt="" src="${travelThumb(t.zone)}">${i === current ? '<span class="travel-here">You are here</span>' : ''}</span>
+          <span class="travel-body"><small>${t.act} · ${t.levels}</small><b>${esc(t.town)}</b><span>${esc(t.blurb)}</span></span>
+        </button>`).join('')}</div>
+      </div></div>`));
+    const done = (i) => { node.remove(); resolve(i); };
+    node.querySelectorAll('.travel-card').forEach((b) => b.addEventListener('click', () => { audio.sfxPlay('select'); done(Number(b.dataset.i)); }));
+    node.back = () => done(current); // Escape: just step outside here
+    node.querySelector(`.travel-card[data-i="${current === 0 ? 1 : 0}"]`)?.focus();
   });
 }
