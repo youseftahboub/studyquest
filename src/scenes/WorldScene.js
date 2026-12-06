@@ -43,6 +43,7 @@ export default class WorldScene extends Phaser.Scene {
     this.pk = buildPlayerTexture(this, save.look);
     this.events.once('shutdown', () => dropPlayerTexture(this, this.pk));
 
+    this.travelling = false;
     // --- region: Studyville (Act I) or Harborlight (Act II, once the Lich King falls)
     this.region = save.region && regionUnlocked(save, 1) ? 1 : 0;
     save.region = this.region;
@@ -222,17 +223,18 @@ export default class WorldScene extends Phaser.Scene {
     releaseDpad(this.app);
     audio.sfxPlay('levelup');
     const save = this.app.save, dest = PORTALS[region].arrive;
-    save.region = region;
-    save.pos = { x: dest[0] * TS + 8, y: dest[1] * TS + 8 };
-    this.app.persist();
+    const arrive = () => { save.region = region; save.pos = { x: dest[0] * TS + 8, y: dest[1] * TS + 8 }; this.app.persist(); };
+    this.travelling = true; // nothing may save this town's position over the destination while we fade
+    arrive();
     this.cameras.main.flash(250, 200, 180, 255);
     await wipe('in');
+    arrive();
     this.scene.restart();
     wipe('out');
   }
 
   persistPos() {
-    if (!this.player) return;
+    if (!this.player || this.travelling) return;
     this.app.save.pos = { x: Math.round(this.player.x), y: Math.round(this.player.y) };
     this.app.persist();
   }
@@ -360,10 +362,11 @@ export default class WorldScene extends Phaser.Scene {
               const i = await showTravel(this.app, this.region);
               if (i !== this.region && REGIONS[i]) {
                 const save = this.app.save;
-                save.region = i;
-                save.pos = { x: b.door[0] * TS + 8, y: (b.door[1] + 1) * TS + 9 }; // same doorstep in every town
-                this.app.persist();
+                const arrive = () => { save.region = i; save.pos = { x: b.door[0] * TS + 8, y: (b.door[1] + 1) * TS + 9 }; this.app.persist(); }; // same doorstep in every town
+                this.travelling = true;
+                arrive();
                 await wipe('in');
+                arrive();
                 this.scene.restart(); // rebuilds the map, monsters and guardians for the other town
                 wipe('out');
                 return;
