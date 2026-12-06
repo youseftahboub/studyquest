@@ -507,9 +507,11 @@ export default class BattleScene extends Phaser.Scene {
       await this.tween({ targets: p, x: Math.min(380, e.x + 58) - this.playerSide.x, y: 84, duration: 100, ease: 'Quad.easeIn' }); // straight past it
       trail.remove();
       const len = big ? 96 : 80;
-      const cut = this.add.rectangle(e.x, e.y, len, 3, 0xffffff).setDepth(32).setAngle(38).setScale(0, 1);
-      const glow = this.add.rectangle(e.x, e.y, len, 7, tint, 0.55).setDepth(31).setAngle(38).setScale(0, 1);
-      this.tweens.add({ targets: [cut, glow], scaleX: 1, duration: 70, ease: 'Quad.easeOut' });
+      // the cut opens from left to right, the way you passed through, slightly falling
+      const ang = 12, rad = Phaser.Math.DegToRad(ang), sx0 = e.x - (len / 2) * Math.cos(rad), sy0 = e.y - 4 - (len / 2) * Math.sin(rad);
+      const cut = this.add.rectangle(sx0, sy0, len, 3, 0xffffff).setOrigin(0, 0.5).setDepth(32).setAngle(ang).setScale(0, 1);
+      const glow = this.add.rectangle(sx0, sy0, len, 7, tint, 0.55).setOrigin(0, 0.5).setDepth(31).setAngle(ang).setScale(0, 1);
+      this.tweens.add({ targets: [cut, glow], scaleX: 1, duration: 90, ease: 'Quad.easeOut' });
       await this.wait(big ? 260 : 190); // the pause before it lands
       this.tweens.add({ targets: [cut, glow], scaleY: 4, alpha: 0, duration: 200, onComplete: () => { cut.destroy(); glow.destroy(); } });
       hit(big ? 16 : 12);
