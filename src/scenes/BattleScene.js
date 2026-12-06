@@ -106,10 +106,17 @@ export default class BattleScene extends Phaser.Scene {
       const stats = enemyStats(data.zone, isBoss);
       if (data.practice) Object.assign(stats, { maxHp: 12, hp: 12, atk: 2, xp: 4, gold: 0 });
       if (duo) { stats.maxHp = stats.hp = Math.round(stats.maxHp * 0.7); stats.atk = Math.max(1, Math.round(stats.atk * 0.65)); stats.xp = Math.round(stats.xp * 0.75); stats.gold = Math.round(stats.gold * 0.75); }
-      if (data.boss && !isBoss) { stats.maxHp = stats.hp = Math.round(stats.maxHp * 0.55); stats.atk = Math.max(1, Math.round(stats.atk * 0.5)); stats.xp = Math.round(stats.xp * 0.5); stats.gold = Math.round(stats.gold * 0.5); }
+      if (data.boss && !isBoss) { stats.xp = Math.round(stats.xp * 0.8); stats.gold = Math.round(stats.gold * 0.8); }
       const name = data.practice ? 'Training Slime' : isBoss ? BOSS_TYPES[type].name : ENEMY_TYPES[type].name;
       return { i, type, stats, name, isBoss, idleTweens: [], idleTimers: [], idleOn: false };
     });
+    // a guardian's minions are half as tough and half as strong as the guardian itself
+    if (data.boss) for (const m of this.foes.slice(1)) {
+      const g = this.foes[0].stats;
+      m.stats.maxHp = m.stats.hp = Math.round(g.maxHp * 0.5);
+      m.stats.atk = Math.max(1, Math.round(g.atk * 0.5));
+      m.stats.def = g.def;
+    }
     const seenNames = {};
     for (const f of this.foes) if (this.foes.filter((g) => g.name === f.name).length > 1) { seenNames[f.name] = (seenNames[f.name] || 0) + 1; f.name += ' ' + 'ABC'[seenNames[f.name] - 1]; }
     this.cur = this.foes[0]; // the monster you're aiming at (and whichever one is acting)
