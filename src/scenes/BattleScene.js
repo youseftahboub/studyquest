@@ -125,7 +125,10 @@ export default class BattleScene extends Phaser.Scene {
       if (this.vault) m.stats.gold = Math.round(m.stats.gold * vaultScale(this.vault.floor).gold);
     }
     const seenNames = {};
-    for (const f of this.foes) if (this.foes.filter((g) => g.name === f.name).length > 1) { seenNames[f.name] = (seenNames[f.name] || 0) + 1; f.name += ' ' + 'ABC'[seenNames[f.name] - 1]; }
+    // two of the same monster: call them A and B (count first, so renaming the first doesn't hide the twin)
+    const counts = {};
+    for (const f of this.foes) counts[f.name] = (counts[f.name] || 0) + 1;
+    for (const f of this.foes) if (counts[f.name] > 1) { const base = f.name; seenNames[base] = (seenNames[base] || 0) + 1; f.name = `${base} ${'ABC'[seenNames[base] - 1]}`; }
     this.cur = this.foes[0]; // the monster you're aiming at (and whichever one is acting)
     this.target = this.foes[0];
     this.startHp = this.save.hp;
