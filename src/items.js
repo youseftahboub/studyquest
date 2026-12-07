@@ -27,6 +27,19 @@ export const MATERIALS = {
   glacier: { name: 'Glacier Heart', icon: '💙', core: true },
   ember: { name: 'Overlord Ember', icon: '🧡', core: true },
   tome: { name: 'Archon’s Tome', icon: '📘', core: true },
+  // Act III
+  pixel: { name: 'Glitch Pixel', icon: '🟪' },
+  rotor: { name: 'Drone Rotor', icon: '🛸' },
+  code: { name: 'Worm Code', icon: '🧬' },
+  chip: { name: 'Spy Chip', icon: '💾' },
+  hook: { name: 'Phish Hook', icon: '🪝' },
+  packet: { name: 'Spoofed Packet', icon: '📨' },
+  rootshard: { name: 'Root Shard', icon: '🗝️' },
+  thread: { name: 'Daemon Thread', icon: '🧵' },
+  node: { name: 'Botnet Node', icon: '🕸️', core: true },
+  cipherkey: { name: 'Ransom Key', icon: '🔐', core: true },
+  exploit: { name: 'Zero-Day Exploit', icon: '💥', core: true },
+  kernelchip: { name: 'Kernel Chip', icon: '🧠', core: true },
 };
 
 /** What each monster drops when beaten. */
@@ -39,6 +52,10 @@ export const ENEMY_DROPS = {
   snowling: 'frost', icegolem: 'stone',
   imp: 'cinder', magmablob: 'magma',
   owl: 'quill', starwisp: 'stardust',
+  glitch: 'pixel', drone: 'rotor',
+  worm: 'code', spybot: 'chip',
+  phisher: 'hook', spoofbat: 'packet',
+  rootkit: 'rootshard', daemon: 'thread',
 };
 
 /** Guardians drop their core plus a bundle of their area's materials. */
@@ -51,6 +68,10 @@ export const BOSS_DROPS = {
   frostking: { core: 'glacier', mats: { frost: 3, stone: 3 } },
   overlord: { core: 'ember', mats: { cinder: 3, magma: 3 } },
   archon: { core: 'tome', mats: { quill: 3, stardust: 3 } },
+  botnet: { core: 'node', mats: { pixel: 3, rotor: 3 } },
+  ransom: { core: 'cipherkey', mats: { code: 3, chip: 3 } },
+  zeroday: { core: 'exploit', mats: { hook: 3, packet: 3 } },
+  kernel: { core: 'kernelchip', mats: { rootshard: 3, thread: 3 } },
 };
 
 /** Recipe for each gear tier (index matches WEAPONS / ARMORS in state.js). */
@@ -64,6 +85,10 @@ export const WEAPON_RECIPES = [
   { gold: 1900, mats: { frost: 6, stone: 5, ink: 3 } },
   { gold: 2700, mats: { cinder: 7, magma: 5, stone: 3 } },
   { gold: 3800, mats: { quill: 7, stardust: 6, magma: 4 } },
+  { gold: 5000, mats: { pixel: 8, rotor: 6, stardust: 4 } },
+  { gold: 6400, mats: { code: 8, chip: 6, rotor: 4 } },
+  { gold: 8000, mats: { hook: 9, packet: 7, chip: 4 } },
+  { gold: 10000, mats: { rootshard: 9, thread: 8, packet: 5 } },
 ];
 export const ARMOR_RECIPES = [
   null,
@@ -75,6 +100,10 @@ export const ARMOR_RECIPES = [
   { gold: 1800, mats: { stone: 6, frost: 4 } },
   { gold: 2500, mats: { magma: 6, cinder: 5 } },
   { gold: 3500, mats: { stardust: 7, quill: 5 } },
+  { gold: 4700, mats: { rotor: 8, pixel: 6 } },
+  { gold: 6000, mats: { chip: 8, code: 6 } },
+  { gold: 7600, mats: { packet: 9, hook: 6 } },
+  { gold: 9500, mats: { thread: 9, rootshard: 7 } },
 ];
 
 /** Accessories forged from a guardian's core. Equip one at a time in the Wardrobe. */
@@ -88,6 +117,11 @@ export const TRINKETS = {
   frostcharm: { name: 'Glacier Charm', from: 'Frost Titan', buff: 'Monsters hit 12% softer', charm: true, recipe: { gold: 1300, mats: { glacier: 1, frost: 8, stone: 6 } } },
   embercharm: { name: 'Ember Charm', from: 'Ember Overlord', buff: '+20% damage', charm: true, recipe: { gold: 1800, mats: { ember: 1, cinder: 8, magma: 6 } } },
   starcharm: { name: 'Archon’s Star', from: 'Grand Archon', buff: '+4 s to answer and +20% XP', charm: true, recipe: { gold: 2500, mats: { tome: 1, quill: 8, stardust: 8 } } },
+  // Act III charms
+  nodecharm: { name: 'Botnet Node Charm', from: 'Botnet Hive', buff: '+30 max HP', charm: true, recipe: { gold: 3500, mats: { node: 1, pixel: 10, rotor: 8 } } },
+  keycharm: { name: 'Decryption Key', from: 'Ransomware Rex', buff: 'Monsters hit 20% softer', charm: true, recipe: { gold: 4500, mats: { cipherkey: 1, code: 10, chip: 8 } } },
+  patchcharm: { name: 'Zero-Day Patch', from: 'Zero-Day Phantom', buff: '+30% damage', charm: true, recipe: { gold: 5500, mats: { exploit: 1, hook: 10, packet: 8 } } },
+  rootcharm: { name: 'Root Access Key', from: 'Rogue Kernel', buff: '+5 s to answer and +30% XP', charm: true, recipe: { gold: 7000, mats: { kernelchip: 1, rootshard: 10, thread: 10 } } },
 };
 
 /** The guardian accessory you have on (its buff works whether or not it's shown on your character). */

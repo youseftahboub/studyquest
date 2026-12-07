@@ -18,7 +18,7 @@ const qtext = (t) => noOrphan(esc(t).replace(/\s*_{2,}\s*/g, ' <span class="blan
 import { buildHeroTexture } from '../textures.js';
 
 const GW = 400, GH = 240;
-const DUO_CHANCE = [0.15, 0.22, 0.28, 0.35, 0.3, 0.33, 0.36, 0.4]; // how often two monsters team up, by area (more often deeper in)
+const DUO_CHANCE = [0.15, 0.22, 0.28, 0.35, 0.3, 0.33, 0.36, 0.4, 0.38, 0.41, 0.44, 0.48]; // how often two monsters team up, by area (more often deeper in)
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // Each area's monsters have fixed strength, tuned for its level band
@@ -34,6 +34,11 @@ const ZONE_STATS = [
   { hp: 245, atk: 32, def: 11, xp: 80, perAnswer: 13 },
   { hp: 305, atk: 39, def: 13, xp: 100, perAnswer: 15 },
   { hp: 370, atk: 46, def: 15, xp: 122, perAnswer: 17 },
+  // Act III (Neon District 40-45, Server Farm 45-50, Skyline 50-55, Mainframe 55-60)
+  { hp: 440, atk: 54, def: 17, xp: 146, perAnswer: 19 },
+  { hp: 520, atk: 62, def: 19, xp: 172, perAnswer: 21 },
+  { hp: 605, atk: 71, def: 21, xp: 200, perAnswer: 23 },
+  { hp: 700, atk: 80, def: 23, xp: 232, perAnswer: 25 },
 ];
 
 function enemyStats(zone, boss) {
@@ -171,7 +176,8 @@ export default class BattleScene extends Phaser.Scene {
     if (!this.textures.exists(bgKey)) this.textures.addCanvas(bgKey, drawBackdrop(zid));
     this.add.image(BACKDROP.x, BACKDROP.y, bgKey).setOrigin(0).setScale(2).setDepth(-10);
     addAmbience(this, zid);
-    const pad = [[0x7fd06a, 0x4e9a3c], [0x3f8a4a, 0x24552c], [0xf3d08c, 0xc99a55], [0x6b6b7b, 0x3d3d4a], [0xf6e7b8, 0xc9b27a], [0xf2f8ff, 0xa9c6e3], [0x5a4646, 0x2e2222], [0x3a3380, 0x1f1a50], [0x4a4266, 0x2a2440]][zid];
+    const pad = [[0x7fd06a, 0x4e9a3c], [0x3f8a4a, 0x24552c], [0xf3d08c, 0xc99a55], [0x6b6b7b, 0x3d3d4a], [0xf6e7b8, 0xc9b27a], [0xf2f8ff, 0xa9c6e3], [0x5a4646, 0x2e2222], [0x3a3380, 0x1f1a50],
+      [0x5a5e70, 0x2e3140], [0x2f4a48, 0x16302c], [0x9aa3ad, 0x5b636d], [0x1d2d66, 0x0b1024], [0x4a4266, 0x2a2440]][zid];
     const platform = (cx, cy, w, h) => {
       const g = this.add.graphics();
       g.fillStyle(0x000000, 0.22).fillEllipse(cx, cy + 5, w - 6, h - 4);
@@ -767,7 +773,7 @@ export default class BattleScene extends Phaser.Scene {
   ask(q) {
     this.lastQ = q;
     const st = derivedStats(this.save);
-    let total = (q.mode === 'type' ? 30 : 20) + 1.5 * st.wis + (this.info.boss ? -3 : 0) + (hasBuff(this.save, 'amulet') ? 3 : 0) + (hasBuff(this.save, 'starcharm') ? 4 : 0);
+    let total = (q.mode === 'type' ? 30 : 20) + 1.5 * st.wis + (this.info.boss ? -3 : 0) + (hasBuff(this.save, 'amulet') ? 3 : 0) + (hasBuff(this.save, 'starcharm') ? 4 : 0) + (hasBuff(this.save, 'rootcharm') ? 5 : 0);
     if (this.vault) total *= 0.75; // the Vault rushes you
     const useTimer = this.app.settings.timer && !this.practice;
     return new Promise((resolve) => {
@@ -970,7 +976,7 @@ export default class BattleScene extends Phaser.Scene {
     const hit = async (mult, label, big) => {
       const crit = fast && Math.random() < 0.75;
       let dmg = st.atk * rand(0.9, 1.1) - this.enemy.def * 0.5;
-      dmg = Math.max(1, Math.round(dmg * mult * (crit ? 1.5 : 1) * (hasBuff(this.save, 'laurel') ? 1.15 : 1) * (hasBuff(this.save, 'embercharm') ? 1.2 : 1)));
+      dmg = Math.max(1, Math.round(dmg * mult * (crit ? 1.5 : 1) * (hasBuff(this.save, 'laurel') ? 1.15 : 1) * (hasBuff(this.save, 'patchcharm') ? 1.3 : 1) * (hasBuff(this.save, 'embercharm') ? 1.2 : 1)));
       this.setPanel('Your turn', `<p>${label}</p>`);
       await this.playerAttackAnim(big || crit, choice);
       audio.sfxPlay(crit || big ? 'crit' : 'hit');
@@ -1018,7 +1024,7 @@ export default class BattleScene extends Phaser.Scene {
       await this.wait(450);
       return;
     }
-    const dmg = Math.max(1, Math.round((this.enemy.atk * rand(0.9, 1.1) - st.def * 0.5) * (hasBuff(this.save, 'frostcharm') ? 0.88 : 1)));
+    const dmg = Math.max(1, Math.round((this.enemy.atk * rand(0.9, 1.1) - st.def * 0.5) * (hasBuff(this.save, 'frostcharm') ? 0.88 : 1) * (hasBuff(this.save, 'keycharm') ? 0.8 : 1)));
     await this.enemyAttackAnim();
     audio.sfxPlay('hurt');
     this.save.hp = Math.max(0, this.save.hp - dmg);
@@ -1101,7 +1107,8 @@ export default class BattleScene extends Phaser.Scene {
       const c = areaCaps(this.save);
       msg += c ? `<br>Guardian defeated! New limits: Lv ${c.level}, ATK ${c.atk}, DEF ${c.def}, HP ${c.maxHp}.` : `<br>Every guardian has fallen. No more limits!`;
       if (this.info.type === 'lichking') msg += `<br><b>Act II unlocked!</b> A ship now sails from Studyville to <b>Harborlight</b> and the Far Shores. Leave your house to travel.`;
-      if (this.info.type === 'archon') msg += `<br><b>You conquered the Far Shores.</b> Every guardian bows to you, scholar!`;
+      if (this.info.type === 'archon') msg += `<br><b>Act III unlocked!</b> The rune circle behind the Archon now hums to <b>Cipher City</b>, a neon city of living code. You can also leave your house and pick it as your destination.`;
+      if (this.info.type === 'kernel') msg += `<br><b>You shut down the Rogue Kernel and conquered Cipher City.</b> Every guardian in every act bows to you, scholar!`;
       const t = Object.entries(TRINKETS).find(([, v]) => v.from === this.enemyName);
       if (t) msg += `<br>Forge the <b>${esc(t[1].name)}</b> (${esc(t[1].buff)}) at the Shop with its core.`;
     }

@@ -617,7 +617,7 @@ body.battle-paused #battle-ui .b-text, body.battle-paused #battle-ui .b-choices 
 
 /* travel picker (leaving your house once Act II is open) */
 .travel-panel { width: min(640px, 94vw); }
-.travel-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+.travel-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 10px; }
 .travel-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; border-radius: 12px; border: 2px solid var(--ink, #1b1b2a);
   background: linear-gradient(180deg, rgba(48, 48, 92, .95), rgba(26, 26, 54, .95)); color: inherit; cursor: pointer; transition: transform .12s, box-shadow .12s; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
 .travel-card:hover, .travel-card:focus-visible { transform: translateY(-3px); box-shadow: 0 7px 0 rgba(0, 0, 0, .35), 0 0 0 3px #f7d794; outline: none; }

@@ -15,7 +15,7 @@ import { aiGenerate, aiMode, testApiKey, testGeminiKey, getBuiltinClaude, aiRewr
 import { weakSpots, pickWeighted, recordSelfRating, asSentence, isGuessedDeck, playablePoolSize, usableItem } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
 import { VAULT_RULES, VAULT_FLOORS, vaultZone } from './vault.js';
-import { ZONES } from './world.js';
+import { ZONES, regionUnlocked } from './world.js';
 import { getClip, setClip, clearClip } from './media.js';
 import { drawBackdrop } from './backdrop.js';
 
@@ -421,7 +421,7 @@ export function showAvatarCreator(app, { slot, existing = null, onDone = null })
   addColor(pane('wear'), 'accColor', 'Accent color');
   // Weapon style: pictures, coloured by your current upgrade at the Shop
   const tier = existing?.gear?.weapon || 0;
-  pane('weapon').appendChild(h(`<p class="hint">Pick how you fight. Its colour comes from your weapon upgrade at the Shop (now: <b>${['wood', 'bronze', 'iron', 'mythril', 'gold', 'coral', 'frost', 'magma', 'starfall'][tier] || 'wood'}</b>).</p>`));
+  pane('weapon').appendChild(h(`<p class="hint">Pick how you fight. Its colour comes from your weapon upgrade at the Shop (now: <b>${['wood', 'bronze', 'iron', 'mythril', 'gold', 'coral', 'frost', 'magma', 'starfall', 'neon', 'chrome', 'plasma', 'quantum'][tier] || 'wood'}</b>).</p>`));
   const wrow = h('<div class="weapon-grid"></div>');
   for (const k of WEAPON_KINDS) {
     const b = h(`<button class="opt pic" title="${esc(WEAPON_NAMES[k])}"><img alt=""><small>${esc(WEAPON_NAMES[k])}</small></button>`);
@@ -1853,6 +1853,7 @@ export function installEscape(app) {
 const TRAVEL = [
   { act: 'Act I', town: 'Studyville', zone: 0, blurb: 'Meadow · Whisper Forest · Sunscorch Desert · Exam Castle', levels: 'Lv 1–20' },
   { act: 'Act II', town: 'Harborlight', zone: 4, blurb: 'Coral Coast · Frostpeak · Ember Caldera · Astral Archive', levels: 'Lv 20–40' },
+  { act: 'Act III', town: 'Cipher City', zone: 8, blurb: 'Neon District · Server Farm · Skyline Rooftops · The Mainframe', levels: 'Lv 40–60' },
 ];
 let travelThumbs = null;
 /** A little painting of each act's landscape, cut from its battle backdrop. */
@@ -1873,8 +1874,8 @@ export function showTravel(app, current) {
     const node = mountScreen(h(`<div class="menu-screen dim travel-screen">
       <div class="panel travel-panel">
         <h2>Where to?</h2>
-        <p class="hint">Your house is in both towns. Step out into whichever one you like.</p>
-        <div class="travel-cards">${TRAVEL.map((t, i) => `<button class="travel-card ${i === current ? 'here' : ''}" data-i="${i}">
+        <p class="hint">Your house is in every town. Step out into whichever one you like.</p>
+        <div class="travel-cards">${TRAVEL.map((t, i) => !regionUnlocked(app.save, i) ? '' : `<button class="travel-card ${i === current ? 'here' : ''}" data-i="${i}">
           <span class="travel-pic"><img alt="" src="${travelThumb(t.zone)}">${i === current ? '<span class="travel-here">You are here</span>' : ''}</span>
           <span class="travel-body"><small>${t.act} · ${t.levels}</small><b>${esc(t.town)}</b><span>${esc(t.blurb)}</span></span>
         </button>`).join('')}</div>

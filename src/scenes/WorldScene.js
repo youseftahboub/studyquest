@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { T, BLOCKING, FLYING, ENEMY_TYPES, BOSS_TYPES, VILLAGER_LOOKS, frameOf, TILE_MARGIN, TILE_SPACING, drawBuilding } from '../art.js';
 import { audio } from '../audio.js';
 import { vaultFloor } from '../vault.js';
-import { buildWorld, ZONES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H, REGIONS, regionZones, regionGates, regionUnlocked, PORTALS } from '../world.js';
+import { buildWorld, ZONES, NPCS, BUILDINGS, SPAWN, zoneAt, inTown, W, H, REGIONS, regionZones, regionGates, regionUnlocked, portalsIn, portalArrival, TOWN_GROUND } from '../world.js';
 import { buildStaticTextures, buildPlayerTexture, buildCharTexture, dropPlayerTexture } from '../textures.js';
 import { activeItems, derivedStats } from '../state.js';
 import { needsFixMessage } from '../quiz.js';
@@ -45,8 +45,8 @@ export default class WorldScene extends Phaser.Scene {
     this.events.once('shutdown', () => dropPlayerTexture(this, this.pk));
 
     this.travelling = false;
-    // --- region: Studyville (Act I) or Harborlight (Act II, once the Lich King falls)
-    this.region = save.region && regionUnlocked(save, 1) ? 1 : 0;
+    // --- region: Studyville (Act I), Harborlight (Act II, once the Lich King falls) or Cipher City (Act III, after the Grand Archon)
+    this.region = REGIONS[save.region] && regionUnlocked(save, save.region) ? save.region : 0;
     save.region = this.region;
     this.zones = regionZones(this.region);
     this.gates = regionGates(this.region);
@@ -63,14 +63,20 @@ export default class WorldScene extends Phaser.Scene {
     // old tiles at the corners) but keep every cell solid
     for (const b of BUILDINGS) for (let y = b.door[1] - 1; y <= b.door[1]; y++) for (let x = b.door[0] - 1; x <= b.door[0] + 1; x++) {
       if (x === b.door[0] && y === b.door[1]) continue; // the door stays a door
-      this.layer.putTileAt(T.GRASS, x, y).setCollision(true, true, true, true);
+      this.layer.putTileAt(TOWN_GROUND[this.region], x, y).setCollision(true, true, true, true);
     }
     // gently animated water
     const water = [];
-    const lava = [];
-    this.layer.forEachTile((t) => { if (t.index === T.WATER) water.push(t); else if (t.index === T.LAVA) lava.push(t); });
+    const lava = [], coolant = [], data = [];
+    this.layer.forEachTile((t) => { if (t.index === T.WATER) water.push(t); else if (t.index === T.LAVA) lava.push(t); else if (t.index === T.COOLANT) coolant.push(t); else if (t.index === T.DATAPOOL) data.push(t); });
     let wf = false;
-    this.time.addEvent({ delay: 650, loop: true, callback: () => { wf = !wf; for (const t of water) t.index = wf ? T.WATER2 : T.WATER; for (const t of lava) t.index = wf ? T.LAVA2 : T.LAVA; } });
+    this.time.addEvent({ delay: 650, loop: true, callback: () => {
+      wf = !wf;
+      for (const t of water) t.index = wf ? T.WATER2 : T.WATER;
+      for (const t of lava) t.index = wf ? T.LAVA2 : T.LAVA;
+      for (const t of coolant) t.index = wf ? T.COOLANT2 : T.COOLANT;
+      for (const t of data) t.index = wf ? T.DATAPOOL2 : T.DATAPOOL;
+    } });
     this.physics.world.setBounds(0, 0, W * TS, H * TS);
 
     // --- player
@@ -174,19 +180,28 @@ export default class WorldScene extends Phaser.Scene {
         await dialog('Salt air and gull cries: you have reached Harborlight, gateway to the Far Shores. Same clinic, shop, library and training hall, and your house is right where you left it.\n\nBeyond the harbour: Coral Coast, then Frostpeak (Lv 25), Ember Caldera (Lv 30) and the Astral Archive (Lv 35). Leave your house any time to sail back to Studyville.', ['Let’s go!'], { speaker: 'Sage Mira' });
         this.busy = false;
       });
+    } else if (this.region === 2 && !save.seenAct3) {
+      save.seenAct3 = true;
+      this.app.persist();
+      this.time.delayedCall(400, async () => {
+        this.busy = true;
+        await dialog('Neon hums and a thousand screens flicker: welcome to Cipher City, where the monsters are made of code. Clinic, shop, library, training hall, the Vault and your house are all here.\n\nOut in the streets: the Neon District, then the Server Farm (Lv 45), the Skyline Rooftops (Lv 50) and, at the very heart of it all, The Mainframe (Lv 55). Leave your house any time to head back to the other towns.', ['Let’s go!'], { speaker: 'Sage Mira' });
+        this.busy = false;
+      });
     } else if (!save.seenIntro) {
       this.time.delayedCall(300, () => this.runIntro());
     } else {
       this.time.delayedCall(300, () => this.openPendingFiles());
     }
 
-    // the rune circle linking the two acts: glows when it can take you across
-    {
-      const pt = PORTALS[this.region], open = regionUnlocked(save, 1);
-      const glow = this.add.circle(pt.at[0] * TS + 8, pt.at[1] * TS + 8, 9, open ? 0x9b7bff : 0x555566, open ? 0.45 : 0.2).setDepth(2);
+    // the rune circles linking the acts: each glows when it can take you across
+    for (const pt of portalsIn(this.region)) {
+      const open = regionUnlocked(save, Math.max(pt.region, pt.to));
+      const col = pt.to === 2 || pt.region === 2 ? 0x3df2ff : 0x9b7bff;
+      const glow = this.add.circle(pt.at[0] * TS + 8, pt.at[1] * TS + 8, 9, open ? col : 0x555566, open ? 0.45 : 0.2).setDepth(2);
       if (open) this.tweens.add({ targets: glow, scale: 1.5, alpha: 0.1, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      this.portalAt = this.game.loop.time + 1500; // don't bounce straight back after arriving
     }
+    this.portalAt = this.game.loop.time + 1500; // don't bounce straight back after arriving
     // each building gets its own outside (drawn over the plain roof/wall tiles that handle collisions)
     for (const b of BUILDINGS) {
       const key = `bld-${b.id}`;
@@ -217,13 +232,13 @@ export default class WorldScene extends Phaser.Scene {
     return [Math.floor(x / TS), Math.floor(y / TS)];
   }
 
-  /** Through the rune circle to the other act, arriving beside its twin. */
+  /** Through a rune circle to another act, arriving beside its twin. */
   async travel(region) {
     this.busy = true;
     this.player.setVelocity(0);
     releaseDpad(this.app);
     audio.sfxPlay('levelup');
-    const save = this.app.save, dest = PORTALS[region].arrive;
+    const save = this.app.save, dest = portalArrival(this.region, region).arrive;
     const arrive = () => { save.region = region; save.pos = { x: dest[0] * TS + 8, y: dest[1] * TS + 8 }; this.app.persist(); };
     this.travelling = true; // nothing may save this town's position over the destination while we fade
     arrive();
@@ -758,11 +773,12 @@ export default class WorldScene extends Phaser.Scene {
 
     // enemies wander, and chase when close
     const [ptx, pty] = this.tileAt(this.player.x, this.player.y);
-    const portal = PORTALS[this.region];
-    if (!this.busy && ptx === portal.at[0] && pty === portal.at[1] && time > (this.portalAt || 0)) {
+    const portal = portalsIn(this.region).find((p) => p.at[0] === ptx && p.at[1] === pty);
+    if (!this.busy && portal && time > (this.portalAt || 0)) {
       this.portalAt = time + 2500;
-      if (regionUnlocked(this.app.save, 1)) this.travel(1 - this.region);
-      else toast('The rune circle is dark. Defeat the Lich King to awaken it.');
+      const far = Math.max(portal.region, portal.to);
+      if (regionUnlocked(this.app.save, far)) this.travel(portal.to);
+      else toast(`The rune circle is dark. Defeat the ${far === 1 ? 'Lich King' : 'Grand Archon'} to awaken it.`);
     }
     const pz = zoneAt(ptx, pty, this.region);
     const safe = inTown(ptx, pty);

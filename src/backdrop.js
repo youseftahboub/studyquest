@@ -248,6 +248,78 @@ function astral(g, rng) {
 }
 
 
+// ---------------------------------------------------------------- Act III: Cipher City
+
+/** Neon District: a night street under glowing skyscrapers. */
+function neon(g, rng) {
+  g.bands(-300, 88, ['#07051a', '#0e0a2a', '#170f3a', '#22134a', '#2f1757', '#3d1a60', '#4a1d66']);
+  for (let i = 0; i < 40; i++) g.rect(X0 + rng() * SW, -300 + rng() * 200, 2, 2, '#c9b8ff');
+  // far towers, then near towers with lit windows and signs
+  for (let x = X0; x < X0 + SW; x += 26 + rng() * 20) { const h = 60 + rng() * 120; g.rect(x, 88 - h, 24, h, '#1a1435'); }
+  for (let x = X0 - 10; x < X0 + SW; x += 46 + rng() * 26) {
+    const h = 90 + rng() * 150, w = 40 + rng() * 10;
+    g.rect(x, 88 - h, w, h, '#120e26');
+    for (let y = 92 - h; y < 80; y += 9) for (let wx = x + 4; wx < x + w - 6; wx += 8) if (rng() < 0.45) g.rect(wx, y, 4, 4, ['#ffe27a', '#3df2ff', '#ff3df2'][Math.floor(rng() * 3)]);
+    if (rng() < 0.5) { const c = rng() < 0.5 ? '#ff3df2' : '#3df2ff'; g.rect(x + 6, 100 - h, w - 12, 10, c); g.rect(x + 8, 102 - h, w - 16, 6, '#1a1030'); }
+  }
+  // wet street with neon reflections
+  g.bands(88, 260, ['#2a2d3a', '#262935', '#232531', '#20222d', '#1d1f29', '#1a1c25']);
+  for (let i = 0; i < 70; i++) g.rect(X0 + rng() * SW, 92 + rng() * 160, 8 + rng() * 18, 2, ['#ff3df2', '#3df2ff', '#3a3d4a'][i % 3]);
+  for (let x = X0; x < X0 + SW; x += 60) g.rect(x, 170, 30, 4, '#e8d35a');
+  // foreground: a lamp post and a hydrant
+  g.rect(-40, 120, 6, 120, '#4a4f5e'); g.rect(-50, 116, 26, 6, '#4a4f5e'); g.disc(-30, 124, 6, '#fff6c4');
+  g.rect(400, 206, 14, 26, '#d63c2f'); g.rect(396, 210, 22, 6, '#d63c2f'); g.rect(402, 200, 10, 6, '#a02020');
+}
+
+/** Server Farm: aisles of humming racks with blinking lights and cables. */
+function server(g, rng) {
+  g.bands(-300, 88, ['#050b0b', '#071111', '#0a1717', '#0d1d1d', '#102323', '#132929']);
+  for (let x = X0; x < X0 + SW; x += 54) {
+    g.rect(x, -160, 46, 248, '#151b22'); g.rect(x + 3, -156, 40, 240, '#1e252e');
+    for (let y = -150; y < 80; y += 10) {
+      g.rect(x + 6, y, 34, 7, '#10151b');
+      for (let k = 0; k < 4; k++) if (rng() < 0.6) g.rect(x + 9 + k * 4, y + 3, 2, 2, ['#7cff6b', '#3df2ff', '#ffe27a', '#ff4d4d'][Math.floor(rng() * 4)]);
+    }
+  }
+  for (let i = 0; i < 10; i++) { const y = -200 + i * 22; g.rect(X0, y, SW, 3, i % 2 ? '#3df2ff22' : '#ff9f4322'); }
+  // raised floor tiles
+  g.bands(88, 260, ['#1c2a2a', '#1a2727', '#182424', '#162121', '#141e1e', '#121b1b']);
+  for (let y = 96; y < 260; y += 22) g.rect(X0, y, SW, 2, '#24403c');
+  for (let x = X0; x < X0 + SW; x += 44) g.rect(x, 88, 2, 172, '#24403c');
+  // cables snaking across the front
+  for (const [y, c] of [[226, '#3df2ff'], [236, '#ff9f43'], [244, '#7cff6b']]) for (let x = -80; x < 500; x += 6) g.rect(x, y + Math.round(Math.sin(x / 30) * 4), 6, 3, c);
+}
+
+/** Skyline Rooftops: sunset over the city, vents, antennae and a helipad. */
+function skyline(g, rng) {
+  g.bands(-300, 88, ['#2a1b4a', '#4a2560', '#7a3468', '#b2486a', '#e66a6a', '#ff9f7a', '#ffc58a']);
+  g.disc(300, 40, 34, '#ffe9a8'); g.disc(300, 40, 28, '#fff3c4');
+  for (let x = X0; x < X0 + SW; x += 22 + rng() * 18) { const h = 50 + rng() * 110; g.rect(x, 88 - h, 20, h, '#5a2a5a'); if (rng() < 0.3) g.rect(x + 9, 80 - h, 2, 10, '#5a2a5a'); }
+  for (let x = X0; x < X0 + SW; x += 38 + rng() * 22) { const h = 30 + rng() * 60; g.rect(x, 88 - h, 34, h, '#3a1d42'); for (let y = 92 - h; y < 84; y += 8) if (rng() < 0.5) g.rect(x + 4 + (rng() * 22 | 0), y, 3, 3, '#ffd27a'); }
+  // the rooftop: concrete with a painted helipad
+  g.bands(88, 260, ['#8a929c', '#848c96', '#7e8690', '#78808a', '#727a84', '#6c747e']);
+  g.disc(200, 180, 60, '#6a717b'); g.disc(200, 180, 54, '#7d8590');
+  g.rect(186, 156, 6, 48, '#ffe27a'); g.rect(208, 156, 6, 48, '#ffe27a'); g.rect(186, 177, 28, 6, '#ffe27a');
+  // vents and an antenna mast
+  for (const x of [-50, 420]) { g.rect(x, 190, 40, 34, '#9aa3ad'); g.rect(x + 3, 193, 34, 28, '#c4ccd4'); for (let y = 197; y < 218; y += 5) g.rect(x + 6, y, 28, 2, '#6f7882'); }
+  g.rect(40, 60, 4, 160, '#b0b8c2'); g.rect(28, 90, 28, 3, '#b0b8c2'); g.rect(32, 120, 20, 3, '#b0b8c2'); g.disc(42, 58, 4, '#ff4d4d');
+}
+
+/** The Mainframe: a digital void, a glowing grid floor and the core towering behind. */
+function mainframe(g, rng) {
+  g.bands(-300, 88, ['#02040c', '#040814', '#060c1e', '#081128', '#0b1632', '#0e1b3c']);
+  // falling code
+  for (let i = 0; i < 70; i++) { const x = X0 + rng() * SW, y = -300 + rng() * 320, n = 3 + rng() * 8; for (let k = 0; k < n; k++) g.rect(x, y + k * 6, 2, 4, k === n - 1 ? '#c8ffe0' : '#1f7a4a'); }
+  // the core
+  g.rect(176, -140, 48, 228, '#0b1024'); g.rect(184, -130, 32, 210, '#3df2ff'); g.rect(192, -120, 16, 190, '#e8feff');
+  g.rect(168, -150, 64, 14, '#ff3df2'); g.rect(168, 74, 64, 14, '#ff3df2');
+  for (const x of [-100, 60, 330, 490]) { g.rect(x, -40, 28, 128, '#0b1024'); g.rect(x + 6, -32, 16, 112, '#1d2d66'); for (let y = -28; y < 76; y += 12) g.rect(x + 10, y, 8, 4, rng() < 0.5 ? '#3df2ff' : '#ff3df2'); }
+  // perspective grid floor
+  g.bands(88, 260, ['#0d1430', '#0c122c', '#0b1028', '#0a0f24', '#090d20', '#080b1c']);
+  for (let y = 92, step = 4; y < 260; y += step, step += 3) g.rect(X0, y, SW, 1, '#2a3f88');
+  for (let i = -12; i <= 12; i++) for (let y = 90; y < 260; y += 4) g.rect(200 + i * (8 + (y - 88) * 0.55), y, 2, 2, '#2a3f88');
+}
+
 /** The Vault: a torch-lit crypt under the town, with a glowing rune seal and treasure in the dark. */
 function vault(g, rng) {
   g.bands(-300, 88, ['#07060d', '#0b0914', '#100d1c', '#151124', '#1a152c', '#201a34']);
@@ -280,8 +352,8 @@ function vault(g, rng) {
   for (let i = 0; i < 30; i++) { const x = X0 + rng() * SW; g.tri(x, -300, -200 + rng() * 120, 6 + rng() * 6, '#0f0c18'); }
 }
 
-const PAINTERS = [meadow, forest, desert, castle, coast, frost, ember, astral, vault];
-export const VAULT_BACKDROP = 8;
+const PAINTERS = [meadow, forest, desert, castle, coast, frost, ember, astral, neon, server, skyline, mainframe, vault];
+export const VAULT_BACKDROP = 12;
 
 export function drawBackdrop(zone) {
   const c = document.createElement('canvas');
@@ -296,6 +368,29 @@ export function drawBackdrop(zone) {
 /** Light ambient motion on top of the painted scene. */
 export function addAmbience(scene, zone) {
   const rnd = Phaser.Math.Between;
+  if (zone === 8) {
+    // light neon rain
+    for (let i = 0; i < 40; i++) {
+      const d = scene.add.rectangle(rnd(-200, 600), rnd(-300, 200), 1, 6, i % 3 ? 0x8fb8ff : 0xff3df2, 0.5).setDepth(-2);
+      scene.tweens.add({ targets: d, y: d.y + 320, duration: rnd(700, 1100), repeat: -1, delay: rnd(0, 1000) });
+    }
+  }
+  if (zone === 9 || zone === 11) {
+    // blinking status lights / falling code glyphs
+    for (let i = 0; i < 28; i++) {
+      const c = zone === 9 ? [0x7cff6b, 0x3df2ff, 0xffe27a, 0xff4d4d][i % 4] : 0x3df27a;
+      const d = scene.add.rectangle(rnd(-200, 600), rnd(-200, 120), 2, zone === 9 ? 2 : 4, c).setDepth(-2);
+      if (zone === 9) scene.tweens.add({ targets: d, alpha: 0.1, duration: rnd(200, 900), yoyo: true, repeat: -1, delay: rnd(0, 1500) });
+      else scene.tweens.add({ targets: d, y: d.y + 220, alpha: 0, duration: rnd(1800, 3200), repeat: -1, delay: rnd(0, 2000) });
+    }
+  }
+  if (zone === 10) {
+    // a news drone and birds crossing the sunset
+    for (let i = 0; i < 5; i++) {
+      const b = scene.add.rectangle(rnd(-300, 0), rnd(-120, 0), 4, 2, 0x3a1d42).setDepth(-5);
+      scene.tweens.add({ targets: b, x: b.x + 900, y: b.y + rnd(-30, 30), duration: rnd(9000, 16000), repeat: -1, delay: rnd(0, 6000) });
+    }
+  }
   if (zone === 0 || zone === 2) {
     // drifting clouds (meadow) / dust puffs (desert)
     const col = zone === 0 ? 0xffffff : 0xfff1d6;
@@ -367,7 +462,7 @@ export function addAmbience(scene, zone) {
       scene.tweens.add({ targets: f, y: f.y + 260, x: f.x + rnd(-30, 30), duration: rnd(5000, 9000), repeat: -1, delay: rnd(0, 4000), onRepeat: () => (f.y = -200) });
     }
   }
-  if (zone === 8) {
+  if (zone === 12) {
     // motes drifting up from the rune seal, and flickering torchlight
     for (let i = 0; i < 26; i++) {
       const f = scene.add.rectangle(rnd(-100, 500), rnd(40, 200), 2, 2, i % 3 ? 0xb48cff : 0xffd27a).setDepth(-2);

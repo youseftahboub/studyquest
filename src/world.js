@@ -1,8 +1,9 @@
-// World layout: two regions, each four zones in a loop around a town, gated by level.
-//   Act I  (Studyville):  Meadow (SW) -> Forest (NW, Lv 5) -> Desert (NE, Lv 10) -> Castle (SE, Lv 15)
-//   Act II (Harborlight): Coral Coast (SW) -> Frostpeak (NW, Lv 25) -> Ember Caldera (NE, Lv 30) -> Astral Archive (SE, Lv 35)
-// Both regions share one layout (same town, same paths), dressed in their own tiles.
-import { T, BLOCKING } from './art.js';
+// World layout: three regions, each four zones in a loop around a town, gated by level.
+//   Act I   (Studyville):  Meadow (SW) -> Forest (NW, Lv 5) -> Desert (NE, Lv 10) -> Castle (SE, Lv 15)
+//   Act II  (Harborlight): Coral Coast (SW) -> Frostpeak (NW, Lv 25) -> Ember Caldera (NE, Lv 30) -> Astral Archive (SE, Lv 35)
+//   Act III (Cipher City): Neon District (SW) -> Server Farm (NW, Lv 45) -> Skyline (NE, Lv 50) -> The Mainframe (SE, Lv 55)
+// Every region shares one layout (same town, same paths), dressed in its own tiles.
+import { T, BLOCKING, ON_PLAZA } from './art.js';
 import { mulberry32 } from './util.js';
 
 export const W = 64, H = 48;
@@ -16,28 +17,42 @@ export const ZONES = [
   { id: 5, name: 'Frostpeak', music: 'frost', enemies: ['snowling', 'icegolem'], boss: 'frostking', bossPos: [5, 4], bg: ['#cfe8ff', '#eef6ff'] },
   { id: 6, name: 'Ember Caldera', music: 'ember', enemies: ['imp', 'magmablob'], boss: 'overlord', bossPos: [58, 4], bg: ['#3a1410', '#4a3a3a'] },
   { id: 7, name: 'Astral Archive', music: 'astral', enemies: ['owl', 'starwisp'], boss: 'archon', bossPos: [47, 43], bg: ['#0e0b2a', '#2a2458'] },
+  { id: 8, name: 'Neon District', music: 'neon', enemies: ['glitch', 'drone'], boss: 'botnet', bossPos: [27, 42], bg: ['#1a1030', '#3a3d4a'] },
+  { id: 9, name: 'Server Farm', music: 'server', enemies: ['worm', 'spybot'], boss: 'ransom', bossPos: [5, 4], bg: ['#0b1a1a', '#1c2a2a'] },
+  { id: 10, name: 'Skyline Rooftops', music: 'skyline', enemies: ['phisher', 'spoofbat'], boss: 'zeroday', bossPos: [58, 4], bg: ['#ff9f7a', '#7d8590'] },
+  { id: 11, name: 'The Mainframe', music: 'mainframe', enemies: ['rootkit', 'daemon'], boss: 'kernel', bossPos: [47, 43], bg: ['#06142b', '#0d1430'] },
 ];
 
 export const REGIONS = [
   { id: 0, town: 'Studyville', zones: [0, 1, 2, 3] },
   { id: 1, town: 'Harborlight', zones: [4, 5, 6, 7], unlockedBy: 'lichking' },
+  { id: 2, town: 'Cipher City', zones: [8, 9, 10, 11], unlockedBy: 'archon' },
 ];
 export const regionZones = (r = 0) => REGIONS[r].zones.map((z) => ZONES[z]);
-/** Act II opens once the Lich King falls. */
+/** Act II opens once the Lich King falls, Act III once the Grand Archon does. */
 export const regionUnlocked = (save, r) => !REGIONS[r].unlockedBy || (save.bossesDefeated || []).includes(REGIONS[r].unlockedBy);
 
 const GATE_TILES = [[[14, 23], [15, 23], [14, 24], [15, 24]], [[31, 10], [32, 10], [31, 11], [32, 11]], [[46, 23], [47, 23], [46, 24], [47, 24]]];
 export const REGION_GATES = [
   [{ id: 'forest', level: 5, to: 'Whisper Forest' }, { id: 'desert', level: 10, to: 'Sunscorch Desert' }, { id: 'castle', level: 15, to: 'Exam Castle' }],
   [{ id: 'frost', level: 25, to: 'Frostpeak' }, { id: 'ember', level: 30, to: 'Ember Caldera' }, { id: 'astral', level: 35, to: 'Astral Archive' }],
+  [{ id: 'server', level: 45, to: 'Server Farm' }, { id: 'skyline', level: 50, to: 'Skyline Rooftops' }, { id: 'mainframe', level: 55, to: 'The Mainframe' }],
 ].map((list) => list.map((g, i) => ({ ...g, tiles: GATE_TILES[i] })));
 export const GATES = REGION_GATES[0];
 
-/** Rune circles linking the acts: one behind the Lich King, one on the Coral Coast. Each sends you to the other. */
+/**
+ * Rune circles linking the acts: behind each act's last guardian is a circle to the next act, and in each
+ * act's first zone a circle back. Each pair sends you to its twin.
+ */
 export const PORTALS = [
-  { region: 0, at: [47, 45], arrive: [46, 45] },
-  { region: 1, at: [18, 44], arrive: [17, 44] },
+  { region: 0, to: 1, at: [47, 45], arrive: [46, 45] },
+  { region: 1, to: 0, at: [18, 44], arrive: [17, 44] },
+  { region: 1, to: 2, at: [47, 45], arrive: [46, 45] },
+  { region: 2, to: 1, at: [18, 44], arrive: [17, 44] },
 ];
+export const portalsIn = (r) => PORTALS.filter((p) => p.region === r);
+/** The circle you step out of when travelling from one act to another. */
+export const portalArrival = (from, to) => PORTALS.find((p) => p.region === to && p.to === from);
 export const regionGates = (r = 0) => REGION_GATES[r];
 
 export const TOWN = { x0: 3, y0: 26, x1: 24, y1: 35 };
@@ -69,10 +84,16 @@ export function inTown(tx, ty) {
   return tx >= TOWN.x0 && tx <= TOWN.x1 && ty >= TOWN.y0 && ty <= TOWN.y1;
 }
 
-const BASE = [T.GRASS, T.DARKGRASS, T.SAND, T.FLOOR, T.BEACH, T.SNOW, T.ASH, T.STARFLOOR];
-const OBST = [[T.TREE, T.ROCK], [T.PINE], [T.CACTUS, T.ROCK_SAND], [T.PILLAR], [T.PALM, T.CORAL], [T.SNOWPINE, T.SNOWROCK], [T.LAVAROCK, T.OBSIDIAN], [T.BOOKSHELF, T.CRYSTAL]];
-const WALLS = [T.TREE, T.PINE, T.ROCK_SAND, T.WALL, T.CORAL, T.SNOWPINE, T.LAVAROCK, T.STARWALL];
-const POND = [T.WATER, T.WATER, T.WATER, T.WATER, T.WATER, T.ICE, T.LAVA, T.WATER];
+const BASE = [T.GRASS, T.DARKGRASS, T.SAND, T.FLOOR, T.BEACH, T.SNOW, T.ASH, T.STARFLOOR, T.ASPHALT, T.CIRCUIT, T.ROOFTOP, T.GRIDFLOOR];
+const OBST = [[T.TREE, T.ROCK], [T.PINE], [T.CACTUS, T.ROCK_SAND], [T.PILLAR], [T.PALM, T.CORAL], [T.SNOWPINE, T.SNOWROCK], [T.LAVAROCK, T.OBSIDIAN], [T.BOOKSHELF, T.CRYSTAL],
+  [T.CAR, T.NEONSIGN, T.VENDING], [T.SERVERRACK], [T.VENT, T.ANTENNA, T.HOLOTREE], [T.CORE]];
+const WALLS = [T.TREE, T.PINE, T.ROCK_SAND, T.WALL, T.CORAL, T.SNOWPINE, T.LAVAROCK, T.STARWALL, T.CITYWALL, T.SERVERRACK, T.CITYWALL, T.GRIDWALL];
+const POND = [T.WATER, T.WATER, T.WATER, T.WATER, T.WATER, T.ICE, T.LAVA, T.WATER, T.WATER, T.COOLANT, T.SKYLIGHT, T.DATAPOOL];
+/** The road tile and the great-hall carpet in each region. */
+export const PATH_TILE = [T.PATH, T.PATH, T.PLAZA];
+const HALL = [T.CARPET, T.STARCARPET, T.DATACARPET];
+/** The ground of each town square. */
+export const TOWN_GROUND = [T.GRASS, T.GRASS, T.PLAZA];
 
 export function buildWorld(region = 0) {
   const R = region * 4;
@@ -92,7 +113,10 @@ export function buildWorld(region = 0) {
       if (z === 5) t = r < 0.09 ? T.SNOWDRIFT : t;
       if (z === 6) t = r < 0.07 ? T.EMBERS : t;
       if (z === 7) t = r < 0.08 ? T.STARDUST : t;
+      if (z === 8) t = r < 0.05 ? T.ASPHALT2 : t;
+      if (z === 9) t = r < 0.08 ? T.CABLES : t;
       if (region === 1 && inTown(x, y)) t = r < 0.08 ? T.GRASS2 : T.GRASS; // a green harbour square
+      if (region === 2 && inTown(x, y)) t = T.PLAZA; // a paved city square
       row.push(t);
     }
     map.push(row);
@@ -110,9 +134,10 @@ export function buildWorld(region = 0) {
     }
 
   // Paths
+  const PT = PATH_TILE[region];
   const path = (x0, y0, x1, y1) => {
-    for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (const d of [0, 1]) if (!isFixed.has((y0 + d) * W + x)) set(x, y0 + d, T.PATH);
-    for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) for (const d of [0, 1]) if (!isFixed.has(y * W + x1 + d)) set(x1 + d, y, T.PATH);
+    for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) for (const d of [0, 1]) if (!isFixed.has((y0 + d) * W + x)) set(x, y0 + d, PT);
+    for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) for (const d of [0, 1]) if (!isFixed.has(y * W + x1 + d)) set(x1 + d, y, PT);
   };
   path(3, 31, 14, 25); // town street + north to forest gate
   path(14, 32, 14, 34);
@@ -123,7 +148,7 @@ export function buildWorld(region = 0) {
   path(33, 10, 46, 22); // desert to castle gate
   path(46, 10, 57, 5);
   path(46, 25, 46, 41); // castle hall
-  for (let y = 26; y <= 44; y++) { set(46, y, region ? T.STARCARPET : T.CARPET); set(47, y, region ? T.STARCARPET : T.CARPET); }
+  for (let y = 26; y <= 44; y++) { set(46, y, HALL[region]); set(47, y, HALL[region]); }
 
   // Gates
   for (const g of GATES) for (const [x, y] of g.tiles) fix(x, y, T.GATE);
@@ -132,7 +157,7 @@ export function buildWorld(region = 0) {
   const pond = (cx, cy, rx, ry) => {
     for (let y = cy - ry; y <= cy + ry; y++)
       for (let x = cx - rx; x <= cx + rx; x++)
-        if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 && map[y][x] !== T.PATH) fix(x, y, POND[zoneAt_(x, y)]);
+        if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 && map[y][x] !== PT) fix(x, y, POND[zoneAt_(x, y)]);
   };
   pond(7, 42, 3, 2);
   pond(22, 6, 3, 2);
@@ -167,6 +192,15 @@ export function buildWorld(region = 0) {
     for (let y = 28; y <= 42; y += 4) { fix(44, y, T.TORCH); fix(49, y, T.TORCH); }
     // Desert oasis palms
     for (const [x, y] of [[48, 14], [56, 15], [49, 18], [55, 19]]) fix(x, y, T.PALM);
+  } else if (region === 2) {
+    // Mainframe: server cores along the wall and down the data-carpet hall
+    for (let x = 34; x < 62; x += 4) if (x < 45 || x > 48) fix(x, 25, T.CORE);
+    for (let y = 28; y <= 42; y += 4) { fix(44, y, T.CORE); fix(49, y, T.CORE); }
+    // Skyline: a rooftop garden of holo-trees around the skylight
+    for (const [x, y] of [[48, 14], [56, 15], [49, 18], [55, 19]]) fix(x, y, T.HOLOTREE);
+    // Neon District: parked cars and signs along the street south of town
+    for (const [x, y] of [[4, 38], [9, 38]]) fix(x, y, T.CAR);
+    fix(12, 38, T.NEONSIGN);
   } else {
     // Astral Archive: shelves along the wall, glowing crystals along the star-carpet hall
     for (let x = 34; x < 62; x += 4) if (x < 45 || x > 48) fix(x, 25, T.BOOKSHELF);
@@ -177,22 +211,32 @@ export function buildWorld(region = 0) {
     for (const [x, y] of [[4, 37], [5, 37], [9, 38]]) fix(x, y, T.CRATE);
   }
 
+  // Cipher City: the same fixtures, redrawn on paving
+  if (region === 2) for (let y = TOWN.y0; y <= TOWN.y1; y++) for (let x = TOWN.x0; x <= TOWN.x1; x++) if (ON_PLAZA[map[y][x]]) map[y][x] = ON_PLAZA[map[y][x]];
+
   // Scatter obstacles
   const nearKey = (x, y, pts, r) => pts.some(([px, py]) => Math.abs(px - x) <= r && Math.abs(py - y) <= r);
-  fix(PORTALS[region].at[0], PORTALS[region].at[1], T.PORTAL);
-  fix(PORTALS[region].arrive[0], PORTALS[region].arrive[1], BASE[region * 4 + (region ? 0 : 3)]);
-  const keep = [SPAWN, PORTALS[region].at, ...regionZones(region).map((z) => z.bossPos), ...GATES.flatMap((g) => g.tiles), ...NPCS.map((n) => [n.x, n.y])];
+  for (const pt of portalsIn(region)) {
+    fix(pt.at[0], pt.at[1], T.PORTAL);
+    fix(pt.arrive[0], pt.arrive[1], BASE[zoneAt_(pt.arrive[0], pt.arrive[1])]);
+  }
+  const keep = [SPAWN, ...portalsIn(region).map((p) => p.at), ...regionZones(region).map((z) => z.bossPos), ...GATES.flatMap((g) => g.tiles), ...NPCS.map((n) => [n.x, n.y])];
   for (let y = 1; y < H - 1; y++)
     for (let x = 1; x < W - 1; x++) {
-      if (isFixed.has(y * W + x) || map[y][x] === T.PATH || map[y][x] === T.CARPET || map[y][x] === T.STARCARPET || inTown(x, y)) continue;
+      if (isFixed.has(y * W + x) || map[y][x] === PT || map[y][x] === HALL[region] || inTown(x, y)) continue;
       if (nearKey(x, y, keep, 2)) continue;
       const z = zoneAt_(x, y);
-      if (z === 3 || z === 7) {
-        if (x % 5 === 2 && y % 4 === 2) set(x, y, z === 3 ? T.PILLAR : T.BOOKSHELF);
+      if (z === 3 || z === 7 || z === 11) {
+        if (x % 5 === 2 && y % 4 === 2) set(x, y, z === 3 ? T.PILLAR : z === 7 ? T.BOOKSHELF : T.CORE);
         else if (z === 7 && x % 5 === 4 && y % 4 === 0 && rng() < 0.4) set(x, y, T.CRYSTAL);
         continue;
       }
-      const density = z === 1 || z === 5 ? 0.13 : 0.07;
+      if (z === 9) {
+        // server racks in long rows with aisles between them
+        if (x % 4 === 2 && y % 6 !== 0 && rng() < 0.85) set(x, y, T.SERVERRACK);
+        continue;
+      }
+      const density = z === 1 || z === 5 ? 0.13 : z === 8 ? 0.05 : 0.07;
       if (rng() < density) set(x, y, OBST[z][Math.floor(rng() * OBST[z].length)]);
       else if (z === 0 && rng() < 0.025) set(x, y, rng() < 0.5 ? T.BUSH : T.STONES);
       else if (z === 1 && rng() < 0.02) set(x, y, T.LOG);

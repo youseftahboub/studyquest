@@ -124,9 +124,9 @@ export function sanitizeSave(raw, slot) {
       answered: int(totals.answered, 0, 0, 1e8), correct: int(totals.correct, 0, 0, 1e8), battlesWon: int(totals.battlesWon, 0, 0, 1e8),
       bestStreak: int(totals.bestStreak, 0, 0, 1e8), streak: int(totals.streak, 0, 0, 1e8),
     },
-    seenIntro: bool(s.seenIntro), seenAct2: bool(s.seenAct2), practiceDone: bool(s.practiceDone), respecNotice: bool(s.respecNotice),
+    seenIntro: bool(s.seenIntro), seenAct2: bool(s.seenAct2), seenAct3: bool(s.seenAct3), practiceDone: bool(s.practiceDone), respecNotice: bool(s.respecNotice),
     balance: int(s.balance, 1, 1, 99),
-    region: int(s.region, 0, 0, 1),
+    region: int(s.region, 0, 0, 2),
     ...(s.seenAbilities !== undefined ? { seenAbilities: int(s.seenAbilities, 0, 0, 99) } : {}),
     newItems: int(s.newItems, 0, 0, 99),
   };

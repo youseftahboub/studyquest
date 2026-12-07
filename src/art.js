@@ -705,6 +705,60 @@ const ENEMY_MAPS = {
     '................',
     '................',
   ],
+  drone: [
+    '................',
+    'bbbb........bbbb',
+    '.cc..........cc.',
+    '..c..........c..',
+    '..cc..aaaa..cc..',
+    '...caaaaaaaac...',
+    '...aaaeeeeaaa...',
+    '..aaaeppppeaaa..',
+    '..aaaeppppeaaa..',
+    '..aaaaeeeeaaaa..',
+    '...aaaaaaaaaa...',
+    '....mmmmmmmm....',
+    '.....m....m.....',
+    '....mm....mm....',
+    '................',
+    '................',
+  ],
+  worm: [
+    '................',
+    '................',
+    '................',
+    '................',
+    '..........aaaa..',
+    '.........aaaaaa.',
+    '.........aepaep.',
+    '.........aaaaaa.',
+    '..cc....aaammaa.',
+    '.caac..baaaaab..',
+    '.caaacbaaaab....',
+    '..caaaaaaab.....',
+    '...baaaaab......',
+    '....bbbbb.......',
+    '................',
+    '................',
+  ],
+  sentinel: [
+    '................',
+    '.......c........',
+    '.......c........',
+    '.....aaaaaa.....',
+    '....aaaaaaaa....',
+    '....aeeeeeea....',
+    '....aeppppea....',
+    '....aaaaaaaa....',
+    '..bbbaaaaaabbb..',
+    '.bab.accca.bab..',
+    '.bab.aaaaa.bab..',
+    '.cc..aaaaa..cc..',
+    '.....aa.aa......',
+    '.....aa.aa......',
+    '....bbb.bbb.....',
+    '................',
+  ],
   owl: [
     '................',
     '...b........b...',
@@ -757,6 +811,18 @@ export const ENEMY_TYPES = {
   // zone 7 - Astral Archive
   owl: { map: 'owl', name: 'Archive Owl', pal: { a: '#7d6bd6', b: '#3c2f85', c: '#e9e2ff', e: '#fff6b0', p: '#1b1b2a', m: '#f1c40f' } },
   starwisp: { map: 'wraith', name: 'Star Wisp', pal: { a: '#b9c7ff', b: '#5a63c9', c: '#ffffff', p: '#f1c40f', m: '#2a2470' } },
+  // zone 8 - Neon District
+  glitch: { map: 'slime', name: 'Glitch Slime', pal: { a: '#ff3df2', b: '#7a1a8a', c: '#3df2ff', e: '#ffffff', p: '#1b1b2a', m: '#1b1b2a', t: '#fff' } },
+  drone: { map: 'drone', name: 'Spy Drone', pal: { a: '#9aa3ad', b: '#3a4152', c: '#5b636d', e: '#ffe27a', p: '#ff4d4d', m: '#3a4152' } },
+  // zone 9 - Server Farm
+  worm: { map: 'worm', name: 'Malware Worm', pal: { a: '#7cff6b', b: '#2a8a3a', c: '#c8ffb8', e: '#ffffff', p: '#1b1b2a', m: '#1b1b2a' } },
+  spybot: { map: 'golem', name: 'Spyware Bot', pal: { a: '#5b636d', b: '#2a2d38', c: '#3df2ff', e: '#ff4d4d', p: '#ffffff', m: '#1b1b2a' } },
+  // zone 10 - Skyline
+  phisher: { map: 'wraith', name: 'Phish Phantom', pal: { a: '#5ab8e6', b: '#1d5f8a', c: '#e0f6ff', p: '#ffe27a', m: '#0b2a40' } },
+  spoofbat: { map: 'bat', name: 'Spoof Bat', pal: { a: '#ff9f43', b: '#8a4a10', c: '#ffd29a', e: '#fff', p: '#3df2ff', m: '#1b1b2a', t: '#fff' } },
+  // zone 11 - The Mainframe
+  rootkit: { map: 'skeleton', name: 'Rootkit', pal: { a: '#3df27a', b: '#1a6b3a', c: '#9effc0', p: '#06142b', t: '#1a6b3a' } },
+  daemon: { map: 'sentinel', name: 'Rogue Daemon', pal: { a: '#2c3140', b: '#ff3df2', c: '#3df2ff', e: '#06142b', p: '#ff4d4d', m: '#1b1b2a' } },
 };
 
 export const BOSS_TYPES = {
@@ -768,10 +834,15 @@ export const BOSS_TYPES = {
   frostking: { base: 'icegolem', name: 'Frost Titan', pal: { a: '#dff3ff', b: '#7fa8c9', c: '#ffffff' } },
   overlord: { base: 'imp', name: 'Ember Overlord', pal: { a: '#8a1c1c', b: '#2a0a0a', c: '#ffb347' } },
   archon: { base: 'owl', name: 'Grand Archon', pal: { a: '#f1d36b', b: '#8a6d1a', c: '#fff8d6', e: '#ffffff' } },
+  botnet: { base: 'drone', name: 'Botnet Hive', pal: { a: '#ff3df2', b: '#3a1050', c: '#7a1a8a', e: '#3df2ff' } },
+  ransom: { base: 'spybot', name: 'Ransomware Rex', pal: { a: '#c0392b', b: '#3a0a0a', c: '#ffe27a', e: '#ffe27a' } },
+  zeroday: { base: 'phisher', name: 'Zero-Day Phantom', pal: { a: '#1b1b2a', b: '#06070d', c: '#ff3df2', p: '#3df2ff' } },
+  kernel: { base: 'daemon', name: 'Rogue Kernel', pal: { a: '#e8feff', b: '#3df2ff', c: '#ff3df2', e: '#0b1024', p: '#ff3df2' } },
 };
 
 /** Monsters that fly over trees and water in the overworld, and hover above their platform in battle. */
-export const FLYING = new Set(['bat', 'shadowbat', 'wraith', 'phantom', 'jelly', 'imp', 'owl', 'starwisp', 'pharaoh', 'kraken', 'overlord', 'archon']);
+export const FLYING = new Set(['bat', 'shadowbat', 'wraith', 'phantom', 'jelly', 'imp', 'owl', 'starwisp', 'pharaoh', 'kraken', 'overlord', 'archon',
+  'drone', 'phisher', 'spoofbat', 'botnet', 'zeroday']);
 
 function drawMap(rows, pal, ctx, oy = 0) {
   rows.forEach((row, y) => {
@@ -870,6 +941,28 @@ function idleFrames(kind, rows) {
     add(rows);
     add(movePart(movePart(rows, skull, -1, 0), rArm, 0, -1), -1);
     add(movePart(movePart(movePart(rows, skull, -1, 0), jaw, 0, 1), rArm, 0, -1), -1);
+  } else if (kind === 'drone') {
+    // rotors blur, the body hovers and the lens blinks
+    const rotors = (x, y) => y <= 1;
+    for (let i = 0; i < 6; i++) {
+      let r = i % 2 ? replaceChars(rows, {}) : movePart(rows, rotors, i % 4 ? 1 : -1, 0);
+      const bob = [0, 0, 1, 1, 0, 0][i];
+      r = movePart(r, () => true, 0, bob);
+      if (i === 5) r = replaceChars(r, { p: 'e' });
+      add(r, 0, bob);
+    }
+  } else if (kind === 'worm') {
+    // the body ripples in a wave towards the head
+    for (let i = 0; i < 6; i++) {
+      const g = grid(rows), out = grid(blankRows(rows.length)), ph = (i / 6) * Math.PI * 2;
+      g.forEach((r, y) => r.forEach((c, x) => { if (c === '.') return; const dy = Math.round(Math.sin(ph + x * 0.8) * (x < 9 ? 1 : 0.4)); if (y + dy >= 0 && y + dy < rows.length) out[y + dy][x] = c; }));
+      add(ungrid(out), 0, Math.round(Math.sin(ph + 9) * 0.4));
+    }
+  } else if (kind === 'sentinel') {
+    // antenna light pulses, arms pump, a mechanical blink
+    const arms = (x, y) => y >= 8 && y <= 11 && (x <= 3 || x >= 11);
+    add(rows); add(replaceChars(rows, { c: 'b' })); add(movePart(rows, arms, 0, -1));
+    add(rows); add(movePart(rows, () => true, 0, 1), 0, 1); add(replaceChars(rows, { p: 'e' }));
   } else {
     for (let i = 0; i < 6; i++) add(i % 2 ? movePart(rows, () => true, 0, 1) : rows);
   }
@@ -928,11 +1021,22 @@ export const T = {
   BEACH: 42, SHELLS: 43, SEAGRASS: 44, CORAL: 45, SNOW: 46, SNOWDRIFT: 47, SNOWPINE: 48, SNOWROCK: 49, ICE: 50,
   ASH: 51, EMBERS: 52, LAVAROCK: 53, LAVA: 54, OBSIDIAN: 55, STARFLOOR: 56, STARDUST: 57, BOOKSHELF: 58, CRYSTAL: 59,
   STARWALL: 60, STARCARPET: 61, LAVA2: 62, PORTAL: 63,
+  // Act III: Cipher City
+  ASPHALT: 64, ASPHALT2: 65, PLAZA: 66, NEONSIGN: 67, CAR: 68, VENDING: 69, CITYWALL: 70, CIRCUIT: 71, CABLES: 72,
+  SERVERRACK: 73, COOLANT: 74, ROOFTOP: 75, VENT: 76, ANTENNA: 77, SKYLIGHT: 78, GRIDFLOOR: 79, DATAPOOL: 80, CORE: 81,
+  DATACARPET: 82, HOLOTREE: 83, GRIDWALL: 84, COOLANT2: 85, DATAPOOL2: 86,
+  // town fixtures redrawn on city paving
+  P_FENCE: 87, P_LAMP: 88, P_WELL: 89, P_CRATE: 90, P_BARREL: 91, P_FLOWERBED: 92, P_SIGNPOST: 93, P_FRUITTREE: 94,
 };
-export const TILE_COUNT = 64;
+export const TILE_COUNT = 95;
+/** Each town fixture's twin drawn on the paved Cipher City square. */
+export const ON_PLAZA = { [T.FENCE]: T.P_FENCE, [T.LAMP]: T.P_LAMP, [T.WELL]: T.P_WELL, [T.CRATE]: T.P_CRATE, [T.BARREL]: T.P_BARREL,
+  [T.FLOWERBED]: T.P_FLOWERBED, [T.SIGNPOST]: T.P_SIGNPOST, [T.FRUITTREE]: T.P_FRUITTREE };
 export const BLOCKING = [T.WATER, T.WATER2, T.TREE, T.ROCK, T.CACTUS, T.WALL, T.GATE, T.ROOF, T.HOUSE, T.DOOR, T.PINE, T.PILLAR, T.ROCK_SAND,
   T.BUSH, T.FENCE, T.LAMP, T.WELL, T.CRATE, T.BARREL, T.LOG, T.PALM, T.BANNER, T.TORCH, T.FRUITTREE, T.SIGNPOST,
-  T.CORAL, T.SNOWPINE, T.SNOWROCK, T.ICE, T.LAVAROCK, T.LAVA, T.LAVA2, T.OBSIDIAN, T.BOOKSHELF, T.CRYSTAL, T.STARWALL];
+  T.CORAL, T.SNOWPINE, T.SNOWROCK, T.ICE, T.LAVAROCK, T.LAVA, T.LAVA2, T.OBSIDIAN, T.BOOKSHELF, T.CRYSTAL, T.STARWALL,
+  T.NEONSIGN, T.CAR, T.VENDING, T.CITYWALL, T.SERVERRACK, T.COOLANT, T.COOLANT2, T.VENT, T.ANTENNA, T.SKYLIGHT, T.DATAPOOL, T.DATAPOOL2, T.CORE, T.HOLOTREE, T.GRIDWALL,
+  T.P_FENCE, T.P_LAMP, T.P_WELL, T.P_CRATE, T.P_BARREL, T.P_FLOWERBED, T.P_SIGNPOST, T.P_FRUITTREE];
 
 function noiseFill(ctx, rng, base, specks, density) {
   ctx.fillStyle = base;
@@ -945,17 +1049,25 @@ function noiseFill(ctx, rng, base, specks, density) {
       }
 }
 
-function drawTile(id) {
+function drawTile(id, onPlaza = false) {
+  const twin = Object.entries(ON_PLAZA).find(([, v]) => v === id);
+  if (twin) return drawTile(Number(twin[0]), true);
   const [c, ctx] = makeCanvas(16, 16);
   const rng = mulberry32(1000 + id * 77);
   const p = (x, y, col, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
-  const grass = () => noiseFill(ctx, rng, '#5fbf4a', ['#4ea83c', '#6fd15a', '#4ea83c'], 0.12);
+  const plaza = () => { p(0, 0, '#8f96a8', 16, 16); p(0, 7, '#767c8c', 16, 1); p(7, 0, '#767c8c', 1, 7); p(3, 8, '#767c8c', 1, 8); p(11, 8, '#767c8c', 1, 8); };
+  const grass = () => (onPlaza ? plaza() : noiseFill(ctx, rng, '#5fbf4a', ['#4ea83c', '#6fd15a', '#4ea83c'], 0.12));
+  const dirt = () => (onPlaza ? plaza() : noiseFill(ctx, rng, '#d2b48c', ['#c4a47a', '#e0c49c'], 0.15));
   const dgrass = () => noiseFill(ctx, rng, '#3f8f3a', ['#347a30', '#4aa043'], 0.14);
   const sand = () => noiseFill(ctx, rng, '#e8cf8f', ['#d9bd78', '#f3dfa8'], 0.12);
   const beach = () => noiseFill(ctx, rng, '#f2e2b0', ['#e6d39c', '#fbefc8', '#e9d6a4'], 0.13);
   const snow = () => noiseFill(ctx, rng, '#eef6ff', ['#dbe9f7', '#ffffff', '#cfe0f2'], 0.12);
   const ash = () => noiseFill(ctx, rng, '#4a3a3a', ['#3d2f2f', '#5a4848', '#6b3a2a'], 0.16);
   const stars = () => { noiseFill(ctx, rng, '#221d4f', ['#1b1740', '#2a2560'], 0.14); p(rng() * 15 | 0, rng() * 15 | 0, '#ffffff'); };
+  const asphalt = () => noiseFill(ctx, rng, '#3a3d4a', ['#33363f', '#444858', '#2e3039'], 0.16);
+  const circuit = () => { p(0, 0, '#1c2a2a', 16, 16); p(0, 7, '#24403c', 16, 1); p(7, 0, '#24403c', 1, 16); p(3, 3, '#2f6b5c', 1, 1); p(12, 11, '#2f6b5c', 1, 1); p(10, 3, '#2f6b5c', 3, 1); };
+  const rooftop = () => noiseFill(ctx, rng, '#7d8590', ['#727a84', '#89919b', '#6a717b'], 0.14);
+  const grid = () => { p(0, 0, '#0d1430', 16, 16); p(0, 0, '#1d2d66', 16, 1); p(0, 0, '#1d2d66', 1, 16); p(8, 8, '#2a3f88', 1, 1); };
   const floor = () => {
     p(0, 0, '#6b6b7b', 16, 16);
     p(0, 0, '#5c5c6a', 16, 1); p(0, 8, '#5c5c6a', 16, 1);
@@ -1072,7 +1184,7 @@ function drawTile(id) {
       p(2, 3, '#795548', 3, 11); p(11, 3, '#795548', 3, 11); p(2, 3, '#a1887f', 3, 1); p(11, 3, '#a1887f', 3, 1);
       break;
     case T.LAMP:
-      noiseFill(ctx, rng, '#d2b48c', ['#c4a47a', '#e0c49c'], 0.15);
+      dirt();
       p(7, 4, '#37474f', 2, 11); p(5, 14, '#37474f', 6, 1); p(5, 1, '#263238', 6, 1);
       p(5, 2, '#ffe082', 6, 3); p(6, 2, '#fff8e1', 2, 2); p(5, 5, '#263238', 6, 1);
       break;
@@ -1083,13 +1195,13 @@ function drawTile(id) {
       for (let y = 10; y < 14; y += 2) p(2, y, '#78909c', 12, 1);
       break;
     case T.CRATE:
-      noiseFill(ctx, rng, '#d2b48c', ['#c4a47a', '#e0c49c'], 0.15);
+      dirt();
       p(2, 3, '#a1887f', 12, 11); p(2, 3, '#bcaaa4', 12, 1); p(2, 3, '#6d4c41', 1, 11); p(13, 3, '#6d4c41', 1, 11);
       p(2, 13, '#6d4c41', 12, 1); p(3, 8, '#6d4c41', 10, 1);
       for (let i = 0; i < 10; i++) p(3 + i, 4 + Math.floor(i * 0.9), '#8d6e63');
       break;
     case T.BARREL:
-      noiseFill(ctx, rng, '#d2b48c', ['#c4a47a', '#e0c49c'], 0.15);
+      dirt();
       p(4, 2, '#8d6e63', 8, 12); p(3, 4, '#8d6e63', 10, 8); p(4, 2, '#a1887f', 8, 1);
       p(3, 5, '#455a64', 10, 1); p(3, 10, '#455a64', 10, 1); p(5, 3, '#a1887f', 1, 10); p(10, 3, '#6d4c41', 1, 10);
       break;
@@ -1245,6 +1357,95 @@ function drawTile(id) {
       for (let a = 0; a < 14; a++) { const r = 3.6, x = 7.5 + Math.cos((a / 14) * Math.PI * 2 + 0.4) * r, y = 7.5 + Math.sin((a / 14) * Math.PI * 2 + 0.4) * r; p(Math.round(x), Math.round(y), '#5ad1ff'); }
       p(7, 7, '#ffffff', 2, 2);
       break;
+    // ---------------- Act III: Cipher City
+    case T.ASPHALT: asphalt(); break;
+    case T.ASPHALT2:
+      asphalt(); p(7, 1, '#e8d35a', 2, 5); p(7, 10, '#e8d35a', 2, 5);
+      break;
+    case T.PLAZA:
+      p(0, 0, '#8f96a8', 16, 16);
+      for (const [x, y] of [[0, 0], [8, 0], [4, 8], [12, 8]]) { p(x, y, '#a3aabb', 7, 7); p(x, y + 7, '#767c8c', 8, 1); p(x + 7, y, '#767c8c', 1, 8); }
+      p(4, 8, '#a3aabb', 7, 7); p(rng() * 14 | 0, rng() * 14 | 0, '#b9c0d0');
+      break;
+    case T.NEONSIGN:
+      asphalt();
+      p(7, 8, '#4a4f5e', 2, 8); p(2, 1, '#1a1030', 12, 8);
+      p(2, 1, '#ff3df2', 12, 1); p(2, 8, '#ff3df2', 12, 1); p(2, 1, '#ff3df2', 1, 8); p(13, 1, '#ff3df2', 1, 8);
+      p(4, 3, '#3df2ff', 2, 4); p(7, 3, '#3df2ff', 2, 1); p(7, 6, '#3df2ff', 2, 1); p(10, 3, '#fff36b', 2, 4);
+      break;
+    case T.CAR:
+      asphalt();
+      p(1, 6, '#2d6cdf', 14, 6); p(3, 3, '#2d6cdf', 10, 4); p(4, 4, '#9fd8ff', 3, 2); p(9, 4, '#9fd8ff', 3, 2);
+      p(1, 7, '#ffe27a', 1, 2); p(14, 7, '#ff4d4d', 1, 2); p(1, 11, '#1c4aa8', 14, 1);
+      p(3, 12, '#111', 3, 3); p(10, 12, '#111', 3, 3); p(4, 13, '#777', 1, 1); p(11, 13, '#777', 1, 1);
+      break;
+    case T.VENDING:
+      asphalt();
+      p(3, 1, '#d63c6b', 10, 14); p(4, 2, '#1b1b2a', 6, 9); p(11, 3, '#3df2ff', 1, 6);
+      for (const [y, c] of [[3, '#ffe27a'], [5, '#3df2ff'], [7, '#7cff6b'], [9, '#ff9f43']]) p(5, y, c, 4, 1);
+      p(4, 12, '#1b1b2a', 6, 2); p(3, 15, '#2a2d38', 10, 1);
+      break;
+    case T.CITYWALL:
+      p(0, 0, '#2b2f40', 16, 16);
+      for (let r = 0; r < 4; r++) { const off = r % 2 ? 4 : 0; p(0, r * 4, '#1d2030', 16, 1); for (let x = off; x < 16; x += 8) p(x, r * 4, '#1d2030', 1, 4); }
+      p(2, 5, rng() < 0.5 ? '#ffe27a' : '#3df2ff', 3, 2); p(10, 9, rng() < 0.5 ? '#ff3df2' : '#ffe27a', 3, 2);
+      break;
+    case T.CIRCUIT: circuit(); break;
+    case T.CABLES:
+      circuit();
+      p(0, 5, '#1b1b2a', 16, 2); p(0, 5, '#3df2ff', 16, 1); p(0, 10, '#1b1b2a', 16, 2); p(0, 10, '#ff9f43', 16, 1);
+      break;
+    case T.SERVERRACK:
+      circuit();
+      p(2, 0, '#1a1d28', 12, 16); p(3, 1, '#2c3140', 10, 14);
+      for (let y = 2; y < 14; y += 3) { p(4, y, '#121520', 8, 2); p(5, y, rng() < 0.6 ? '#7cff6b' : '#ff4d4d', 1, 1); p(7, y, '#3df2ff', 1, 1); p(9, y + 1, '#3a4152', 2, 1); }
+      break;
+    case T.COOLANT:
+    case T.COOLANT2:
+      p(0, 0, '#0d6b7a', 16, 16);
+      for (const [x, y, w] of id === T.COOLANT ? [[2, 3, 5], [9, 8, 4], [4, 12, 4]] : [[5, 2, 4], [1, 9, 4], [10, 12, 4]]) p(x, y, '#3df2ff', w, 1);
+      p(id === T.COOLANT ? 12 : 3, 5, '#b8fbff');
+      break;
+    case T.ROOFTOP: rooftop(); break;
+    case T.VENT:
+      rooftop();
+      p(2, 4, '#9aa3ad', 12, 10); p(3, 5, '#c4ccd4', 10, 8);
+      for (let y = 6; y < 12; y += 2) p(4, y, '#6f7882', 8, 1);
+      p(2, 13, '#5b636d', 12, 1);
+      break;
+    case T.ANTENNA:
+      rooftop();
+      p(7, 2, '#b0b8c2', 2, 13); p(4, 5, '#b0b8c2', 8, 1); p(5, 9, '#b0b8c2', 6, 1); p(7, 1, '#ff4d4d', 2, 1); p(6, 14, '#5b636d', 4, 1);
+      break;
+    case T.SKYLIGHT:
+      rooftop();
+      p(1, 2, '#3a4152', 14, 12); p(2, 3, '#5ab8e6', 12, 10); p(2, 3, '#a9e4ff', 5, 1); p(2, 8, '#3a4152', 12, 1); p(8, 3, '#3a4152', 1, 10);
+      break;
+    case T.GRIDFLOOR: grid(); break;
+    case T.DATAPOOL:
+    case T.DATAPOOL2:
+      p(0, 0, '#06142b', 16, 16);
+      for (let i = 0; i < 9; i++) p((i * 5 + (id === T.DATAPOOL ? 1 : 3)) % 16, (i * 7 + (id === T.DATAPOOL ? 2 : 6)) % 16, i % 2 ? '#3df27a' : '#3df2ff', 1, 2);
+      break;
+    case T.CORE:
+      grid();
+      p(5, 1, '#1a1d28', 6, 14); p(4, 13, '#1a1d28', 8, 2); p(6, 2, '#3df2ff', 4, 10); p(7, 3, '#e8feff', 2, 8);
+      p(5, 1, '#ff3df2', 6, 1);
+      break;
+    case T.DATACARPET:
+      p(0, 0, '#121a3a', 16, 16); p(0, 0, '#3df2ff', 16, 1); p(0, 15, '#3df2ff', 16, 1); p(7, 0, '#ff3df2', 2, 16);
+      p(3, 5, '#3df2ff'); p(12, 10, '#3df2ff');
+      break;
+    case T.HOLOTREE:
+      rooftop();
+      p(4, 12, '#5b636d', 8, 3); p(7, 8, '#4a4f5e', 2, 5);
+      p(3, 1, '#3df2ff', 10, 8); p(4, 2, '#1aa7b8', 8, 6); p(5, 3, '#8ffcff', 2, 2); p(9, 5, '#8ffcff', 2, 1);
+      break;
+    case T.GRIDWALL:
+      p(0, 0, '#0b1024', 16, 16);
+      for (let r = 0; r < 4; r++) { const off = r % 2 ? 4 : 0; p(0, r * 4, '#050814', 16, 1); for (let x = off; x < 16; x += 8) p(x, r * 4, '#050814', 1, 4); p(off + 1, r * 4 + 1, '#1a2550', 5, 1); }
+      p(5, 6, '#3df2ff'); p(12, 10, '#ff3df2');
+      break;
     case T.PILLAR:
       floor();
       p(4, 1, '#bdc3c7', 8, 14); p(3, 1, '#ecf0f1', 10, 2); p(3, 13, '#95a5a6', 10, 2); p(5, 3, '#ecf0f1', 2, 10);
@@ -1305,6 +1506,10 @@ const WEAPON_COLORS = [
   { blade: '#dff3ff', edge: '#6fb7e8', hilt: '#2c4a6b' }, // frostbite
   { blade: '#ffb21a', edge: '#e2491b', hilt: '#2a0a0a' }, // magma edge
   { blade: '#e9e2ff', edge: '#9b7bff', hilt: '#1a1540' }, // starfall
+  { blade: '#ff7af5', edge: '#ff3df2', hilt: '#1a1030' }, // neon edge
+  { blade: '#f4f7fb', edge: '#9aa3ad', hilt: '#2a2d38' }, // chrome saber
+  { blade: '#aefcff', edge: '#3df2ff', hilt: '#0b2a40' }, // plasma blade
+  { blade: '#d9ffe6', edge: '#3df27a', hilt: '#06142b' }, // quantum edge
 ];
 
 /** Weapon styles you can pick in the wardrobe. Their colours come from your weapon upgrade tier. */

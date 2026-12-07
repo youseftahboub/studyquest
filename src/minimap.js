@@ -1,5 +1,5 @@
 // Minimap in the HUD and a full-screen map. Areas you haven't unlocked are greyed out.
-import { T } from './art.js';
+import { T, ON_PLAZA } from './art.js';
 import { BUILDINGS, W, H, zoneAt, regionZones, regionGates } from './world.js';
 
 const TILE_COL = {
@@ -15,7 +15,12 @@ const TILE_COL = {
   [T.SNOWPINE]: '#2e6b5a', [T.SNOWROCK]: '#8fa3b8', [T.ICE]: '#9fd3f0', [T.ASH]: '#4a3a3a', [T.EMBERS]: '#6b3a2a', [T.LAVAROCK]: '#2e2222',
   [T.LAVA]: '#e2491b', [T.LAVA2]: '#e2491b', [T.OBSIDIAN]: '#1d1530', [T.STARFLOOR]: '#221d4f', [T.STARDUST]: '#2a2560', [T.BOOKSHELF]: '#5b3a29',
   [T.CRYSTAL]: '#a9e4ff', [T.STARWALL]: '#120e30', [T.STARCARPET]: '#3a33a0',
+  [T.ASPHALT]: '#3a3d4a', [T.ASPHALT2]: '#3a3d4a', [T.PLAZA]: '#8f96a8', [T.NEONSIGN]: '#ff3df2', [T.CAR]: '#2d6cdf', [T.VENDING]: '#d63c6b',
+  [T.CITYWALL]: '#1d2030', [T.CIRCUIT]: '#1c2a2a', [T.CABLES]: '#24403c', [T.SERVERRACK]: '#2c3140', [T.COOLANT]: '#0d6b7a', [T.COOLANT2]: '#0d6b7a',
+  [T.ROOFTOP]: '#7d8590', [T.VENT]: '#9aa3ad', [T.ANTENNA]: '#b0b8c2', [T.SKYLIGHT]: '#5ab8e6', [T.GRIDFLOOR]: '#0d1430', [T.DATAPOOL]: '#06142b',
+  [T.DATAPOOL2]: '#06142b', [T.CORE]: '#3df2ff', [T.DATACARPET]: '#121a3a', [T.HOLOTREE]: '#1aa7b8', [T.GRIDWALL]: '#050814', [T.PORTAL]: '#9b7bff',
 };
+for (const [k, v] of Object.entries(ON_PLAZA)) TILE_COL[v] = TILE_COL[k];
 
 function grey(hex) {
   const n = parseInt(hex.slice(1), 16);
