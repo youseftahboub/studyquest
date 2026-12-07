@@ -16,6 +16,7 @@ import { weakSpots, pickWeighted, recordSelfRating, asSentence, isGuessedDeck, p
 import { escapeHtml as esc, uid } from './util.js';
 import { VAULT_RULES, VAULT_FLOORS, vaultZone } from './vault.js';
 import { ZONES } from './world.js';
+import { getClip, setClip, clearClip } from './media.js';
 import { drawBackdrop } from './backdrop.js';
 
 const $ui = () => document.getElementById('ui');
@@ -107,6 +108,7 @@ export function showTitle(app) {
   }, 180);
   node.querySelector('button').addEventListener('click', () => {
     audio.unlock();
+    getClip('victory').then((c) => c && audio.setCustomVictory(c.data)).catch(() => {});
     audio.play('title');
     showSlots(app);
   });
@@ -880,6 +882,12 @@ export function showSettings(app, back) {
       <label class="field">Music <input type="range" min="0" max="1" step="0.05" value="${st.musicVol}" data-k="musicVol"></label>
       <label class="field">Sound effects <input type="range" min="0" max="1" step="0.05" value="${st.sfxVol}" data-k="sfxVol"></label>
       <label class="field check"><input type="checkbox" ${st.timer ? 'checked' : ''} data-k="timer"> Answer timer (turn off for relaxed studying)</label>
+      <div class="opt-row"><span>Victory sound</span><div class="opt-vals">
+        <span class="victory-name hint">Built-in fanfare</span>
+        <button class="opt word" data-act="vpick">Choose file…</button><button class="opt word" data-act="vtest">▶ Play</button><button class="opt word" data-act="vclear" hidden>Use built-in</button>
+        <input type="file" accept="audio/*" data-act="vfile" hidden>
+      </div></div>
+      <p class="hint">Any audio file from your device (up to 3 MB, first 15 seconds). It stays on this device only.</p>
       <div class="opt-row"><span>Camera shake</span><div class="opt-vals">${['off', 'low', 'full'].map((v) => `<button class="opt word ${(st.shake || 'full') === v ? 'on' : ''}" data-shake="${v}">${v}</button>`).join('')}</div></div>
       <h3>AI question maker</h3>
       <p class="hint ai-status">Checking…</p>
@@ -953,6 +961,26 @@ export function showSettings(app, back) {
     node.querySelectorAll('[data-shake]').forEach((x) => x.classList.toggle('on', x === b));
   }));
   node.querySelector('[data-act=gamehelp]').addEventListener('click', () => showHowToPlay(() => showSettings(app, back)));
+  // victory sound
+  const vName = node.querySelector('.victory-name'), vClear = node.querySelector('[data-act=vclear]'), vFile = node.querySelector('[data-act=vfile]');
+  const paintVictory = (clip) => { vName.textContent = clip ? clip.name : 'Built-in fanfare'; vClear.hidden = !clip; };
+  getClip('victory').then(paintVictory);
+  node.querySelector('[data-act=vpick]').addEventListener('click', () => vFile.click());
+  vFile.addEventListener('change', async () => {
+    const f = vFile.files?.[0];
+    vFile.value = '';
+    if (!f) return;
+    if (f.size > 3 * 1024 * 1024) return toast('That file is over 3 MB. Trim it to the part you want and try again.', 4000);
+    const clip = { name: String(f.name).slice(0, 80), type: f.type, data: await f.arrayBuffer() };
+    audio.unlock();
+    try { await audio.setCustomVictory(clip.data); } catch { return toast('Couldn\u2019t play that file. Try an .mp3, .m4a, .ogg or .wav.', 4000); }
+    const kept = await setClip('victory', clip);
+    paintVictory(clip);
+    audio.sfxPlay('fanfare');
+    toast(kept ? 'Victory sound set!' : 'Victory sound set for this session (this browser won\u2019t let the game store it).', 3500);
+  });
+  node.querySelector('[data-act=vtest]').addEventListener('click', () => { audio.unlock(); audio.sfxPlay('fanfare'); });
+  vClear.addEventListener('click', async () => { await clearClip('victory'); await audio.setCustomVictory(null); paintVictory(null); toast('Back to the built-in fanfare.'); });
   node.querySelector('[data-act=back]').addEventListener('click', back);
 }
 

@@ -386,8 +386,26 @@ class ChipAudio {
   }
 
   /** StudyQuest's own victory fanfare: a bright brass-style tune with harmony, bass and a drum roll finish. */
+  /** Use a sound file the player picked (an ArrayBuffer) for victories, or null for the built-in fanfare. */
+  async setCustomVictory(data) {
+    this.customVictory = null;
+    if (!data) return null;
+    if (!this.ctx) { this.pendingVictory = data; return null; }
+    this.customVictory = await this.ctx.decodeAudioData(data.slice(0));
+    return this.customVictory;
+  }
+
   fanfare() {
     if (!this.ctx) return;
+    if (!this.customVictory && this.pendingVictory) { const d = this.pendingVictory; this.pendingVictory = null; this.setCustomVictory(d).then(() => this.fanfare()).catch(() => {}); return; }
+    if (this.customVictory) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.customVictory;
+      src.connect(this.sfx);
+      src.start();
+      src.stop(this.ctx.currentTime + Math.min(this.customVictory.duration, 15));
+      return;
+    }
     const u = 0.13, t0 = this.ctx.currentTime + 0.03;
     const play = (line, wave, vol, transpose = 0) => {
       let t = t0;
