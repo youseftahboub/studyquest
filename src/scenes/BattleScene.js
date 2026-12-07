@@ -889,8 +889,7 @@ export default class BattleScene extends Phaser.Scene {
       }
       const step = recordAnswer(this.save, q.itemId, res.correct);
       if (step.promoted && !this.practice) {
-        if (step.box === 2) toast('Card leveled up: next time you\u2019ll type it from memory.', 2400);
-        else if (step.box === 4) toast('\u2605 Card mastered!', 2000);
+        if (step.box === 4) toast('\u2605 Card mastered!', 2000);
       }
 
       if (res.correct) {

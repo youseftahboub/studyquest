@@ -1041,7 +1041,7 @@ async function fixDecks(app, decks, btn, done) {
   }
 }
 
-const stageLine = (pr) => `New ${pr.new} · Learning ${pr.learning} · Typing ${pr.recall} · <b>Mastered ${pr.mastered}</b>/${pr.total}`;
+const stageLine = (pr) => `New ${pr.new} · Learning ${pr.learning} · Reviewing ${pr.recall} · <b>Mastered ${pr.mastered}</b>/${pr.total}`;
 
 /** Per-chapter progress, with switches to leave chapters out of battles. */
 export function showChapters(app, deck, back) {
@@ -1079,7 +1079,7 @@ export function showLibrary(app, back) {
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide">
       <h2>📚 Study decks</h2>
-      <p class="hint">Enemies quiz you from all the <b>checked</b> decks together. Each card climbs a ladder: pick the meaning, then pick the term, then <b>type it from memory</b>. It only moves up after a wait (10 min, 1 hour, 1 day), and a miss sends it back to the start. A card is mastered once you've typed it right on two different days.</p>
+      <p class="hint">Enemies quiz you from all the <b>checked</b> decks together. Each card climbs a ladder: first you pick its meaning, then you read the meaning and pick the term. It only moves up after a wait (10 min, 1 hour, 1 day), and a miss sends it back to the start. A card is mastered once you've gotten it right on two different days.</p>
       <p class="pool-size"></p>
       <div class="fix-banner" hidden><b>Some decks were made without AI.</b> Their cards were guessed from slide bullets, so they sit out of battles until fixed.
         <div class="row" style="justify-content:flex-start"><button data-act="fixall">Fix all with AI</button></div></div>

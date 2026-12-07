@@ -9,7 +9,7 @@ const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
  * The difficulty ladder. A card climbs one box per correct answer, but only once its wait is over:
  * box 1 after the first right answer, box 2 after 10 minutes, box 3 after an hour, box 4 after a day…
  * Right answers before the wait is up still earn XP, they just don't move the card.
- * Box 0 = pick the definition, box 1 = pick the term, box 2+ = type the term from memory. Box 4+ = mastered.
+ * Box 0 = pick the definition, box 1+ = read the definition and pick the term. Box 4+ = mastered.
  */
 export const INTERVALS = [0, 10 * MIN, HOUR, DAY, 3 * DAY, 7 * DAY, 14 * DAY];
 export const MASTERED = 4;
@@ -340,10 +340,6 @@ export function termVariants(term, extra = []) {
   return [...out].filter((v) => v.length >= 2);
 }
 
-/** A term short and plain enough to type from memory. */
-const typeable = (term) => { const t = cleanLine(term).replace(/\s*\([^)]*\)/g, '').trim(); return t.length <= 40 && !/[:;]/.test(t); };
-/** A scenario answer short enough to type: a name, not a sentence. */
-const typeableAnswer = (a) => { const t = cleanLine(a); return t.length <= 28 && t.split(/\s+/).length <= 4 && !/[,;:]/.test(t); };
 
 const chapterTag = (item) => (item.topic ? ` · ${item.topic.split(' · ')[0]}` : '');
 
@@ -358,10 +354,6 @@ export function makeQuestion(save, recent = [], opts = {}) {
 
   if (item.kind === 'mcq') {
     const answer = item.choices[item.answer];
-    if (box >= 2 && typeableAnswer(answer)) {
-      return { ...base, mode: 'type', ask: `Type the answer${chapterTag(item)}`, prompt: shorten(item.q, MAX_PROMPT + 60),
-        choices: [], correct: -1, answerText: answer, accept: termVariants(answer, item.accept), explain: item.explain };
-    }
     const order = shuffle(item.choices.map((_, i) => i));
     return {
       ...base, mode: 'mc', ask: `Choose the correct answer${chapterTag(item)}`,
@@ -375,8 +367,8 @@ export function makeQuestion(save, recent = [], opts = {}) {
   const clue = asSentence(answerFor(item.def, item.term) ?? maskTerm(item.def, item.term), 400);
   const full = `${item.term}: ${asSentence(item.def, 400)}`;
 
-  // Recall: type the term from its definition (also the only option for a one-card deck).
-  if ((box >= 2 && typeable(item.term)) || others.length === 0) {
+  // A one-card deck has nothing to choose between, so that card is typed.
+  if (others.length === 0) {
     return { ...base, mode: 'type', ask: `Type the term${chapterTag(item)}`, prompt: shorten(clue, MAX_PROMPT + 80),
       choices: [], correct: -1, answerText: item.term, accept: termVariants(item.term, item.accept), explain: full };
   }
@@ -384,7 +376,7 @@ export function makeQuestion(save, recent = [], opts = {}) {
   const picks = closeCalls(item, others);
   const choices = shuffle([item, ...picks]);
 
-  // Reverse: read the definition, pick the term.
+  // Reverse: read the definition, pick the term (box 1 and up).
   if (box >= 1) {
     return { ...base, mode: 'mc', ask: `Which term is this?${chapterTag(item)}`, prompt: shorten(clue, MAX_PROMPT + 80),
       choices: choices.map((c) => shorten(c.term, MAX_CHOICE)), correct: choices.indexOf(item), answerText: item.term, explain: full };
@@ -438,7 +430,7 @@ export function recordAnswer(save, itemId, correct) {
   return { promoted, box: s.box };
 }
 
-/** Study Hall self-ratings: "knew it" can only reach the first box; typing it in battle proves the rest. */
+/** Study Hall self-ratings: "knew it" can only reach the first box; answering in battle proves the rest. */
 export function recordSelfRating(save, itemId, knew) {
   const s = save.cardStats[itemId] || { box: 0, seen: 0, correct: 0, last: 0, due: 0 };
   s.seen++;

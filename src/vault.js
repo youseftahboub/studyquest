@@ -26,5 +26,5 @@ export const VAULT_RULES = [
   'Gold goes in your loot bag. After each floor: go deeper, or leave with the bag.',
   'Lose a fight and the bag is gone (you keep your XP and materials).',
   'No potions, no running, no healing between floors.',
-  'Questions are one step harder than usual, and the timer is shorter.',
+  'Questions are one step harder than usual (you pick the term, not the meaning), and the timer is shorter.',
 ];

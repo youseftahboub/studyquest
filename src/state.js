@@ -371,9 +371,9 @@ export function activeItems(save) {
   return items;
 }
 
-/** A card is mastered at box 4: it has been typed from memory, and remembered again a day later. */
+/** A card is mastered at box 4: answered right at spaced times, the last a day or more after the one before. */
 export const MASTERY_BOX = 4;
-/** Where a card sits on the ladder: new, learning (picking answers), recall (typing them) or mastered. */
+/** Where a card sits on the ladder: new, learning, reviewing (box 2-3) or mastered. */
 export function stageOf(st) {
   if (!st?.seen) return 'new';
   if ((st.box || 0) >= MASTERY_BOX) return 'mastered';
