@@ -385,6 +385,27 @@ class ChipAudio {
     }
   }
 
+  /** StudyQuest's own victory fanfare: a bright brass-style tune with harmony, bass and a drum roll finish. */
+  fanfare() {
+    if (!this.ctx) return;
+    const u = 0.13, t0 = this.ctx.currentTime + 0.03;
+    const play = (line, wave, vol, transpose = 0) => {
+      let t = t0;
+      for (const [n, len] of line) {
+        const f = freq(n, transpose);
+        if (f) this.tone(f, t, len * u * 0.92, wave, vol, this.sfx);
+        t += len * u;
+      }
+    };
+    // melody: a leap up, a little turn, and a big held finish
+    play([['G4', 1], ['D5', 1], ['G5', 2], ['F#5', 1], ['G5', 1], ['A5', 2], ['B5', 1], ['A5', 1], ['G5', 1], ['A5', 1], ['D6', 3], ['.', 1], ['B5', 1], ['C6', 1], ['D6', 6]], 'square', 0.16);
+    play([['.', 2], ['B4', 2], ['D5', 2], ['F#5', 2], ['G5', 2], ['F#5', 2], ['.', 2], ['G5', 2], ['A5', 2], ['B5', 6]], 'triangle', 0.14);
+    play([['G3', 2], ['G3', 2], ['D3', 2], ['D3', 2], ['E3', 2], ['C3', 2], ['D3', 2], ['D3', 2], ['D3', 2], ['G2', 6]], 'triangle', 0.22);
+    for (let i = 0; i < 8; i++) this.drum(i < 6 ? 'h' : 's', t0 + i * 2 * u, this.sfx);
+    for (let i = 0; i < 6; i++) this.drum('s', t0 + 16 * u + i * u * 0.33, this.sfx);
+    this.drum('k', t0 + 18 * u, this.sfx);
+  }
+
   sfxPlay(name) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + 0.01;
@@ -398,6 +419,7 @@ class ChipAudio {
       case 'hurt': this.tone(160, t, 0.2, 'square', 0.3, this.sfx, 60); break;
       case 'heal': this.jingle(['C5', 'E5', 'G5', 'C6', 'E6'], 0.05, 'triangle'); break;
       case 'encounter': this.jingle(['C5', 'C6', 'C5', 'C6', 'G6'], 0.05); break;
+      case 'fanfare': this.fanfare(); break;
       case 'victory': this.jingle(['C5', 'E5', 'G5', 'C6', '.', 'G5', 'C6', 'E6'], 0.1); break;
       case 'levelup': this.jingle(['C5', 'D5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7'], 0.07); break;
       case 'defeat': this.jingle(['G4', 'F4', 'E4', 'D4', 'C4'], 0.15, 'triangle'); break;

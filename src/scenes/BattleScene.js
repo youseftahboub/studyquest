@@ -1067,7 +1067,7 @@ export default class BattleScene extends Phaser.Scene {
   async victory() {
     this.ended = true;
     audio.stop();
-    audio.sfxPlay('victory');
+    audio.sfxPlay('fanfare');
     this.marker?.setVisible(false);
     if (this.cur.sprite.visible) await this.enemyDeathAnim();
     else { const p = this.playerSprite; p.anims.stop(); p.setFrame(4); await this.tween({ targets: p, y: this.playerBase.y - 14, duration: 160, yoyo: true }); }
