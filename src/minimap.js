@@ -49,7 +49,7 @@ export function baseMap(scene, px) {
     for (let x = 0; x < W; x++) {
       const t = scene.layer.getTileAt(x, y)?.index ?? T.GRASS;
       const col = TILE_COL[t] || '#000';
-      ctx.fillStyle = unlocked[zoneAt(x, y) % 4] ? col : grey(col);
+      ctx.fillStyle = unlocked[zoneAt(x, y, r) % 4] ? col : grey(col);
       ctx.fillRect(x * px, y * px, px, px);
     }
   cache = { key, canvas: c };
@@ -99,7 +99,7 @@ export function drawFullMap(scene, canvas) {
   };
   const centers = [[16, 36], [16, 12], [48, 12], [48, 36]];
   ZONES.forEach((z, i) => {
-    const [cx, cy] = centers[i];
+    const [cx, cy] = z.label || centers[i];
     const gate = GATES[i - 1];
     label(z.name, cx * px, (cy - 2) * px, 22, unlocked[i] ? '#fff' : '#c9c9d6');
     if (!unlocked[i]) label(`🔒 Opens at Lv ${gate.level}`, cx * px, (cy + 1) * px, 16, '#ffd27a');
@@ -111,7 +111,7 @@ export function drawFullMap(scene, canvas) {
     label(open ? '' : '🔒', (gx + 1) * px, (gy + 1) * px, 16);
   }
   // town buildings
-  for (const b of BUILDINGS) label({ clinic: '', shop: '', library: '📚', hall: '' }[b.id], (b.door[0] + 0.5) * px, (b.door[1] - 0.8) * px, 15);
+  for (const b of BUILDINGS) label({ clinic: '', shop: '', library: '📚', hall: '' }[b.id] ?? '', (b.door[0] + 0.5) * px, (b.door[1] - 0.8) * px, 15);
   // guardians
   for (const z of ZONES) {
     if (!unlocked[z.id % 4]) continue;
