@@ -85,7 +85,7 @@ export default class BattleScene extends Phaser.Scene {
   setTarget(foe) {
     if (!foe || foe.stats.hp <= 0) return;
     this.target = foe;
-    this.cur = foe;
+    if (!this.resolving) this.cur = foe; // mid-hit, the swing finishes on the monster it started on
     this.hudEl?.querySelectorAll('.bh-enemy').forEach((el) => el.classList.toggle('targeted', this.duo && Number(el.dataset.foe) === foe.i));
     if (this.marker) {
       this.marker.setVisible(this.duo && !this.ended);
@@ -617,7 +617,17 @@ export default class BattleScene extends Phaser.Scene {
     this.burst(p.x, p.y, [0xf7d794, 0xffffff], 14, 50, 600);
   }
 
-  async enemyDeathAnim() {
+  /** Safety net: any monster at 0 HP still on screen gets its knock-out animation. */
+  async clearFallen() {
+    for (const f of this.foes) if (f.stats.hp <= 0 && f.sprite.visible && this.alive.length) {
+      await this.as(f, () => this.enemyDeathAnim());
+      this.floatText(f.base.x, 20, 'DEFEATED', '#f7d794');
+    }
+    if (this.alive.length && this.target.stats.hp <= 0) this.setTarget(this.alive[0]);
+    this.refreshBars();
+  }
+
+  async enemyDeathAnim(celebrate = true) {
     const e = this.enemySprite;
     this.stopIdle();
     e.setTintFill(0xffffff);
@@ -626,7 +636,7 @@ export default class BattleScene extends Phaser.Scene {
     this.ring(e.x, e.y, 0xffffff, 6, 50, 400);
     e.setVisible(false);
     this.enemyShadow.setVisible(false);
-    if (this.alive.length) return; // the other monster is still standing
+    if (this.alive.length || !celebrate) return; // the other monster is still standing
     // hero raises the sword and hops twice
     const p = this.playerSprite, b = this.playerBase;
     p.anims.stop();
@@ -974,6 +984,12 @@ export default class BattleScene extends Phaser.Scene {
     }
 
     const hit = async (mult, label, big) => {
+      const foe = this.cur;
+      this.resolving = true;
+      try { await this.as(foe, () => strike(foe, mult, label, big)); } finally { this.resolving = false; }
+      await this.clearFallen();
+    };
+    const strike = async (foe, mult, label, big) => {
       const crit = fast && Math.random() < 0.75;
       let dmg = st.atk * rand(0.9, 1.1) - this.enemy.def * 0.5;
       dmg = Math.max(1, Math.round(dmg * mult * (crit ? 1.5 : 1) * (hasBuff(this.save, 'laurel') ? 1.15 : 1) * (hasBuff(this.save, 'patchcharm') ? 1.3 : 1) * (hasBuff(this.save, 'embercharm') ? 1.2 : 1)));
@@ -984,13 +1000,13 @@ export default class BattleScene extends Phaser.Scene {
       this.floatText(this.enemyBase.x, 30, `${crit ? 'CRIT ' : ''}-${dmg}`, crit ? '#f1c40f' : '#ffffff');
       this.refreshBars();
       await this.wait(350);
-      if (this.enemy.hp <= 0 && this.alive.length) {
+      if (foe.stats.hp <= 0 && this.alive.length) {
         // one down, one to go
-        const down = this.cur;
         await this.enemyDeathAnim();
         audio.sfxPlay('victory');
-        this.floatText(down.base.x, 20, 'DEFEATED', '#f7d794');
-        this.setTarget(this.alive[0]);
+        this.floatText(foe.base.x, 20, 'DEFEATED', '#f7d794');
+        this.resolving = false;
+        this.setTarget(this.target.stats.hp > 0 ? this.target : this.alive[0]);
         this.refreshBars();
       }
     };
@@ -1077,7 +1093,8 @@ export default class BattleScene extends Phaser.Scene {
     audio.stop();
     audio.sfxPlay('fanfare');
     this.marker?.setVisible(false);
-    if (this.cur.sprite.visible) await this.enemyDeathAnim();
+    const fallen = this.foes.filter((f) => f.sprite.visible);
+    if (fallen.length) for (const f of fallen) await this.as(f, () => this.enemyDeathAnim(f === fallen[fallen.length - 1]));
     else { const p = this.playerSprite; p.anims.stop(); p.setFrame(4); await this.tween({ targets: p, y: this.playerBase.y - 14, duration: 160, yoyo: true }); }
     const before = this.save.level;
     const xp = this.foes.reduce((a, f) => a + f.stats.xp, 0), gold = this.foes.reduce((a, f) => a + f.stats.gold, 0);
