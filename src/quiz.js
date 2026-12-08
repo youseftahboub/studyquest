@@ -12,6 +12,11 @@ const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
  * Box 0 = pick the definition, box 1+ = read the definition and pick the term. Box 4+ = mastered.
  */
 export const INTERVALS = [0, 10 * MIN, HOUR, DAY, 3 * DAY, 7 * DAY, 14 * DAY];
+/** Exam cram: the same ladder with short waits, so a card can be mastered in one sitting. */
+export const CRAM_INTERVALS = [0, 2 * MIN, 10 * MIN, 30 * MIN, 3 * HOUR, DAY, 3 * DAY];
+export const intervalsFor = (save) => (save.pace === 'long' ? INTERVALS : CRAM_INTERVALS);
+/** ★ progress toward mastery, shown on each question. */
+const stars = (box) => '★'.repeat(Math.min(MASTERED, box)) + '☆'.repeat(Math.max(0, MASTERED - box));
 export const MASTERED = 4;
 const isDue = (s, now) => !!s && s.box > 0 && now >= (s.due || 0);
 
@@ -345,7 +350,7 @@ export function termVariants(term, extra = []) {
 }
 
 
-const chapterTag = (item) => (item.topic ? ` · ${item.topic.split(' · ')[0]}` : '');
+const chapterTag = (item, box = 0) => `${item.topic ? ` · ${item.topic.split(' · ')[0]}` : ''} · ${stars(box)}`;
 
 /** opts.boost asks each card that many steps further up its ladder (the Vault uses 1). */
 export function makeQuestion(save, recent = [], opts = {}) {
@@ -353,14 +358,15 @@ export function makeQuestion(save, recent = [], opts = {}) {
   if (!items.length) return null;
   const item = pickWeighted(save, items, recent);
   noteAsked(save, item.id, items.length);
-  const box = Math.min(6, (save.cardStats[item.id]?.box || 0) + (opts.boost || 0));
+  const realBox = save.cardStats[item.id]?.box || 0;
+  const box = Math.min(6, realBox + (opts.boost || 0));
   const base = { itemId: item.id, topic: item.topic || '', stage: box };
 
   if (item.kind === 'mcq') {
     const answer = item.choices[item.answer];
     const order = shuffle(item.choices.map((_, i) => i));
     return {
-      ...base, mode: 'mc', ask: `Choose the correct answer${chapterTag(item)}`,
+      ...base, mode: 'mc', ask: `Choose the correct answer${chapterTag(item, realBox)}`,
       prompt: shorten(item.q, MAX_PROMPT + 40),
       choices: order.map((i) => shorten(item.choices[i], MAX_CHOICE)),
       correct: order.indexOf(item.answer), answerText: answer, explain: item.explain,
@@ -373,7 +379,7 @@ export function makeQuestion(save, recent = [], opts = {}) {
 
   // A one-card deck has nothing to choose between, so that card is typed.
   if (others.length === 0) {
-    return { ...base, mode: 'type', ask: `Type the term${chapterTag(item)}`, prompt: shorten(clue, MAX_PROMPT + 80),
+    return { ...base, mode: 'type', ask: `Type the term${chapterTag(item, realBox)}`, prompt: shorten(clue, MAX_PROMPT + 80),
       choices: [], correct: -1, answerText: item.term, accept: termVariants(item.term, item.accept), explain: full };
   }
 
@@ -382,13 +388,13 @@ export function makeQuestion(save, recent = [], opts = {}) {
 
   // Reverse: read the definition, pick the term (box 1 and up).
   if (box >= 1) {
-    return { ...base, mode: 'mc', ask: `Which term is this?${chapterTag(item)}`, prompt: shorten(clue, MAX_PROMPT + 80),
+    return { ...base, mode: 'mc', ask: `Which term is this?${chapterTag(item, realBox)}`, prompt: shorten(clue, MAX_PROMPT + 80),
       choices: choices.map((c) => shorten(c.term, MAX_CHOICE)), correct: choices.indexOf(item), answerText: item.term, explain: full };
   }
 
   // Recognize: the term is the question; the answers are definitions.
   return {
-    ...base, mode: 'mc', ask: `What does this mean?${chapterTag(item)}`,
+    ...base, mode: 'mc', ask: `What does this mean?${chapterTag(item, realBox)}`,
     prompt: item.term,
     choices: choices.map((c) => asSentence(answerFor(c.def, c.term) ?? maskTerm(c.def, c.term))),
     correct: choices.indexOf(item),
@@ -415,12 +421,14 @@ export function recordAnswer(save, itemId, correct) {
   if (correct) {
     s.correct++;
     if (s.box === 0 || now >= (s.due || 0)) {
-      s.box = Math.min(INTERVALS.length - 1, s.box + 1);
-      s.due = now + INTERVALS[s.box];
+      const iv = intervalsFor(save);
+      s.box = Math.min(iv.length - 1, s.box + 1);
+      s.due = now + iv[s.box];
       promoted = true;
     }
   } else {
-    s.box = 0;
+    // long-term: back to the start; exam cram: lose two ★ so one slip doesn't wipe a nearly-learned card
+    s.box = save.pace === 'long' ? 0 : Math.max(0, s.box - 2);
     s.due = 0;
   }
   save.cardStats[itemId] = s;
@@ -439,7 +447,7 @@ export function recordSelfRating(save, itemId, knew) {
   const s = save.cardStats[itemId] || { box: 0, seen: 0, correct: 0, last: 0, due: 0 };
   s.seen++;
   s.last = Date.now();
-  if (knew) { s.correct++; if (s.box === 0) { s.box = 1; s.due = s.last + INTERVALS[1]; } } else { s.box = 0; s.due = 0; }
+  if (knew) { s.correct++; if (s.box === 0) { s.box = 1; s.due = s.last + intervalsFor(save)[1]; } } else { s.box = 0; s.due = 0; }
   save.cardStats[itemId] = s;
 }
 
@@ -452,4 +460,11 @@ export function weakSpots(save, limit = 8) {
     .sort((a, b) => a[1].correct / a[1].seen - b[1].correct / b[1].seen)
     .slice(0, limit)
     .map(([id, s]) => ({ item: byId.get(id), acc: Math.round((s.correct / s.seen) * 100), seen: s.seen }));
+}
+
+/** Switch study pace; cards already waiting get the new (shorter or longer) wait counted from their last answer. */
+export function setPace(save, pace) {
+  save.pace = pace === 'long' ? 'long' : 'cram';
+  const iv = intervalsFor(save);
+  for (const st of Object.values(save.cardStats || {})) if (st.box > 0 && st.last) st.due = st.last + iv[Math.min(st.box, iv.length - 1)];
 }

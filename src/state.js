@@ -254,6 +254,12 @@ export function migrateSave(save) {
   }
   // The ladder: box 2+ now means typing the answer. Old progress came from multiple choice only, so it tops out
   // just below typing, and every card is due right away.
+  // Study pace arrived with exam-cram as the default: shorten waits already set by the long-term ladder
+  if (!save.pace) {
+    save.pace = 'cram';
+    const iv = [0, 2 * 60000, 10 * 60000, 30 * 60000, 3 * 3600000, 86400000, 3 * 86400000];
+    for (const st of Object.values(save.cardStats || {})) if (st.box > 0 && st.last) st.due = Math.min(st.due || 0, st.last + iv[Math.min(st.box, 6)]);
+  }
   if ((save.ladder || 0) < 1) {
     for (const st of Object.values(save.cardStats || {})) { st.box = Math.min(2, st.box || 0); st.due = 0; }
     save.ladder = 1;

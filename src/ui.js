@@ -12,7 +12,7 @@ import {
 import { cleanDeck } from './sanitize.js';
 import { parsePairsText, readStudyFile, fileToSections, fileToItemsOffline, mergeItems } from './decks.js';
 import { aiGenerate, aiMode, testApiKey, testGeminiKey, getBuiltinClaude, aiRewriteDefs } from './ai.js';
-import { weakSpots, pickWeighted, recordSelfRating, asSentence, isGuessedDeck, playablePoolSize, usableItem } from './quiz.js';
+import { weakSpots, pickWeighted, recordSelfRating, setPace, asSentence, isGuessedDeck, playablePoolSize, usableItem } from './quiz.js';
 import { escapeHtml as esc, uid } from './util.js';
 import { VAULT_RULES, VAULT_FLOORS, vaultZone } from './vault.js';
 import { ZONES, regionUnlocked } from './world.js';
@@ -1079,7 +1079,10 @@ export function showLibrary(app, back) {
   const node = mountScreen(h(`<div class="menu-screen dim">
     <div class="panel wide">
       <h2>📚 Study decks</h2>
-      <p class="hint">Enemies quiz you from all the <b>checked</b> decks together. Each card climbs a ladder: first you pick its meaning, then you read the meaning and pick the term. It only moves up after a wait (10 min, 1 hour, 1 day), and a miss sends it back to the start. A card is mastered once you've gotten it right on two different days.</p>
+      <p class="hint">Enemies quiz you from all the <b>checked</b> decks together. Each card earns ★ for right answers, but only after a short wait between them, and a miss takes ★ away. Four ★ = mastered.</p>
+      <div class="opt-row pace-row"><span>Study pace</span><div class="opt-vals">
+        <button class="opt word ${s.pace !== 'long' ? 'on' : ''}" data-pace="cram">Exam cram</button><button class="opt word ${s.pace === 'long' ? 'on' : ''}" data-pace="long">Long-term</button></div></div>
+      <p class="hint pace-hint">${s.pace === 'long' ? 'Waits of 10 min, 1 hour, then 1 day, and a miss resets the card: slower, but you remember it for weeks.' : 'Waits of 2 min, 10 min, then 30 min, and a miss only costs two ★: you can master cards in one sitting.'}</p>
       <p class="pool-size"></p>
       <div class="fix-banner" hidden><b>Some decks were made without AI.</b> Their cards were guessed from slide bullets, so they sit out of battles until fixed.
         <div class="row" style="justify-content:flex-start"><button data-act="fixall">Fix all with AI</button></div></div>
@@ -1087,6 +1090,7 @@ export function showLibrary(app, back) {
       <div class="row"><button class="ghost merge-btn" data-act="merge" hidden>Merge checked decks into one</button><button data-act="add">＋ Add study material</button><button class="ghost" data-act="back">Back</button></div>
     </div>
   </div>`));
+  node.querySelectorAll('[data-pace]').forEach((b) => b.addEventListener('click', () => { setPace(s, b.dataset.pace); app.persist(); showLibrary(app, back); }));
   const list = node.querySelector('.decks');
   for (const d of s.decks) {
     const pr = deckProgress(s, d, usableItem), m = pr.pct;

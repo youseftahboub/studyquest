@@ -119,6 +119,7 @@ export function sanitizeSave(raw, slot) {
     roundSeen: ids(s.roundSeen, () => true, 5000),
     topicsOff: keyed(s.topicsOff, (v) => (Array.isArray(v) ? [...new Set(v.filter((t) => typeof t === 'string'))].slice(0, 50).map((t) => str(t, '', 80)) : []), (k) => deckIds.has(k), 200),
     ladder: int(s.ladder, 0, 0, 99),
+    ...(s.pace === 'long' || s.pace === 'cram' ? { pace: s.pace } : {}),
     vaultBest: int(s.vaultBest, 0, 0, 99), vaultClears: int(s.vaultClears, 0, 0, 1e6),
     totals: {
       answered: int(totals.answered, 0, 0, 1e8), correct: int(totals.correct, 0, 0, 1e8), battlesWon: int(totals.battlesWon, 0, 0, 1e8),
