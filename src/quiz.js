@@ -26,26 +26,30 @@ export function noteAsked(save, itemId, poolSize) {
 const any = (list, n = list.length) => list[Math.floor(Math.random() * Math.min(n, list.length))];
 
 /**
- * What comes next: cards you just missed (about 1 in 4), then cards whose wait is over (oldest first),
- * then cards you haven't seen yet. Only when nothing is due or new do cards still waiting come back early.
+ * What comes next. Roughly: 15% a card you missed (never one from the last 20 questions), 35% a card whose
+ * wait is over, and the rest cards you haven't seen yet, so you keep meeting new material. Within each
+ * group the pick is random, so the same few cards don't cycle. Cards still waiting only come back early
+ * when there's nothing new or due.
  */
 export function pickWeighted(save, items, recent = []) {
   const now = Date.now();
   const st = (i) => save.cardStats[i.id];
-  const avoid = new Set([...(save.recentQ || []).slice(-Math.min(8, Math.max(1, Math.floor(items.length * 0.7)))), ...recent]);
+  const window = Math.min(20, Math.max(1, Math.floor(items.length * 0.6)));
+  const avoid = new Set([...(save.recentQ || []).slice(-window), ...recent]);
   let pool = items.filter((i) => !avoid.has(i.id));
   if (!pool.length) pool = items.filter((i) => !recent.includes(i.id));
   if (!pool.length) pool = items;
-  const missed = pool.filter((i) => st(i)?.seen && st(i).box === 0).sort((a, b) => (st(a).last || 0) - (st(b).last || 0));
-  if (missed.length && Math.random() < 0.25) return any(missed, 3);
-  const due = pool.filter((i) => isDue(st(i), now)).sort((a, b) => (st(a).due || 0) - (st(b).due || 0));
-  if (due.length && Math.random() < 0.6) return any(due, 5);
+  const missed = pool.filter((i) => st(i)?.seen && st(i).box === 0);
+  const due = pool.filter((i) => isDue(st(i), now));
   const fresh = pool.filter((i) => !st(i)?.seen);
+  const r = Math.random();
+  if (missed.length && r < 0.15) return any(missed);
+  if (due.length && r < 0.5) return any(due);
   if (fresh.length) return any(fresh);
-  if (due.length) return any(due, 5);
-  if (missed.length) return any(missed, 3);
-  const waiting = [...pool].sort((a, b) => (st(a)?.box || 0) - (st(b)?.box || 0) || (st(a)?.due || 0) - (st(b)?.due || 0));
-  return any(waiting, 5);
+  if (due.length) return any(due);
+  if (missed.length) return any(missed);
+  const waiting = [...pool].sort((a, b) => (st(a)?.due || 0) - (st(b)?.due || 0));
+  return any(waiting, Math.max(5, Math.floor(waiting.length / 4)));
 }
 
 /** How many cards can actually show up in battle right now. */
